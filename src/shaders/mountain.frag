@@ -53,7 +53,7 @@ void main() {
   // Moonlight — snow caps catch moonlight beautifully
   vec3 moonDir = -uSunDirection;
   float moonUp = max(moonDir.y, 0.0);
-  float moonIntensity = smoothstep(0.0, 0.3, moonUp) * 0.38 * uMoonIntensity;
+  float moonIntensity = smoothstep(0.0, 0.3, moonUp) * 0.50 * uMoonIntensity;
   float moonNdotL = max(dot(normal, moonDir), 0.0);
   // Snow reflects more moonlight than rock
   float moonReflectivity = mix(0.6, 1.0, snowAmount);
