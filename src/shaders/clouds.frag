@@ -41,34 +41,53 @@ void main() {
   float altFade = smoothstep(0.02, 0.15, dir.y) * smoothstep(0.95, 0.5, dir.y);
   density *= altFade;
 
-  // Cloud base color — lit by sun
+  // Time-of-day factors
   float dayFactor = smoothstep(-0.1, 0.2, uSunDirection.y);
-
-  // Daytime: bright white
-  vec3 cloudLit = vec3(0.95, 0.95, 0.98) * dayFactor;
-
-  // Sunset/sunrise: warm orange/pink
   float sunsetFactor = smoothstep(0.0, 0.15, uSunDirection.y) * (1.0 - smoothstep(0.15, 0.4, uSunDirection.y));
-  vec3 sunsetColor = vec3(1.0, 0.6, 0.35) * sunsetFactor * 1.5;
 
-  // Night: dark blue-gray
-  vec3 nightCloud = vec3(0.05, 0.05, 0.1) * (1.0 - dayFactor);
+  // Sun-facing factor for directional lighting
+  float sunDot = max(dot(
+    normalize(vec3(dir.x, 0.0, dir.z)),
+    normalize(vec3(uSunDirection.x, 0.0, uSunDirection.z))
+  ), 0.0);
 
-  // Sun-facing illumination
-  float sunDot = max(dot(normalize(vec3(dir.x, 0.0, dir.z)), normalize(vec3(uSunDirection.x, 0.0, uSunDirection.z))), 0.0);
-  float silverLining = pow(sunDot, 4.0) * 0.3 * dayFactor;
+  // === CLOUD COLORS — Firewatch-style bold tinting ===
 
-  vec3 cloudColor = cloudLit + sunsetColor + nightCloud + vec3(silverLining);
+  // Daytime: warm off-white, slightly golden
+  vec3 dayCloud = vec3(0.92, 0.90, 0.85) * dayFactor;
 
-  // Shadow on cloud underside — darken based on thickness
-  float selfShadow = 1.0 - density * 0.3;
+  // Sunset: bold orange-pink, the clouds catch fire
+  vec3 sunsetBase = mix(vec3(0.95, 0.50, 0.22), vec3(1.0, 0.70, 0.40), sunDot);
+  vec3 sunsetCloud = sunsetBase * sunsetFactor * 1.8;
+
+  // Dawn: soft peach-rose
+  float isDawn = step(uTimeOfDay, 0.5);
+  vec3 dawnCloud = vec3(0.90, 0.60, 0.50) * sunsetFactor * isDawn * 1.2;
+
+  // Night: dark blue-purple, barely visible
+  vec3 nightCloud = vec3(0.04, 0.04, 0.08) * (1.0 - dayFactor);
+
+  // Sun-facing silver lining — bright edge on sun side
+  float silverLining = pow(sunDot, 3.0) * 0.4 * dayFactor;
+
+  // Cloud underside shadow at sunset — adds depth
+  float undersideShadow = smoothstep(0.3, 0.0, dir.y) * sunsetFactor * 0.3;
+  vec3 shadowTint = vec3(0.3, 0.08, 0.15); // Purple-red shadow
+
+  vec3 cloudColor = dayCloud + sunsetCloud + dawnCloud + nightCloud;
+  cloudColor += vec3(silverLining);
+  cloudColor = mix(cloudColor, shadowTint, undersideShadow);
+
+  // Self-shadow — darken based on thickness
+  float selfShadow = 1.0 - density * 0.25;
   cloudColor *= selfShadow;
 
-  // Overall cloud opacity
+  // Overall alpha
   float alpha = density * 0.55;
 
-  // Reduce clouds at night
+  // More visible clouds at sunset (Firewatch's fiery skies)
   alpha *= mix(0.3, 1.0, dayFactor);
+  alpha *= 1.0 + sunsetFactor * 0.4;
 
   if (alpha < 0.005) discard;
 

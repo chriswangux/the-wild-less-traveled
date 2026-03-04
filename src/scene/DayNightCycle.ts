@@ -19,54 +19,56 @@ interface ColorStop {
 }
 
 // 6 time-of-day stops — full cycle = 5 minutes
+// Palette inspired by Firewatch / WPA national park posters:
+// warm golden-amber daytime, deep orange-purple sunsets, teal-navy nights
 const COLOR_STOPS: ColorStop[] = [
   {
-    time: 0.0,   // Midnight
-    sunColor: [0.1, 0.1, 0.3],
+    time: 0.0,   // Midnight — deep navy with warm undertone
+    sunColor: [0.08, 0.08, 0.22],
     sunIntensity: 0.0,
-    ambientColor: [0.02, 0.02, 0.06],
-    fogColor: [0.01, 0.01, 0.04],
-    fogDensity: 0.006,
+    ambientColor: [0.045, 0.04, 0.08],
+    fogColor: [0.015, 0.012, 0.04],
+    fogDensity: 0.005,
   },
   {
-    time: 0.2,   // Dawn
-    sunColor: [1.0, 0.45, 0.2],
-    sunIntensity: 0.4,
-    ambientColor: [0.2, 0.1, 0.15],
-    fogColor: [0.25, 0.12, 0.1],
-    fogDensity: 0.008,
+    time: 0.2,   // Dawn — peach and rose tones
+    sunColor: [1.0, 0.52, 0.25],
+    sunIntensity: 0.45,
+    ambientColor: [0.25, 0.14, 0.16],
+    fogColor: [0.35, 0.18, 0.14],
+    fogDensity: 0.007,
   },
   {
-    time: 0.3,   // Morning
-    sunColor: [1.0, 0.85, 0.6],
-    sunIntensity: 0.8,
-    ambientColor: [0.35, 0.38, 0.5],
-    fogColor: [0.5, 0.48, 0.4],
+    time: 0.3,   // Morning — warm golden light
+    sunColor: [1.0, 0.88, 0.62],
+    sunIntensity: 0.85,
+    ambientColor: [0.38, 0.36, 0.42],
+    fogColor: [0.55, 0.50, 0.38],
     fogDensity: 0.004,
   },
   {
-    time: 0.5,   // Midday
-    sunColor: [1.0, 0.98, 0.92],
+    time: 0.5,   // Midday — golden-amber horizon instead of cold blue-gray
+    sunColor: [1.0, 0.96, 0.88],
     sunIntensity: 1.0,
-    ambientColor: [0.4, 0.45, 0.55],
-    fogColor: [0.6, 0.65, 0.72],
+    ambientColor: [0.42, 0.42, 0.48],
+    fogColor: [0.62, 0.58, 0.52],
     fogDensity: 0.003,
   },
   {
-    time: 0.72,  // Sunset
-    sunColor: [1.0, 0.4, 0.15],
-    sunIntensity: 0.5,
-    ambientColor: [0.25, 0.12, 0.1],
-    fogColor: [0.3, 0.15, 0.1],
+    time: 0.72,  // Sunset — deep orange-red into purple
+    sunColor: [1.0, 0.38, 0.12],
+    sunIntensity: 0.55,
+    ambientColor: [0.30, 0.14, 0.10],
+    fogColor: [0.40, 0.18, 0.12],
     fogDensity: 0.006,
   },
   {
-    time: 0.85,  // Dusk
-    sunColor: [0.3, 0.2, 0.5],
+    time: 0.85,  // Dusk — rich purple-indigo
+    sunColor: [0.35, 0.18, 0.50],
     sunIntensity: 0.1,
-    ambientColor: [0.06, 0.04, 0.1],
-    fogColor: [0.04, 0.03, 0.08],
-    fogDensity: 0.007,
+    ambientColor: [0.09, 0.06, 0.14],
+    fogColor: [0.05, 0.03, 0.09],
+    fogDensity: 0.006,
   },
 ]
 
@@ -75,11 +77,11 @@ function lerpColor(a: [number, number, number], b: [number, number, number], t: 
 }
 
 export class DayNightCycle {
-  timeOfDay = 0.2  // Start at dawn
+  timeOfDay = 0.5  // Start at midday
   sunDirection = new THREE.Vector3()
   private baseCycleSpeed = 1 / 300 // 5 min full cycle
   private _speedMultiplier = 1
-  private _paused = false
+  private _paused = true
   private _overrideTime: number | null = null
 
   get paused() { return this._paused }

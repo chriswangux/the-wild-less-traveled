@@ -2,6 +2,7 @@
 
 uniform float uTime;
 uniform vec3 uSunDirection;
+uniform float uSeed;
 
 varying vec3 vWorldPosition;
 varying vec3 vNormal;
@@ -12,7 +13,7 @@ const float TERRAIN_SCALE = 0.008;
 const float HEIGHT_SCALE = 55.0;
 
 float getHeight(vec2 p) {
-  vec3 np = vec3(p * TERRAIN_SCALE, 0.0);
+  vec3 np = vec3(p * TERRAIN_SCALE + uSeed, uSeed * 0.37);
 
   // Base terrain: large rolling hills
   float h = fbm(np, 6);
@@ -48,7 +49,7 @@ void main() {
   vWorldPosition = (modelMatrix * vec4(pos, 1.0)).xyz;
   vNormal = normalize(normalMatrix * normal);
   vHeight = h;
-  vSlope = 1.0 - normal.y; // 0 = flat, 1 = vertical
+  vSlope = 1.0 - normal.y;
 
   gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
 }

@@ -25,6 +25,8 @@ export class Terrain {
         uAmbientColor: uniforms.uAmbientColor,
         uFogColor: uniforms.uFogColor,
         uFogDensity: uniforms.uFogDensity,
+        uSeed: uniforms.uSeed,
+        uMoonIntensity: uniforms.uMoonIntensity,
       },
     })
 

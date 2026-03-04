@@ -13,6 +13,7 @@ const ICON_SLIDERS = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none
 const ICON_CLOSE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
 const ICON_PLAY = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5,3 19,12 5,21"/></svg>`
 const ICON_PAUSE = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`
+const ICON_REFRESH = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/><polyline points="21 3 21 9 15 9"/></svg>`
 
 const SPEED_PRESETS = [0.25, 0.5, 1, 2, 4]
 const TIME_PRESETS = [
@@ -67,7 +68,7 @@ export class Controls {
 
         <div class="cp-row cp-row--inline">
           <button class="cp-btn cp-btn--icon" id="cp-playpause" title="Pause / Play (Space)">
-            ${ICON_PAUSE}
+            ${ICON_PLAY}
           </button>
           <div class="cp-speed-pills" id="cp-speed-pills">
             ${SPEED_PRESETS.map(s =>
@@ -141,6 +142,32 @@ export class Controls {
       </div>
 
       <div class="cp-section">
+        <div class="cp-section-label">Moon</div>
+
+        <div class="cp-row">
+          <label class="cp-label">Size</label>
+          <input type="range" class="cp-slider" id="cp-moon-size" min="0.2" max="3" step="0.05" value="1" />
+          <span class="cp-value" id="cp-moon-size-val">1.0</span>
+        </div>
+
+        <div class="cp-row">
+          <label class="cp-label">Moonlight</label>
+          <input type="range" class="cp-slider" id="cp-moon-light" min="0" max="3" step="0.05" value="1" />
+          <span class="cp-value" id="cp-moon-light-val">1.0</span>
+        </div>
+      </div>
+
+      <div class="cp-section">
+        <div class="cp-section-label">Landscape</div>
+
+        <div class="cp-row">
+          <button class="cp-btn cp-btn--wide" id="cp-regenerate">
+            ${ICON_REFRESH} Regenerate
+          </button>
+        </div>
+      </div>
+
+      <div class="cp-section">
         <div class="cp-section-label">Quality</div>
 
         <div class="cp-row cp-row--inline">
@@ -168,7 +195,7 @@ export class Controls {
       </div>
 
       <div class="cp-footer">
-        <span class="cp-hint">C toggle / Space pause</span>
+        <span class="cp-hint">C toggle / Space pause / R regen / V view</span>
       </div>
     `
   }
@@ -250,6 +277,22 @@ export class Controls {
       renderer.toneMappingExposure = v
     }, 1)
 
+    // --- Moon ---
+    this.bindSlider('cp-moon-size', 'cp-moon-size-val', (v) => {
+      sm.moonScale = v
+    }, 1)
+
+    this.bindSlider('cp-moon-light', 'cp-moon-light-val', (v) => {
+      sm.moonIntensityMultiplier = v
+    }, 1)
+
+    // --- Regenerate ---
+    this.panel.querySelector('#cp-regenerate')!
+      .addEventListener('click', () => {
+        sm.regenerate()
+        ;(window as any).__scene2d?.regenerate()
+      })
+
     // --- Quality ---
     this.panel.querySelector('#cp-quality-pills')!.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('[data-quality]') as HTMLElement | null
@@ -307,6 +350,16 @@ export class Controls {
         case ' ':
           e.preventDefault()
           this.togglePause()
+          break
+        case 'r':
+          this.config.sceneManager.regenerate()
+          ;(window as any).__scene2d?.regenerate()
+          break
+        case 'v':
+          {
+            const current = (window as any).__getActiveView?.() ?? '3d'
+            ;(window as any).__setActiveView?.(current === '3d' ? '2d' : '3d')
+          }
           break
         case '1': case '2': case '3': case '4': case '5': case '6':
           const idx = parseInt(e.key) - 1

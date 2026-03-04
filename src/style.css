@@ -14,12 +14,19 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-#canvas {
+#canvas,
+#canvas2d {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   display: block;
+  transition: opacity 0.3s ease;
+}
+
+#canvas2d {
+  opacity: 0;
+  pointer-events: none;
 }
 
 #overlay {
@@ -147,6 +154,11 @@ html, body {
   opacity: 0;
   transition: opacity 0.4s ease;
   user-select: none;
+}
+
+.time-clock {
+  opacity: 0.5;
+  margin-left: 0.5em;
 }
 
 .time-scrubber:hover ~ .time-label,
@@ -412,6 +424,35 @@ html, body {
   color: rgba(232, 220, 200, 0.8);
 }
 
+.cp-btn--wide {
+  width: 100%;
+  height: 32px;
+  border-radius: 6px;
+  border: 1px solid rgba(232, 220, 200, 0.12);
+  background: transparent;
+  color: rgba(232, 220, 200, 0.5);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 300;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  transition: all 0.2s;
+}
+
+.cp-btn--wide:hover {
+  background: rgba(232, 220, 200, 0.08);
+  color: rgba(232, 220, 200, 0.8);
+  border-color: rgba(232, 220, 200, 0.2);
+}
+
+.cp-btn--wide:active {
+  background: rgba(232, 220, 200, 0.12);
+}
+
 /* Toggle switch */
 .cp-switch {
   position: relative;
@@ -462,4 +503,46 @@ html, body {
   font-size: 9px;
   color: rgba(232, 220, 200, 0.2);
   letter-spacing: 0.05em;
+}
+
+/* ─── View Toggle (2D / 3D) ─── */
+.view-toggle {
+  position: fixed;
+  top: 32px;
+  right: 32px;
+  z-index: 20;
+  display: flex;
+  gap: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(232, 220, 200, 0.12);
+  background: rgba(20, 18, 16, 0.6);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  overflow: hidden;
+  opacity: 0;
+  animation: fadeIn 2s ease 1.5s both;
+  pointer-events: all;
+}
+
+.view-toggle__btn {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 300;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 6px 12px;
+  border: none;
+  background: transparent;
+  color: rgba(232, 220, 200, 0.35);
+  cursor: pointer;
+  transition: all 0.25s ease;
+  user-select: none;
+}
+
+.view-toggle__btn:hover {
+  color: rgba(232, 220, 200, 0.6);
+}
+
+.view-toggle__btn--active {
+  background: rgba(232, 220, 200, 0.1);
+  color: rgba(232, 220, 200, 0.85);
 }

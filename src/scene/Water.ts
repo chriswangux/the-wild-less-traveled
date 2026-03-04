@@ -28,6 +28,7 @@ export class Water {
         uFogColor: uniforms.uFogColor,
         uFogDensity: uniforms.uFogDensity,
         uTimeOfDay: uniforms.uTimeOfDay,
+        uMoonIntensity: uniforms.uMoonIntensity,
       },
       transparent: true,
       depthWrite: true,

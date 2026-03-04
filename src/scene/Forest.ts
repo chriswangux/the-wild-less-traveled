@@ -1,33 +1,42 @@
 import * as THREE from 'three'
 import treeVert from '../shaders/tree.vert'
 import treeFrag from '../shaders/tree.frag'
-import { fbm2D, simplex2D } from '../utils/noise'
+import { fbm2D, fbm3D, simplex3D, simplex2D } from '../utils/noise'
 import { activeQuality } from '../config'
 import type { SharedUniforms } from './SceneManager'
 
 const WATER_LEVEL = 3.0
-const TERRAIN_SCALE = 0.008
-const HEIGHT_SCALE = 55.0
+const TERRAIN_SCALE = Math.fround(0.008)
+const HEIGHT_SCALE = Math.fround(55.0)
+
+// Seed offset — set by Forest constructor from shared uniforms (fround to match GPU float32)
+let _seed = Math.fround(0)
 
 function getTerrainHeight(x: number, z: number): number {
-  const nx = x * TERRAIN_SCALE
-  const nz = z * TERRAIN_SCALE
+  // Must match terrain.vert getHeight() exactly — uses Math.fround to
+  // simulate GPU float32 precision at every step
+  const f = Math.fround
+  const npx = f(f(x * TERRAIN_SCALE) + _seed)
+  const npy = f(f(z * TERRAIN_SCALE) + _seed)
+  const npz = f(_seed * 0.37)
 
-  let h = fbm2D(nx, nz, 6)
-  const ridge = 1 - Math.abs(simplex2D(nx * 0.5, nz * 0.5))
-  h = h * 0.7 + ridge * ridge * 0.3
-  h = h * HEIGHT_SCALE
+  let h = fbm3D(npx, npy, npz, 6)
+  const ridge = f(1 - Math.abs(simplex3D(f(npx * 0.5), f(npy * 0.5), f(npz * 0.5))))
+  h = f(f(h * 0.7) + f(f(ridge * ridge) * 0.3))
+  h = f(h * HEIGHT_SCALE)
   const valleyFlatten = smoothstepCPU(-5, 8, h)
-  h = -3 + (h - (-3)) * valleyFlatten
+  h = f(-3 + f(f(h - (-3)) * valleyFlatten))
   return h
 }
 
 function smoothstepCPU(a: number, b: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)))
-  return t * t * (3 - 2 * t)
+  const f = Math.fround
+  const t = Math.max(0, Math.min(1, f(f(x - a) / f(b - a))))
+  return f(f(t * t) * f(3 - f(2 * t)))
 }
 
 function getTerrainSlope(x: number, z: number): number {
+  // Slope doesn't need float32 precision — it's only used for placement filtering
   const eps = 1.0
   const hL = getTerrainHeight(x - eps, z)
   const hR = getTerrainHeight(x + eps, z)
@@ -51,6 +60,8 @@ export class Forest {
   private meshes: THREE.InstancedMesh[] = []
 
   constructor(uniforms: SharedUniforms) {
+    // Sync CPU seed with GPU seed (fround to match float32)
+    _seed = Math.fround(uniforms.uSeed.value)
     const instances = this.generatePlacements()
 
     const lodDist = activeQuality.treeLodDist
@@ -91,6 +102,7 @@ export class Forest {
         uAmbientColor: uniforms.uAmbientColor,
         uFogColor: uniforms.uFogColor,
         uFogDensity: uniforms.uFogDensity,
+        uMoonIntensity: uniforms.uMoonIntensity,
       },
       side: THREE.DoubleSide,
     })
@@ -134,11 +146,11 @@ export class Forest {
 
     for (let gx = -halfExtent; gx < halfExtent; gx += gridSize) {
       for (let gz = -halfExtent; gz < halfExtent; gz += gridSize) {
-        const x = gx + (simplex2D(gx * 0.7, gz * 0.7) * 0.5 + 0.5) * gridSize * 0.85
-        const z = gz + (simplex2D(gx * 0.3 + 100, gz * 0.3 + 100) * 0.5 + 0.5) * gridSize * 0.85
+        const x = gx + (simplex2D(gx * 0.7 + _seed * 3.1, gz * 0.7 + _seed * 2.7) * 0.5 + 0.5) * gridSize * 0.85
+        const z = gz + (simplex2D(gx * 0.3 + 100 + _seed * 1.9, gz * 0.3 + 100 + _seed * 2.3) * 0.5 + 0.5) * gridSize * 0.85
 
         // Density noise
-        const density = fbm2D(x * 0.015, z * 0.015, 3) * 0.5 + 0.5
+        const density = fbm2D(x * 0.015 + _seed * 0.5, z * 0.015 + _seed * 0.5, 3) * 0.5 + 0.5
         if (density < 0.32) continue
 
         const height = getTerrainHeight(x, z)
