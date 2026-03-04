@@ -111,6 +111,14 @@ export class PostProcessing {
     this.composer.setSize(w, h)
   }
 
+  get grainAmount(): number {
+    return this.colorGradePass.uniforms.grainAmount.value
+  }
+
+  set grainAmount(v: number) {
+    this.colorGradePass.uniforms.grainAmount.value = v
+  }
+
   dispose() {
     this.sceneTarget.dispose()
     this.sceneTarget.depthTexture!.dispose()

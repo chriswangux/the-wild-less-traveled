@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import type { SceneManager } from '../scene/SceneManager'
+import type { PostProcessing } from '../postprocessing/PostProcessing'
 import type { CameraMode } from '../scene/Camera'
 import { QUALITY_PRESETS } from '../config'
 
 interface ControlConfig {
   sceneManager: SceneManager
   renderer: THREE.WebGLRenderer
+  postProcessing: PostProcessing
 }
 
 // SVG icons — inline, no emoji
@@ -30,7 +32,12 @@ export class Controls {
   private toggleBtn: HTMLElement
   private isOpen = false
   private config: ControlConfig
-  private timeSlider!: HTMLInputElement
+  private clockSvg!: SVGSVGElement
+  private clockHandle!: SVGCircleElement
+  private clockArc!: SVGPathElement
+  private clockTimeText!: SVGTextElement
+  private clockPhaseText!: SVGTextElement
+  private clockDragging = false
   private playPauseBtn!: HTMLElement
 
   constructor(config: ControlConfig) {
@@ -77,9 +84,37 @@ export class Controls {
           </div>
         </div>
 
-        <div class="cp-row">
-          <label class="cp-label">Time of Day</label>
-          <input type="range" class="cp-slider" id="cp-time" min="0" max="1" step="0.001" value="${sm.dayNight.timeOfDay}" />
+        <div class="cp-clock-wrap" id="cp-clock-wrap">
+          <svg id="cp-clock" viewBox="0 0 120 120" class="cp-clock">
+            <defs>
+              <linearGradient id="cg-day" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#d4a058"/>
+                <stop offset="100%" stop-color="#5a8ac0"/>
+              </linearGradient>
+            </defs>
+            <!-- Track ring -->
+            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
+            <!-- Day arc (top half, colored) -->
+            <path id="cp-clock-arc" fill="none" stroke-width="8" stroke-linecap="round"/>
+            <!-- Hour ticks -->
+            ${[0,3,6,9,12,15,18,21].map(h => {
+              const a = (h / 24) * Math.PI * 2 - Math.PI / 2
+              const x1 = 60 + Math.cos(a) * 44, y1 = 60 + Math.sin(a) * 44
+              const x2 = 60 + Math.cos(a) * 50, y2 = 60 + Math.sin(a) * 50
+              return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="rgba(255,255,255,0.15)" stroke-width="1"/>`
+            }).join('')}
+            <!-- 12 and 0 labels -->
+            <text x="60" y="16" text-anchor="middle" fill="rgba(255,255,255,0.25)" font-size="6" font-family="JetBrains Mono, monospace">0</text>
+            <text x="60" y="110" text-anchor="middle" fill="rgba(255,255,255,0.25)" font-size="6" font-family="JetBrains Mono, monospace">12</text>
+            <text x="106" y="63" text-anchor="middle" fill="rgba(255,255,255,0.25)" font-size="6" font-family="JetBrains Mono, monospace">6</text>
+            <text x="14" y="63" text-anchor="middle" fill="rgba(255,255,255,0.25)" font-size="6" font-family="JetBrains Mono, monospace">18</text>
+            <!-- Handle -->
+            <circle id="cp-clock-handle" r="6" fill="#C8A064" stroke="#1A1816" stroke-width="1.5" style="cursor:grab; filter: drop-shadow(0 0 3px rgba(200,160,100,0.4))"/>
+            <!-- Center time -->
+            <text id="cp-clock-time" x="60" y="58" text-anchor="middle" fill="rgba(232,220,200,0.8)" font-size="13" font-family="JetBrains Mono, monospace" font-weight="300">12:00</text>
+            <!-- Center phase -->
+            <text id="cp-clock-phase" x="60" y="70" text-anchor="middle" fill="rgba(232,220,200,0.35)" font-size="7" font-family="JetBrains Mono, monospace" font-weight="300" text-transform="uppercase">MIDDAY</text>
+          </svg>
         </div>
 
         <div class="cp-time-presets" id="cp-time-presets">
@@ -138,6 +173,12 @@ export class Controls {
           <label class="cp-label">Exposure</label>
           <input type="range" class="cp-slider" id="cp-exposure" min="0.2" max="3" step="0.01" value="1" />
           <span class="cp-value" id="cp-exposure-val">1.0</span>
+        </div>
+
+        <div class="cp-row">
+          <label class="cp-label">Film Grain</label>
+          <input type="range" class="cp-slider" id="cp-grain" min="0" max="0.5" step="0.005" value="${this.config.postProcessing.grainAmount.toFixed(3)}" />
+          <span class="cp-value" id="cp-grain-val">${this.config.postProcessing.grainAmount.toFixed(2)}</span>
         </div>
       </div>
 
@@ -212,6 +253,14 @@ export class Controls {
     this.playPauseBtn = this.panel.querySelector('#cp-playpause')!
     this.playPauseBtn.addEventListener('click', () => this.togglePause())
 
+    // Circular clock
+    this.clockSvg = this.panel.querySelector('#cp-clock') as unknown as SVGSVGElement
+    this.clockHandle = this.panel.querySelector('#cp-clock-handle') as unknown as SVGCircleElement
+    this.clockArc = this.panel.querySelector('#cp-clock-arc') as unknown as SVGPathElement
+    this.clockTimeText = this.panel.querySelector('#cp-clock-time') as unknown as SVGTextElement
+    this.clockPhaseText = this.panel.querySelector('#cp-clock-phase') as unknown as SVGTextElement
+    this.setupClockDrag()
+
     // Speed pills
     this.panel.querySelector('#cp-speed-pills')!.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('[data-speed]') as HTMLElement | null
@@ -220,16 +269,6 @@ export class Controls {
       sm.dayNight.speedMultiplier = speed
       this.panel.querySelectorAll('#cp-speed-pills .cp-pill').forEach(p =>
         p.classList.toggle('cp-pill--active', p === btn))
-    })
-
-    // Time slider
-    this.timeSlider = this.panel.querySelector('#cp-time') as HTMLInputElement
-    this.timeSlider.addEventListener('input', () => {
-      sm.dayNight.setOverrideTime(parseFloat(this.timeSlider.value))
-    })
-    this.timeSlider.addEventListener('change', () => {
-      sm.dayNight.timeOfDay = parseFloat(this.timeSlider.value)
-      sm.dayNight.setOverrideTime(null)
     })
 
     // Time presets
@@ -276,6 +315,10 @@ export class Controls {
     this.bindSlider('cp-exposure', 'cp-exposure-val', (v) => {
       renderer.toneMappingExposure = v
     }, 1)
+
+    this.bindSlider('cp-grain', 'cp-grain-val', (v) => {
+      this.config.postProcessing.grainAmount = v
+    }, 2)
 
     // --- Moon ---
     this.bindSlider('cp-moon-size', 'cp-moon-size-val', (v) => {
@@ -377,10 +420,94 @@ export class Controls {
     this.toggleBtn.classList.toggle('controls-toggle--hidden', this.isOpen)
   }
 
+  private setupClockDrag() {
+    const sm = this.config.sceneManager
+    const wrap = this.panel.querySelector('#cp-clock-wrap')!
+
+    const getTimeFromEvent = (e: MouseEvent | TouchEvent) => {
+      const rect = this.clockSvg.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2
+      const cy = rect.top + rect.height / 2
+      const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX
+      const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY
+      // Angle from top (12 o'clock = 0h = midnight)
+      let angle = Math.atan2(clientX - cx, -(clientY - cy))
+      if (angle < 0) angle += Math.PI * 2
+      return angle / (Math.PI * 2)
+    }
+
+    wrap.addEventListener('mousedown', (e) => {
+      this.clockDragging = true
+      const t = getTimeFromEvent(e as MouseEvent)
+      sm.dayNight.timeOfDay = t
+      sm.dayNight.setOverrideTime(t)
+    })
+
+    window.addEventListener('mousemove', (e) => {
+      if (!this.clockDragging) return
+      const t = getTimeFromEvent(e)
+      sm.dayNight.setOverrideTime(t)
+    })
+
+    window.addEventListener('mouseup', () => {
+      if (!this.clockDragging) return
+      this.clockDragging = false
+      sm.dayNight.setOverrideTime(null)
+    })
+
+    wrap.addEventListener('touchstart', (e) => {
+      this.clockDragging = true
+      const t = getTimeFromEvent(e)
+      sm.dayNight.timeOfDay = t
+      sm.dayNight.setOverrideTime(t)
+    }, { passive: true })
+
+    window.addEventListener('touchmove', (e) => {
+      if (!this.clockDragging) return
+      const t = getTimeFromEvent(e)
+      sm.dayNight.setOverrideTime(t)
+    }, { passive: true })
+
+    window.addEventListener('touchend', () => {
+      if (!this.clockDragging) return
+      this.clockDragging = false
+      sm.dayNight.setOverrideTime(null)
+    })
+  }
+
+  private updateClock(t: number) {
+    // Angle: 0h = top (midnight), clockwise
+    const angle = t * Math.PI * 2 - Math.PI / 2
+    const r = 50
+    const hx = 60 + Math.cos(angle) * r
+    const hy = 60 + Math.sin(angle) * r
+    this.clockHandle.setAttribute('cx', String(hx))
+    this.clockHandle.setAttribute('cy', String(hy))
+
+    // Arc from midnight (top) to current time
+    const startAngle = -Math.PI / 2
+    const endAngle = angle
+    const sx = 60 + Math.cos(startAngle) * r
+    const sy = 60 + Math.sin(startAngle) * r
+    const largeArc = t > 0.5 ? 1 : 0
+    const d = `M ${sx} ${sy} A ${r} ${r} 0 ${largeArc} 1 ${hx} ${hy}`
+    this.clockArc.setAttribute('d', d)
+
+    // Arc color — warm during day hours, cool at night
+    const isDay = t > 0.2 && t < 0.8
+    this.clockArc.setAttribute('stroke', isDay ? 'rgba(200,160,100,0.5)' : 'rgba(120,140,180,0.4)')
+
+    // Center text
+    const totalMinutes = Math.floor(t * 24 * 60)
+    const hours = Math.floor(totalMinutes / 60) % 24
+    const minutes = totalMinutes % 60
+    this.clockTimeText.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
+    this.clockPhaseText.textContent = this.config.sceneManager.dayNight.getPhaseLabel().toUpperCase()
+  }
+
   update() {
     if (!this.isOpen) return
-    // Sync time slider with current time of day
     const t = this.config.sceneManager.dayNight.timeOfDay
-    this.timeSlider.value = String(t)
+    this.updateClock(t)
   }
 }

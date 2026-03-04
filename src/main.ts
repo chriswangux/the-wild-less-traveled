@@ -71,7 +71,7 @@ const overlay = new Overlay((t: number | null) => {
 })
 
 // --- Controls Panel ---
-const controls = new Controls({ sceneManager, renderer })
+const controls = new Controls({ sceneManager, renderer, postProcessing })
 
 // --- Resize ---
 window.addEventListener('resize', () => {

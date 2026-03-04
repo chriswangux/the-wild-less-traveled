@@ -93,15 +93,19 @@ void main() {
   float adjustedFogDensity = uFogDensity * (1.0 + heightFogBoost);
   float fogFactor = 1.0 - exp(-dist * adjustedFogDensity);
 
+  // Night-adjusted fog color — at night, fog should be dark, not warm
+  // uFogColor can be warm during dusk transition; darken it when sun is down
+  vec3 nightFogColor = vec3(0.02, 0.025, 0.05);
+  vec3 treeFogColor = mix(nightFogColor, uFogColor, sunVis);
+
   // === DISTANCE DESATURATION ===
-  // Far trees lose saturation and shift toward fog color — creates silhouette layers
   float distanceFade = smoothstep(80.0, 200.0, dist);
   float luma = dot(color, vec3(0.299, 0.587, 0.114));
   vec3 desaturated = vec3(luma);
-  color = mix(color, mix(desaturated, uFogColor, 0.35), distanceFade * 0.55);
+  color = mix(color, mix(desaturated, treeFogColor, 0.35), distanceFade * 0.55);
 
   // Apply fog
-  color = mix(color, uFogColor, fogFactor);
+  color = mix(color, treeFogColor, fogFactor);
 
   gl_FragColor = vec4(color, 1.0);
 }
