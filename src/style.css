@@ -43,9 +43,10 @@ html, body {
   left: 44px;
   font-family: 'Playfair Display', Georgia, serif;
   font-style: italic;
+  font-weight: 500;
   font-size: 28px;
   letter-spacing: 0.02em;
-  color: #e8dcc8;
+  color: #C8A064;
   text-shadow: 0 2px 20px rgba(0, 0, 0, 0.6);
   transition: color 1.5s ease;
   user-select: none;
@@ -173,7 +174,6 @@ html, body {
 }
 
 .brand-title,
-.brand-subtitle,
 .site-footer {
   animation: fadeIn 2s ease 0.5s both;
 }

@@ -15,7 +15,6 @@ export class Overlay {
 
     this.container.innerHTML = `
       <div class="brand-title">The Wild Less Traveled</div>
-      <div class="brand-subtitle">thewildlesstraveled.com</div>
 
       <div class="view-toggle" id="view-toggle">
         <button class="view-toggle__btn view-toggle__btn--active" data-view="3d">3D</button>
@@ -121,17 +120,7 @@ export class Overlay {
       clockEl.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
     }
 
-    // Title color shifts with time of day — warm gold during day, cool silver at night
-    const sunY = cycle.sunDirection.y
-    if (sunY > 0.1) {
-      // Day — warm cream gold
-      this.titleEl.style.color = '#e8dcc8'
-    } else if (sunY > -0.1) {
-      // Dawn/dusk — warm amber
-      this.titleEl.style.color = '#d4a868'
-    } else {
-      // Night — cool silver
-      this.titleEl.style.color = '#a8b0c0'
-    }
+    // Title stays Zenith gold
+    this.titleEl.style.color = '#C8A064'
   }
 }

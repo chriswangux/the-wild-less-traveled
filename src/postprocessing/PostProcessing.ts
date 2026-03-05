@@ -38,7 +38,7 @@ export class PostProcessing {
     // to guarantee the depth texture is populated (EffectComposer's internal buffer
     // swapping can lose the depth attachment)
     this.sceneTarget = new THREE.WebGLRenderTarget(w, h)
-    this.sceneTarget.depthTexture = new THREE.DepthTexture()
+    this.sceneTarget.depthTexture = new THREE.DepthTexture(w, h)
     this.sceneTarget.depthTexture.type = THREE.UnsignedShortType
 
     // Standard EffectComposer (creates its own internal buffers)

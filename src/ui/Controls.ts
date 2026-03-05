@@ -457,7 +457,7 @@ export class Controls {
 
     wrap.addEventListener('touchstart', (e) => {
       this.clockDragging = true
-      const t = getTimeFromEvent(e)
+      const t = getTimeFromEvent(e as TouchEvent)
       sm.dayNight.timeOfDay = t
       sm.dayNight.setOverrideTime(t)
     }, { passive: true })
