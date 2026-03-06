@@ -21,10 +21,13 @@ Fully procedural 3D nature scene — terrain, forest, water, sky with continuous
 
 ## Deployment
 
+Standalone project — NOT routed through the `chrisos` Vercel project. Has a `deploy.manifest.json` for documentation but is not managed by the unified deploy system.
+
 - **Domain**: `thewildlesstraveled.com`
-- **Vercel project**: `the-wild-less-traveled` (standalone — NOT routed through `chrisos`)
+- **Vercel project**: `the-wild-less-traveled` (standalone)
 - **Deploy**: `cd TheWildLessTraveled && npx vercel --prod --yes`
 - Build command: `tsc && vite build` (runs on Vercel's servers)
+- **Deploy system docs**: `_OS/deploy/README.md` (for reference on how other projects deploy)
 
 ## Dev Server
 
