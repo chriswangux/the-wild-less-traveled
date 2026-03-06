@@ -1,0 +1,13 @@
+{
+  "name": "The Wild Less Traveled",
+  "standalone": true,
+  "vercelProject": "",
+  "deployRoot": "TheWildLessTraveled",
+  "registryEntry": {
+    "url": "https://thewildlesstraveled.com",
+    "source": "TheWildLessTraveled",
+    "platform": "vercel",
+    "description": "Fully procedural 3D nature scene — terrain, forest, water, sky with continuous day/night cycle. Brand website.",
+    "tags": ["3d", "webgl", "brand", "procedural"]
+  }
+}
