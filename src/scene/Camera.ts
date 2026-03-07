@@ -14,17 +14,17 @@ export class CameraController {
 
   // Exposed parameters
   orbitSpeed = 0.04
-  baseRadius = 90
-  baseHeight = 25
-  private radiusVariation = 30
-  private heightVariation = 12
+  baseRadius = 140
+  baseHeight = 40
+  private radiusVariation = 40
+  private heightVariation = 15
   private lookTarget = new THREE.Vector3(0, 8, 0)
   private _mode: CameraMode = 'free'
   private _fov = 55
 
   constructor(aspect: number, canvas: HTMLCanvasElement) {
     this.camera = new THREE.PerspectiveCamera(55, aspect, 0.5, 2000)
-    this.camera.position.set(90, 30, 0)
+    this.camera.position.set(140, 40, 0)
     this.camera.lookAt(this.lookTarget)
 
     // OrbitControls for free camera mode
