@@ -83,7 +83,7 @@ export class SceneManager {
     this.forest = new Forest(this.uniforms)
     this.mountains = new Mountains(this.uniforms)
     this.atmosphere = new Atmosphere(this.uniforms)
-    this.wildlife = new Wildlife(this.uniforms)
+    this.wildlife = new Wildlife(this.scene)
 
     this.sky.addTo(this.scene)
     this.terrain.addTo(this.scene)
@@ -91,7 +91,6 @@ export class SceneManager {
     this.forest.addTo(this.scene)
     this.mountains.addTo(this.scene)
     this.atmosphere.addTo(this.scene)
-    this.wildlife.addTo(this.scene)
   }
 
   private removeSystems() {
@@ -101,7 +100,6 @@ export class SceneManager {
     this.forest.removeFrom(this.scene)
     this.mountains.removeFrom(this.scene)
     this.atmosphere.removeFrom(this.scene)
-    this.wildlife.removeFrom(this.scene)
   }
 
   /** Rebuild all geometry at a new quality level */

@@ -149,12 +149,12 @@ export class Sky {
     const lightX = cx - discR * 0.18
     const lightY = cy - discR * 0.18
     const disc = ctx.createRadialGradient(lightX, lightY, 0, cx, cy, discR)
-    disc.addColorStop(0, '#fdfbf5')    // Near-white warm center
-    disc.addColorStop(0.35, '#f8f3e8') // Bright ivory
-    disc.addColorStop(0.65, '#f0e8d8') // Bright warm mid
-    disc.addColorStop(0.85, '#e0d6c4') // Limb darkening — light warm gray
-    disc.addColorStop(0.95, '#d0c5b2') // Deep limb
-    disc.addColorStop(1, 'rgba(200,190,170,0.3)')
+    disc.addColorStop(0, '#f5efe0')    // Warm bright cream
+    disc.addColorStop(0.35, '#ece4d2') // Ivory
+    disc.addColorStop(0.65, '#ddd4c0') // Warm mid
+    disc.addColorStop(0.85, '#c8bfae') // Limb darkening — warm gray
+    disc.addColorStop(0.95, '#b5aa98') // Deep limb
+    disc.addColorStop(1, 'rgba(180,170,150,0.3)')
 
     ctx.beginPath()
     ctx.arc(cx, cy, discR, 0, Math.PI * 2)
