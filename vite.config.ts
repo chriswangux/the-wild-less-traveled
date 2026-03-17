@@ -20,5 +20,11 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        wood: resolve(__dirname, 'wood/index.html'),
+      },
+    },
   },
 })
