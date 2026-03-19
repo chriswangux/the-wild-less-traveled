@@ -13,6 +13,7 @@ export default defineConfig({
       '@': resolve(__dirname, 'src'),
     },
   },
+  appType: 'mpa',
   server: {
     port: Number(process.env.VITE_PORT) || _p.vite || 5242,
     strictPort: true,
@@ -24,6 +25,8 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         wood: resolve(__dirname, 'wood/index.html'),
+        app: resolve(__dirname, 'app/index.html'),
+        privacy: resolve(__dirname, 'app/privacy/index.html'),
       },
     },
   },

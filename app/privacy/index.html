@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Privacy Policy — The Wild Less Traveled</title>
+<meta name="description" content="Privacy policy for The Wild Less Traveled iOS app. Your data stays on your device.">
+<link rel="icon" href="/favicon.svg">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+  :root, [data-mode="dark"] {
+    --gold: #C8A064;
+    --gold-dim: #9A7840;
+    --bg: #0e0d0b;
+    --bg-surface: #1a1816;
+    --bg-elevated: #22201d;
+    --border: rgba(200, 160, 100, 0.08);
+    --text: #E8E2DA;
+    --text-secondary: #A09888;
+    --text-muted: #6a6058;
+    --nav-bg: rgba(14, 13, 11, 0.85);
+    --scrollbar-thumb: rgba(200, 160, 100, 0.15);
+  }
+
+  [data-mode="light"] {
+    --gold: #8A6820;
+    --gold-dim: #6A5018;
+    --bg: #F5F2EE;
+    --bg-surface: #EBE7E1;
+    --bg-elevated: #E0DBD4;
+    --border: rgba(100, 80, 50, 0.1);
+    --text: #2A2420;
+    --text-secondary: #5A5248;
+    --text-muted: #8A8078;
+    --nav-bg: rgba(245, 242, 238, 0.85);
+    --scrollbar-thumb: rgba(100, 80, 50, 0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { -webkit-font-smoothing: antialiased; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    line-height: 1.7;
+  }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 100;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--nav-bg);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav a {
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    transition: color 0.2s;
+  }
+  nav a:hover { color: var(--gold); }
+  .nav-brand {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--gold);
+    font-size: 15px;
+  }
+
+  /* ===== PAGE ===== */
+  .page {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 120px 24px 100px;
+  }
+
+  .page-header {
+    margin-bottom: 60px;
+  }
+
+  .page-header h1 {
+    font-size: clamp(28px, 5vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+
+  .page-header .effective {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  /* ===== HIGHLIGHT CARD ===== */
+  .highlight {
+    padding: 24px 28px;
+    background: var(--bg-surface);
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    margin-bottom: 48px;
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  .highlight-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(200, 160, 100, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--gold);
+  }
+  .highlight p {
+    font-size: 15px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+  }
+  .highlight strong {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  /* ===== SECTIONS ===== */
+  h2 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-top: 48px;
+    margin-bottom: 12px;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    font-size: 15px;
+    color: var(--text-secondary);
+    margin-bottom: 16px;
+    line-height: 1.7;
+  }
+
+  strong { color: var(--text); font-weight: 600; }
+
+  a { color: var(--gold); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  ul {
+    color: var(--text-secondary);
+    font-size: 15px;
+    margin-bottom: 16px;
+    padding-left: 0;
+    list-style: none;
+  }
+
+  li {
+    margin-bottom: 10px;
+    padding-left: 24px;
+    position: relative;
+  }
+  li::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 10px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold-dim);
+    opacity: 0.5;
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 56px 0;
+  }
+
+  /* ===== FOOTER ===== */
+  footer {
+    text-align: center;
+    padding-top: 16px;
+  }
+  .footer-brand {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    color: var(--gold-dim);
+    font-size: 16px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+
+  /* Theme toggle */
+  .theme-toggle {
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .theme-toggle button {
+    background: none;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1;
+    transition: all 0.2s;
+  }
+  .theme-toggle button.active {
+    background: var(--bg-elevated);
+    color: var(--text);
+  }
+  .theme-toggle button:hover:not(.active) { color: var(--text-secondary); }
+  .theme-toggle svg { width: 14px; height: 14px; display: block; }
+
+  @media (max-width: 480px) {
+    .page { padding: 100px 20px 80px; }
+    .highlight { flex-direction: column; gap: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a href="/app/" class="nav-brand">The Wild Less Traveled</a>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="theme-toggle">
+      <button data-mode="light" title="Light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg></button>
+      <button data-mode="dark" title="Dark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      <button data-mode="system" title="System"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></button>
+    </div>
+    <a href="/app/">Back to App</a>
+  </div>
+</nav>
+
+<div class="page">
+  <div class="page-header">
+    <h1>Privacy Policy</h1>
+    <p class="effective">Effective March 4, 2026</p>
+  </div>
+
+  <div class="highlight">
+    <div class="highlight-icon">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </div>
+    <p><strong>Your data stays on your device.</strong> No accounts, no analytics, no tracking, no ads, no third-party SDKs. We never see your location or your data.</p>
+  </div>
+
+  <h2>Location Data</h2>
+  <p>The app requests access to your device's location solely to display your position on the map and to record coordinates when you create waypoints. Location data is stored locally on your device and is never transmitted to any server.</p>
+
+  <h2>Photos</h2>
+  <p>When you attach photos to waypoints, the images are copied into the app's local storage on your device. Photos are never uploaded, shared, or accessible to anyone other than you.</p>
+
+  <h2>Map Tiles</h2>
+  <p>The app loads map tiles from <strong>OpenFreeMap</strong>, an open-source tile service. When you view the map, your device makes network requests to download tile images. These requests may include your IP address as part of normal internet communication. No personal data is sent beyond what is inherent in any web request.</p>
+
+  <h2>Offline Maps</h2>
+  <p>Downloaded map regions are stored entirely on your device. No data about which regions you download is transmitted anywhere.</p>
+
+  <h2>Data Storage</h2>
+  <p>All app data — waypoints, field notes, photos, settings, and offline maps — is stored locally on your device using Apple's SwiftData framework and the app's Documents directory. Your data is included in your iCloud device backups if you have those enabled through iOS settings.</p>
+
+  <h2>What We Don't Do</h2>
+  <ul>
+    <li>No user accounts or sign-in</li>
+    <li>No analytics or usage tracking</li>
+    <li>No advertising or ad networks</li>
+    <li>No third-party data sharing</li>
+    <li>No data collection of any kind</li>
+    <li>No cookies or fingerprinting</li>
+  </ul>
+
+  <h2>Children's Privacy</h2>
+  <p>The app does not collect personal information from anyone, including children under 13.</p>
+
+  <h2>Changes to This Policy</h2>
+  <p>If this policy is ever updated, the changes will be posted on this page with a revised effective date. Given the app's privacy-first design, significant changes are unlikely.</p>
+
+  <h2>Contact</h2>
+  <p>Questions about this policy? Reach out at <a href="mailto:hello@chriswang.design">hello@chriswang.design</a>.</p>
+
+  <hr>
+
+  <footer>
+    <div class="footer-brand">The Wild Less Traveled</div>
+  </footer>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const btns = document.querySelectorAll('.theme-toggle button');
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function applyTheme(mode) {
+    localStorage.setItem('twlt-theme', mode);
+    btns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    root.dataset.mode = mode === 'system' ? (mq.matches ? 'dark' : 'light') : mode;
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.mode)));
+  mq.addEventListener('change', () => {
+    if (localStorage.getItem('twlt-theme') === 'system') {
+      root.dataset.mode = mq.matches ? 'dark' : 'light';
+    }
+  });
+  applyTheme(localStorage.getItem('twlt-theme') || 'light');
+</script>
+
+</body>
+</html>

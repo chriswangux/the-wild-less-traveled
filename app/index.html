@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Wild Less Traveled — Backcountry Field Guide for iOS</title>
+<meta name="description" content="Navigate, mark, and measure the wild. Drop waypoints, trace trails, overlay public lands, and capture field notes — all offline.">
+<meta property="og:title" content="The Wild Less Traveled — iOS App">
+<meta property="og:description" content="Your backcountry field guide. Navigate, mark, and measure the wild.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thewildlesstraveled.com/app/">
+<link rel="icon" href="/favicon.svg">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+  /* Dark theme (default) */
+  :root, [data-mode="dark"] {
+    --gold: #C8A064;
+    --gold-dim: #9A7840;
+    --gold-bright: #FFD166;
+    --bg: #0e0d0b;
+    --bg-surface: #1a1816;
+    --bg-elevated: #22201d;
+    --text: #E8E2DA;
+    --text-secondary: #A09888;
+    --text-muted: #6a6058;
+    --forest: #3a6a3a;
+    --forest-dim: #1a3a1a;
+    --stone: #3a4a5a;
+    --phone-bezel: #2a2826;
+    --phone-ring: #4a4540;
+    --phone-shadow: rgba(0,0,0,0.6);
+    --border-alpha: rgba(200, 160, 100, 0.08);
+    --glow-alpha: 0.12;
+    --scrollbar-thumb: rgba(200, 160, 100, 0.2);
+  }
+
+  /* Light theme */
+  [data-mode="light"] {
+    --gold: #8A6820;
+    --gold-dim: #6A5018;
+    --gold-bright: #C89B30;
+    --bg: #F5F2EE;
+    --bg-surface: #EBE7E1;
+    --bg-elevated: #E0DBD4;
+    --text: #2A2420;
+    --text-secondary: #5A5248;
+    --text-muted: #8A8078;
+    --forest: #2a5a2a;
+    --forest-dim: #d0e8d0;
+    --stone: #4a5a6a;
+    --phone-bezel: #1a1816;
+    --phone-ring: #3a3530;
+    --phone-shadow: rgba(0,0,0,0.2);
+    --border-alpha: rgba(100, 80, 50, 0.1);
+    --glow-alpha: 0.06;
+    --scrollbar-thumb: rgba(100, 80, 50, 0.2);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* ===== HERO ===== */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    padding: 80px 24px 60px;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 50% 40%, rgba(58, 106, 58, 0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 60% 40% at 30% 70%, rgba(200, 160, 100, 0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    border-radius: 100px;
+    border: 1px solid rgba(200, 160, 100, 0.2);
+    background: rgba(200, 160, 100, 0.06);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+    margin-bottom: 32px;
+    animation: fadeInUp 0.8s ease-out;
+  }
+
+  .hero-title {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: clamp(36px, 7vw, 72px);
+    font-weight: normal;
+    color: var(--gold);
+    line-height: 1.1;
+    margin-bottom: 20px;
+    animation: fadeInUp 0.8s ease-out 0.1s both;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(18px, 3vw, 28px);
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+    max-width: 600px;
+    margin-bottom: 12px;
+    animation: fadeInUp 0.8s ease-out 0.2s both;
+  }
+
+  .hero-description {
+    font-size: clamp(14px, 2vw, 17px);
+    font-weight: 400;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    max-width: 520px;
+    margin-bottom: 40px;
+    animation: fadeInUp 0.8s ease-out 0.3s both;
+  }
+
+  .hero-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 28px;
+    background: var(--text);
+    color: var(--bg);
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 16px;
+    font-weight: 700;
+    transition: transform 0.2s, opacity 0.2s;
+    animation: fadeInUp 0.8s ease-out 0.4s both;
+  }
+  .hero-cta:hover { transform: scale(1.03); opacity: 0.92; }
+  .hero-cta svg { width: 22px; height: 22px; }
+
+  .hero-phones {
+    margin-top: 48px;
+    display: flex;
+    gap: 20px;
+    align-items: flex-end;
+    justify-content: center;
+    animation: fadeInUp 1s ease-out 0.5s both;
+  }
+
+  .phone {
+    width: clamp(160px, 22vw, 260px);
+    border-radius: clamp(20px, 3vw, 36px);
+    border: clamp(4px, 0.6vw, 8px) solid var(--phone-bezel);
+    box-shadow:
+      0 0 0 1px var(--phone-ring),
+      0 30px 80px var(--phone-shadow),
+      0 0 120px rgba(200, 160, 100, 0.03);
+    overflow: hidden;
+    position: relative;
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .phone:hover { transform: translateY(-8px); }
+  .phone img {
+    width: 100%;
+    display: block;
+  }
+  .phone--center {
+    width: clamp(180px, 26vw, 300px);
+    z-index: 2;
+  }
+  .phone--side {
+    opacity: 0.7;
+    transform: scale(0.92);
+  }
+  .phone--side:hover { opacity: 0.9; transform: scale(0.92) translateY(-8px); }
+
+  /* Dynamic Island overlay */
+  .phone::after {
+    content: '';
+    position: absolute;
+    top: clamp(4px, 0.5vw, 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(50px, 7vw, 80px);
+    height: clamp(14px, 2vw, 24px);
+    background: #000;
+    border-radius: 100px;
+    z-index: 5;
+  }
+
+  /* ===== FEATURES ===== */
+  .features {
+    padding: 120px 24px;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .features-header {
+    text-align: center;
+    margin-bottom: 80px;
+  }
+  .features-header h2 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 16px;
+  }
+  .features-header p {
+    font-size: 17px;
+    color: var(--text-secondary);
+    max-width: 500px;
+    margin: 0 auto;
+  }
+
+  .feature {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+    margin-bottom: 140px;
+  }
+  .feature:nth-child(even) { direction: rtl; }
+  .feature:nth-child(even) > * { direction: ltr; }
+
+  .feature-text {
+    max-width: 480px;
+  }
+  .feature-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 12px;
+  }
+  .feature-title {
+    font-size: clamp(24px, 4vw, 40px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    margin-bottom: 16px;
+  }
+  .feature-desc {
+    font-size: 16px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+  }
+
+  .feature-visual {
+    display: flex;
+    justify-content: center;
+  }
+  .feature-phone {
+    width: clamp(200px, 28vw, 320px);
+    border-radius: clamp(24px, 3.5vw, 44px);
+    border: clamp(5px, 0.7vw, 10px) solid var(--phone-bezel);
+    box-shadow:
+      0 0 0 1px var(--phone-ring),
+      0 40px 100px var(--phone-shadow);
+    overflow: hidden;
+    position: relative;
+  }
+  .feature-phone::after {
+    content: '';
+    position: absolute;
+    top: clamp(5px, 0.6vw, 10px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: clamp(55px, 8vw, 90px);
+    height: clamp(16px, 2.2vw, 27px);
+    background: #000;
+    border-radius: 100px;
+    z-index: 5;
+  }
+  .feature-phone img {
+    width: 100%;
+    display: block;
+  }
+
+  /* Feature ambient glows */
+  .feature-visual--satellite { filter: drop-shadow(0 0 80px rgba(58, 106, 58, 0.12)); }
+  .feature-visual--waypoint  { filter: drop-shadow(0 0 80px rgba(200, 160, 100, 0.12)); }
+  .feature-visual--lands     { filter: drop-shadow(0 0 80px rgba(106, 138, 154, 0.12)); }
+  .feature-visual--categories{ filter: drop-shadow(0 0 80px rgba(200, 144, 64, 0.12)); }
+  .feature-visual--measure   { filter: drop-shadow(0 0 80px rgba(160, 128, 80, 0.12)); }
+
+  /* ===== SPECS GRID ===== */
+  .specs {
+    padding: 100px 24px;
+    border-top: 1px solid var(--border-alpha);
+  }
+  .specs-inner {
+    max-width: 1000px;
+    margin: 0 auto;
+  }
+  .specs h2 {
+    text-align: center;
+    font-size: clamp(24px, 4vw, 36px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 60px;
+  }
+  .specs-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 32px;
+  }
+  .spec-card {
+    padding: 28px;
+    background: var(--bg-surface);
+    border-radius: 16px;
+    border: 1px solid var(--border-alpha);
+  }
+  .spec-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: rgba(200, 160, 100, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+    color: var(--gold);
+    font-size: 18px;
+  }
+  .spec-card h3 {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .spec-card p {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ===== PRIVACY ===== */
+  .privacy {
+    padding: 80px 24px;
+    text-align: center;
+    border-top: 1px solid var(--border-alpha);
+  }
+  .privacy h2 {
+    font-size: 24px;
+    font-weight: 800;
+    margin-bottom: 12px;
+  }
+  .privacy p {
+    font-size: 15px;
+    color: var(--text-secondary);
+    max-width: 500px;
+    margin: 0 auto;
+    line-height: 1.7;
+  }
+  .privacy a {
+    color: var(--gold);
+    text-decoration: none;
+  }
+  .privacy a:hover { text-decoration: underline; }
+
+  /* ===== FOOTER ===== */
+  .footer {
+    padding: 60px 24px;
+    text-align: center;
+    border-top: 1px solid var(--border-alpha);
+  }
+  .footer-brand {
+    font-family: Georgia, 'Times New Roman', serif;
+    font-style: italic;
+    font-size: 20px;
+    color: var(--gold);
+    margin-bottom: 8px;
+  }
+  .footer-credit {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.6;
+  }
+  .footer-links {
+    margin-top: 20px;
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+  }
+  .footer-links a {
+    font-size: 13px;
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-links a:hover { color: var(--gold); }
+
+  /* ===== ANIMATIONS ===== */
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Scroll reveal */
+  .reveal {
+    opacity: 0;
+    transform: translateY(32px);
+    transition: opacity 0.7s ease-out, transform 0.7s ease-out;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .feature {
+      grid-template-columns: 1fr;
+      gap: 40px;
+      margin-bottom: 100px;
+    }
+    .feature:nth-child(even) { direction: ltr; }
+    .feature-text { text-align: center; margin: 0 auto; }
+    .hero-phones { gap: 12px; }
+    .phone--side { display: none; }
+    .phone--center { width: 240px; }
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { opacity: 0.8; }
+
+  /* Theme toggle */
+  .theme-toggle {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 100;
+    display: flex;
+    gap: 2px;
+    padding: 4px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-alpha);
+    border-radius: 10px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+  .theme-toggle button {
+    background: none;
+    border: none;
+    border-radius: 7px;
+    padding: 5px 8px;
+    cursor: pointer;
+    color: var(--text-muted);
+    font-size: 13px;
+    line-height: 1;
+    transition: all 0.2s;
+  }
+  .theme-toggle button.active {
+    background: var(--bg-elevated);
+    color: var(--text);
+  }
+  .theme-toggle button:hover:not(.active) { color: var(--text-secondary); }
+  .theme-toggle svg { width: 14px; height: 14px; display: block; }
+</style>
+</head>
+<body>
+
+<div class="theme-toggle">
+  <button data-mode="light" title="Light">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+  </button>
+  <button data-mode="dark" title="Dark">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+  </button>
+  <button data-mode="system" title="System">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+  </button>
+</div>
+
+<!-- ===== HERO ===== -->
+<section class="hero">
+  <div class="hero-badge">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+    iOS App
+  </div>
+
+  <h1 class="hero-title">The Wild Less Traveled</h1>
+
+  <p class="hero-subtitle">Your backcountry field guide.</p>
+
+  <p class="hero-description">
+    Drop waypoints, trace trails, overlay public lands, and capture field notes.
+    Built for the places where cell service ends and the real exploring begins.
+  </p>
+
+  <a href="#" class="hero-cta">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+    Download on the App Store
+  </a>
+
+  <div class="hero-phones">
+    <div class="phone phone--side">
+      <img src="/app/screenshots/raw-lands.png" alt="Public lands overlay" loading="lazy">
+    </div>
+    <div class="phone phone--center">
+      <img src="/app/screenshots/raw-satellite.png" alt="Satellite map view" loading="lazy">
+    </div>
+    <div class="phone phone--side">
+      <img src="/app/screenshots/raw-measure.png" alt="Measure tool" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<!-- ===== FEATURES ===== -->
+<section class="features">
+  <div class="features-header reveal">
+    <h2>Built for the backcountry.</h2>
+    <p>Every feature designed for when you're miles from the nearest signal tower.</p>
+  </div>
+
+  <!-- Feature 1: Maps -->
+  <div class="feature reveal">
+    <div class="feature-text">
+      <div class="feature-label">Navigate</div>
+      <h3 class="feature-title">See the land<br>as it really is.</h3>
+      <p class="feature-desc">
+        Switch between satellite imagery, topographic maps, and clean street views.
+        Download entire regions for offline use — your maps work without cell service.
+      </p>
+    </div>
+    <div class="feature-visual feature-visual--satellite">
+      <div class="feature-phone">
+        <img src="/app/screenshots/raw-satellite.png" alt="Satellite map view" loading="lazy">
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 2: Waypoints -->
+  <div class="feature reveal">
+    <div class="feature-text">
+      <div class="feature-label">Waypoints</div>
+      <h3 class="feature-title">Pin what matters.</h3>
+      <p class="feature-desc">
+        Tap anywhere to drop a waypoint. Add photos, notes, and custom categories.
+        Mark campsites, water sources, trailheads, viewpoints — anything worth remembering.
+      </p>
+    </div>
+    <div class="feature-visual feature-visual--waypoint">
+      <div class="feature-phone">
+        <img src="/app/screenshots/raw-waypoint.png" alt="Waypoint creation" loading="lazy">
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 3: Public Lands -->
+  <div class="feature reveal">
+    <div class="feature-text">
+      <div class="feature-label">Public Lands</div>
+      <h3 class="feature-title">Know where<br>you stand.</h3>
+      <p class="feature-desc">
+        Toggle BLM, National Forest, and Wildlife Refuge boundaries directly on the map.
+        Never accidentally cross onto private land again.
+      </p>
+    </div>
+    <div class="feature-visual feature-visual--lands">
+      <div class="feature-phone">
+        <img src="/app/screenshots/raw-lands.png" alt="Public lands overlay" loading="lazy">
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 4: Categories -->
+  <div class="feature reveal">
+    <div class="feature-text">
+      <div class="feature-label">Organize</div>
+      <h3 class="feature-title">Your categories.<br>Your system.</h3>
+      <p class="feature-desc">
+        Create custom categories with icons, colors, and field notes.
+        Organize your waypoints the way your brain already works.
+      </p>
+    </div>
+    <div class="feature-visual feature-visual--categories">
+      <div class="feature-phone">
+        <img src="/app/screenshots/raw-categories.png" alt="Custom categories" loading="lazy">
+      </div>
+    </div>
+  </div>
+
+  <!-- Feature 5: Measure -->
+  <div class="feature reveal">
+    <div class="feature-text">
+      <div class="feature-label">Measure</div>
+      <h3 class="feature-title">Trace any trail.</h3>
+      <p class="feature-desc">
+        Draw freeform paths with your finger to measure trail distances.
+        Or tap point-to-point for precise straight-line measurements.
+        Distances in miles or kilometers — your choice.
+      </p>
+    </div>
+    <div class="feature-visual feature-visual--measure">
+      <div class="feature-phone">
+        <img src="/app/screenshots/raw-measure.png" alt="Measure tool" loading="lazy">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== SPECS ===== -->
+<section class="specs">
+  <div class="specs-inner reveal">
+    <h2>Everything you need. Nothing you don't.</h2>
+    <div class="specs-grid">
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </div>
+        <h3>Offline Maps</h3>
+        <p>Download map regions for full offline access. Your data stays on your device.</p>
+      </div>
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+        </div>
+        <h3>Field Photos</h3>
+        <p>Snap photos directly to waypoints. Quick capture — no preview dialog slowing you down.</p>
+      </div>
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        </div>
+        <h3>Scale Bar</h3>
+        <p>Always-visible distance scale in feet and miles. Updates as you zoom.</p>
+      </div>
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 22s-8-4.5-8-11.8A8 8 0 0 1 12 2a8 8 0 0 1 8 8.2c0 7.3-8 11.8-8 11.8z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <h3>One-Handed Use</h3>
+        <p>Left or right hand preference. Controls move to your preferred side.</p>
+      </div>
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+        </div>
+        <h3>Export & Backup</h3>
+        <p>Export all waypoints and photos as a portable .wildtravel file. Restore on any device.</p>
+      </div>
+      <div class="spec-card">
+        <div class="spec-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </div>
+        <h3>Themes & Textures</h3>
+        <p>Forest, lake, desert, alpine, and coastal themes. Ambient particle effects. Surface textures.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRIVACY ===== -->
+<section class="privacy reveal">
+  <h2>Your data stays on your device.</h2>
+  <p>
+    No accounts. No cloud sync. No tracking. No ads.
+    All waypoints, photos, and maps are stored locally on your iPhone.
+    We never see your location or your data.
+    <br><br><a href="/app/privacy/">Read the full privacy policy</a>
+  </p>
+</section>
+
+<!-- ===== FOOTER ===== -->
+<footer class="footer">
+  <div class="footer-brand">The Wild Less Traveled</div>
+</footer>
+
+<!-- Theme toggle + scroll reveal -->
+<script>
+  // Theme
+  const root = document.documentElement;
+  const btns = document.querySelectorAll('.theme-toggle button');
+  const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  function applyTheme(mode) {
+    localStorage.setItem('twlt-theme', mode);
+    btns.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    root.dataset.mode = mode === 'system' ? (mq.matches ? 'dark' : 'light') : mode;
+  }
+
+  btns.forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.mode)));
+  mq.addEventListener('change', () => {
+    if (localStorage.getItem('twlt-theme') === 'system') {
+      root.dataset.mode = mq.matches ? 'dark' : 'light';
+    }
+  });
+  applyTheme(localStorage.getItem('twlt-theme') || 'light');
+
+  // Scroll reveal
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) entry.target.classList.add('visible');
+    });
+  }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+
+</body>
+</html>
