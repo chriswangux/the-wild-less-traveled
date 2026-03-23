@@ -17,8 +17,9 @@ const renderer = new THREE.WebGLRenderer({
 
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
 renderer.setSize(window.innerWidth, window.innerHeight)
-renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.0
+// No renderer-level tone mapping — the PostProcessing pipeline handles it
+// via a dedicated ToneMapPass after bloom, operating on full HDR values
+renderer.toneMapping = THREE.NoToneMapping
 renderer.outputColorSpace = THREE.SRGBColorSpace
 
 // --- Scene ---

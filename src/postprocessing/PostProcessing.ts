@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { createFirewatchFogPass } from './FirewatchFogPass'
+import { createToneMapPass } from './ToneMapPass'
 import { createColorGradePass } from './ColorGradePass'
 import type { SharedUniforms } from '../scene/SceneManager'
 
@@ -18,6 +19,7 @@ export class PostProcessing {
   private composer: EffectComposer
   private fogPass: ShaderPass
   private bloomPass: UnrealBloomPass
+  private toneMapPass: ShaderPass
   private colorGradePass: ShaderPass
 
   constructor(
@@ -41,30 +43,40 @@ export class PostProcessing {
     this.sceneTarget.depthTexture = new THREE.DepthTexture(w, h)
     this.sceneTarget.depthTexture.type = THREE.UnsignedShortType
 
-    // Standard EffectComposer (creates its own internal buffers)
-    this.composer = new EffectComposer(renderer)
+    // HDR EffectComposer — HalfFloat targets preserve values > 1.0 through the chain
+    // so bloom and fog operate on full HDR range before tone mapping compresses it
+    const hdrTarget = new THREE.WebGLRenderTarget(w, h, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    })
+    this.composer = new EffectComposer(renderer, hdrTarget)
 
-    // Pass 1: Render the scene (to composer's internal buffer for color)
+    // Pass 1: Render scene in linear HDR (renderer.toneMapping = NoToneMapping)
     const renderPass = new RenderPass(scene, camera)
     this.composer.addPass(renderPass)
 
-    // Pass 2: Firewatch depth-based color gradient fog
-    // Reads color from composer chain (tDiffuse), depth from our separate sceneTarget
+    // Pass 2: Firewatch depth-based color gradient fog (operates in linear HDR)
     this.fogPass = createFirewatchFogPass(this.sceneTarget.depthTexture)
     this.fogPass.uniforms.cameraNear.value = camera.near
     this.fogPass.uniforms.cameraFar.value = camera.far
     this.composer.addPass(this.fogPass)
 
-    // Pass 3: Subtle bloom — sun glow, star shimmer, specular highlights
+    // Pass 3: Bloom — extracts real HDR highlights (values > threshold in linear space)
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(w, h),
-      0.3,   // strength
+      0.35,  // strength — slightly higher since we're in linear HDR
       0.5,   // radius
-      0.85,  // threshold
+      0.8,   // threshold — catches HDR peaks above 0.8 in linear space
     )
     this.composer.addPass(this.bloomPass)
 
-    // Pass 4: Color grading + vignette (always last)
+    // Pass 4: ACES Filmic Tone Mapping — compresses HDR to display range
+    // Smooth shoulder roll-off, natural highlight desaturation, warm highlight shift
+    this.toneMapPass = createToneMapPass()
+    this.composer.addPass(this.toneMapPass)
+
+    // Pass 5: Color grading + vignette + grain (operates on tone-mapped LDR)
     this.colorGradePass = createColorGradePass()
     this.composer.addPass(this.colorGradePass)
   }
@@ -81,9 +93,16 @@ export class PostProcessing {
     const nightReduction = Math.max(0, 1 - sunHeight * 2) * 0.15
     this.fogPass.uniforms.fogIntensity.value = 0.8 - nightReduction
 
-    // Bloom — reduce at night (no harsh bloom in darkness)
+    // Bloom — slightly stronger during day (catches HDR sun/specular peaks)
     const dayFactor = THREE.MathUtils.smoothstep(sunHeight, -0.1, 0.3)
-    this.bloomPass.strength = 0.2 + dayFactor * 0.15
+    this.bloomPass.strength = 0.25 + dayFactor * 0.15
+
+    // Tone mapping — highlight warmth tracks time of day
+    // Golden hour: strong warm shift. Day: moderate. Night: cool highlights.
+    const sunsetFactor = THREE.MathUtils.smoothstep(sunHeight, -0.05, 0.08)
+      * (1 - THREE.MathUtils.smoothstep(sunHeight, 0.08, 0.35))
+    const highlightWarmth = dayFactor * 0.4 + sunsetFactor * 0.8 - (1 - dayFactor) * 0.15
+    this.toneMapPass.uniforms.highlightWarmth.value = highlightWarmth
 
     // Color grade
     this.colorGradePass.uniforms.uSunDirection.value.copy(sunDir)
@@ -109,6 +128,14 @@ export class PostProcessing {
     this.sceneTarget.setSize(Math.floor(w * pr), Math.floor(h * pr))
     // EffectComposer.setSize applies pixelRatio internally
     this.composer.setSize(w, h)
+  }
+
+  get exposure(): number {
+    return this.toneMapPass.uniforms.exposure.value
+  }
+
+  set exposure(v: number) {
+    this.toneMapPass.uniforms.exposure.value = v
   }
 
   get grainAmount(): number {

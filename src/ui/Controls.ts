@@ -313,7 +313,7 @@ export class Controls {
     }, 1)
 
     this.bindSlider('cp-exposure', 'cp-exposure-val', (v) => {
-      renderer.toneMappingExposure = v
+      this.config.postProcessing.exposure = v
     }, 1)
 
     this.bindSlider('cp-grain', 'cp-grain-val', (v) => {

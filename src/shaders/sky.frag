@@ -170,8 +170,5 @@ void main() {
   vec3 banded = floor(color / bandStrength + 0.5) * bandStrength;
   color = mix(color, banded, 0.15);
 
-  // Gentle tone mapping for richness
-  color = pow(color, vec3(0.92));
-
   gl_FragColor = vec4(color, 1.0);
 }
