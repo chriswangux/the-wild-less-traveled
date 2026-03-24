@@ -1,0 +1,9 @@
+window.PRODUCT = {
+  vision: "A personal website that is a place, not a page — a procedural wilderness you visit rather than scroll.",
+  audience: "Anyone who lands on thewildlesstraveled.com — potential collaborators, employers, creative peers, or curious strangers looking for Chris Wang's work and worldview.",
+  sections: [
+    { title: "Problem", content: "## The Gap\n\nPersonal websites are either sterile portfolio grids or overwrought animations that say nothing about the person behind them. They are documents, not experiences. They tell you what someone made but not how they see the world.\n\nFor someone whose work spans design, code, and the outdoors, a flat page cannot carry the message. The medium must be the message." },
+    { title: "Differentiators", content: "## What Makes This Different\n\n- **It is a place, not a page.** You enter a 3D wilderness scene with terrain, water, trees, and sky — all procedurally generated, all running in real-time in the browser.\n- **Time passes.** A continuous day/night cycle means the site looks different every time you visit. Dawn, noon, dusk, midnight — each has its own mood.\n- **Nothing is static.** Every visual element is computed from noise functions and GLSL shaders. No stock images, no pre-rendered assets. The entire scene is grown from math.\n- **It is Chris's brand made literal.** The Wild Less Traveled is not just a name — it is a navigable wilderness that embodies the philosophy of choosing the unmarked path." },
+    { title: "Future", content: "## Where This Goes\n\nThe scene is a canvas for expansion: seasonal variation (snow, autumn leaves, spring blooms), weather systems (rain, fog, storms), interactive elements (pathways to explore, hidden details), and ambient audio that responds to time of day. Each addition deepens the sense of place without changing the core experience — you come here to be somewhere, not to do something." }
+  ]
+}

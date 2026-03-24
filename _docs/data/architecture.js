@@ -1,0 +1,3 @@
+window.ARCHITECTURE = {
+  sections: []
+}
