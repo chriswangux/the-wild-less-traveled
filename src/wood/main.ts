@@ -7,13 +7,14 @@ import './style.css';
 import { initWoodgrain } from './woodgrain';
 import { initScrollReveals, initParallax, initNavScroll } from './motion';
 import { initGallery } from './gallery';
+import { initDesignPanel } from './design-panel';
 
 // ─── Theme ───
 
 type Mode = 'dark' | 'light' | 'system';
 
 function getPreferredMode(): Mode {
-  return (localStorage.getItem('twlt-theme') as Mode) || 'dark';
+  return (localStorage.getItem('twlt-theme') as Mode) || 'light';
 }
 
 function applyMode(mode: Mode): void {
@@ -51,15 +52,15 @@ interface Work {
   title: string;
   medium: string;
   dimensions: string;
+  image?: string;
 }
 
 const WORKS: Work[] = [
-  { title: 'Ridgeline', medium: 'Birch panel', dimensions: '12 x 16 in' },
-  { title: 'Old Growth', medium: 'Basswood', dimensions: '10 x 14 in' },
-  { title: 'Still Water', medium: 'Maple round', dimensions: '14" diameter' },
-  { title: 'Feather Study I', medium: 'Birch panel', dimensions: '8 x 10 in' },
-  { title: 'Granite Pass', medium: 'Cedar plank', dimensions: '12 x 18 in' },
-  { title: 'Understory', medium: 'Basswood', dimensions: '11 x 14 in' },
+  { title: 'To Wild', medium: 'Basswood panel', dimensions: '10 x 14 in', image: '/wood/images/To-Wild.jpeg' },
+  { title: 'Walk in the Woods', medium: 'Basswood panel', dimensions: '10 x 14 in', image: '/wood/images/walk-in-the-woods.jpeg' },
+  { title: 'The Raven', medium: 'Live-edge slab', dimensions: '12 x 8 in', image: '/wood/images/raven.jpeg' },
+  { title: 'The Drummer', medium: 'Birch panel', dimensions: '8 x 12 in', image: '/wood/images/drummer.jpeg' },
+  { title: 'Bush Pilot', medium: 'Birch panel', dimensions: '8 x 12 in', image: '/wood/images/IMG_7487.jpg_202603281459.jpeg' },
 ];
 
 // ─── Render ───
@@ -80,7 +81,7 @@ function render(): void {
 
     <!-- Hero -->
     <section class="hero">
-      <h1 class="hero__title">Wood</h1>
+      <h1 class="hero__title">Reverence for Wood</h1>
       <p class="hero__subtitle">Pyrography</p>
       <div class="hero__rule"></div>
       <p class="hero__tagline">Burning stories into wood, one line at a time</p>
@@ -95,13 +96,24 @@ function render(): void {
       <p class="section__label reveal">Selected Works</p>
       <div class="gallery">
         ${WORKS.map((work, i) => `
-          <article class="gallery-card reveal delay-${Math.min(i + 1, 5)}">
-            <canvas class="gallery-card__woodgrain" aria-hidden="true"></canvas>
-            <div class="gallery-card__inner">
-              <h3 class="gallery-card__title">${work.title}</h3>
-              <p class="gallery-card__meta">${work.medium} &middot; ${work.dimensions}</p>
+          <div class="gallery-piece" data-index="${i}">
+            <article class="gallery-card">
+              ${work.image
+                ? `<img class="gallery-card__image" src="${work.image}" alt="${work.title}" loading="lazy" />`
+                : `<canvas class="gallery-card__woodgrain" aria-hidden="true"></canvas>`
+              }
+              <div class="gallery-card__inner">
+                <h3 style="font-family:'Cormorant Garamond',Georgia,serif;font-weight:400;font-size:22px;color:var(--text-primary);margin-bottom:4px">${work.title}</h3>
+                <p style="font-family:'JetBrains Mono',monospace;font-weight:300;font-size:11px;color:var(--text-muted);letter-spacing:0.06em">${work.medium} &middot; ${work.dimensions}</p>
+              </div>
+            </article>
+            <div class="gallery-piece__info">
+              <p class="gallery-piece__number gallery-piece__stagger">${String(i + 1).padStart(2, '0')}</p>
+              <h3 class="gallery-piece__title gallery-piece__stagger">${work.title}</h3>
+              <p class="gallery-piece__medium gallery-piece__stagger">${work.medium}</p>
+              <p class="gallery-piece__dims gallery-piece__stagger">${work.dimensions}</p>
             </div>
-          </article>
+          </div>
         `).join('')}
       </div>
     </section>
@@ -151,6 +163,26 @@ function render(): void {
       <p class="site-footer__title">The Wild Less Traveled</p>
       <p class="site-footer__credit">Directed by Chris Wang<br>Made by Claude Code</p>
     </footer>
+
+    <!-- Lightbox -->
+    <div class="lightbox" id="lightbox">
+      <div class="lightbox__content">
+        <button class="lightbox__close" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+        <button class="lightbox__nav lightbox__nav--prev" aria-label="Previous">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <button class="lightbox__nav lightbox__nav--next" aria-label="Next">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+        <img class="lightbox__image" src="" alt="" />
+        <div class="lightbox__caption">
+          <p class="lightbox__title"></p>
+          <p class="lightbox__meta"></p>
+        </div>
+      </div>
+    </div>
   `;
 }
 
@@ -181,6 +213,15 @@ function init(): void {
 
   // Gallery interactions
   initGallery();
+
+  // Lightbox
+  initLightbox();
+
+  // Design panel (Cmd+Shift+D)
+  initDesignPanel(() => {
+    // Re-init gallery when config changes (layout mode, animation params)
+    initGallery();
+  });
 }
 
 /** Render small wood grain texture into each gallery card canvas */
@@ -226,6 +267,70 @@ function renderCardGrains(): void {
       }
       ctx.stroke();
     }
+  });
+}
+
+// ─── Lightbox ───
+
+function initLightbox(): void {
+  const lightbox = document.getElementById('lightbox')!;
+  if (!lightbox) return;
+
+  const img = lightbox.querySelector<HTMLImageElement>('.lightbox__image')!;
+  const title = lightbox.querySelector<HTMLElement>('.lightbox__title')!;
+  const meta = lightbox.querySelector<HTMLElement>('.lightbox__meta')!;
+  const closeBtn = lightbox.querySelector<HTMLElement>('.lightbox__close')!;
+  const prevBtn = lightbox.querySelector<HTMLElement>('.lightbox__nav--prev')!;
+  const nextBtn = lightbox.querySelector<HTMLElement>('.lightbox__nav--next')!;
+
+  let currentIndex = 0;
+  // Only works with images are lightbox-able
+  const imageWorks = WORKS.filter((w) => w.image);
+
+  function show(index: number): void {
+    currentIndex = ((index % imageWorks.length) + imageWorks.length) % imageWorks.length;
+    const work = imageWorks[currentIndex];
+    img.src = work.image!;
+    img.alt = work.title;
+    title.textContent = work.title;
+    meta.textContent = `${work.medium} \u00B7 ${work.dimensions}`;
+    lightbox.classList.add('lightbox--open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function close(): void {
+    lightbox.classList.remove('lightbox--open');
+    document.body.style.overflow = '';
+  }
+
+  // Card clicks open lightbox
+  const pieces = document.querySelectorAll<HTMLElement>('.gallery-piece');
+  pieces.forEach((piece) => {
+    const card = piece.querySelector('.gallery-card');
+    if (!card) return;
+    card.addEventListener('click', () => {
+      const idx = parseInt(piece.dataset.index || '0', 10);
+      const work = WORKS[idx];
+      const imageIdx = imageWorks.indexOf(work);
+      if (imageIdx >= 0) show(imageIdx);
+    });
+  });
+
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+  prevBtn.addEventListener('click', (e) => { e.stopPropagation(); show(currentIndex - 1); });
+  nextBtn.addEventListener('click', (e) => { e.stopPropagation(); show(currentIndex + 1); });
+
+  // Click backdrop to close
+  lightbox.addEventListener('click', (e) => {
+    if (e.target === lightbox) close();
+  });
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (!lightbox.classList.contains('lightbox--open')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowLeft') show(currentIndex - 1);
+    if (e.key === 'ArrowRight') show(currentIndex + 1);
   });
 }
 
