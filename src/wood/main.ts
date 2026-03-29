@@ -7,7 +7,8 @@ import './style.css';
 import { initWoodgrain } from './woodgrain';
 import { initScrollReveals, initParallax, initNavScroll } from './motion';
 import { initGallery } from './gallery';
-import { initDesignPanel } from './design-panel';
+import { initDesignPanel, getConfig, type LayoutMode } from './design-panel';
+import { initCursor } from './cursor';
 
 // ─── Theme ───
 
@@ -75,6 +76,14 @@ function render(): void {
       <a href="/wood/" class="nav__brand">The Wild Less Traveled</a>
       <div class="nav__links">
         <a href="/" class="nav__link">Home</a>
+        <button class="nav__view-toggle" aria-label="Toggle view">
+          <svg class="nav__view-icon nav__view-icon--staggered" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="1" y="1" width="16" height="6" rx="1"/><rect x="1" y="11" width="16" height="6" rx="1"/>
+          </svg>
+          <svg class="nav__view-icon nav__view-icon--grid" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2">
+            <rect x="1" y="1" width="7" height="7" rx="1"/><rect x="10" y="1" width="7" height="7" rx="1"/><rect x="1" y="10" width="7" height="7" rx="1"/><rect x="10" y="10" width="7" height="7" rx="1"/>
+          </svg>
+        </button>
         <button class="nav__theme-toggle" aria-label="Toggle theme"></button>
       </div>
     </nav>
@@ -82,7 +91,7 @@ function render(): void {
     <!-- Hero -->
     <section class="hero">
       <h1 class="hero__title">Reverence for Wood</h1>
-      <p class="hero__subtitle">Pyrography</p>
+      <p class="hero__subtitle">Pyrography by Chris Wang</p>
       <div class="hero__rule"></div>
       <p class="hero__tagline">Burning stories into wood, one line at a time</p>
       <div class="hero__scroll">
@@ -200,6 +209,26 @@ function init(): void {
   updateThemeIcon(mode);
   document.querySelector('.nav__theme-toggle')?.addEventListener('click', cycleMode);
 
+  // View toggle
+  updateViewIcon(getConfig().layout);
+  document.querySelector('.nav__view-toggle')?.addEventListener('click', () => {
+    const cfg = getConfig();
+    const next: LayoutMode = cfg.layout === 'staggered' ? 'grid' : 'staggered';
+    cfg.layout = next;
+    localStorage.setItem('twlt-design-config', JSON.stringify(cfg));
+    updateViewIcon(next);
+    // Re-apply layout
+    const gallery = document.querySelector('.gallery');
+    if (gallery) {
+      gallery.classList.toggle('gallery--grid', next === 'grid');
+      gallery.classList.toggle('gallery--staggered', next === 'staggered');
+    }
+    document.querySelectorAll<HTMLElement>('.gallery-piece__info').forEach((el) => {
+      el.style.display = cfg.showInfo && next === 'staggered' ? '' : 'none';
+    });
+    initGallery();
+  });
+
   // Procedural background
   initWoodgrain();
 
@@ -216,6 +245,9 @@ function init(): void {
 
   // Lightbox
   initLightbox();
+
+  // Custom cursor
+  initCursor();
 
   // Design panel (Cmd+Shift+D)
   initDesignPanel(() => {
@@ -268,6 +300,13 @@ function renderCardGrains(): void {
       ctx.stroke();
     }
   });
+}
+
+function updateViewIcon(layout: LayoutMode): void {
+  const staggeredIcon = document.querySelector('.nav__view-icon--staggered') as HTMLElement | null;
+  const gridIcon = document.querySelector('.nav__view-icon--grid') as HTMLElement | null;
+  if (staggeredIcon) staggeredIcon.style.display = layout === 'staggered' ? 'none' : 'block';
+  if (gridIcon) gridIcon.style.display = layout === 'grid' ? 'none' : 'block';
 }
 
 // ─── Lightbox ───

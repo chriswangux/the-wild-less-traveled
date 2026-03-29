@@ -1,19 +1,19 @@
 /**
  * Scroll-driven perspective reveal + 3D mouse hover on cards.
  *
- * Scroll dampening: lerps between real and animated scroll position
- * so transforms lag behind for a smooth, floaty feel.
- *
- * Each piece has staggered children: card, number, title, medium, dims.
- * Easing: fast burst then long lingering tail.
+ * Scroll dampening via lerped scroll position in rAF loop.
+ * Per-piece stagger with individual child element timing.
+ * Hover tilt + cinematic sibling blur.
  */
 
 import { getConfig } from './design-panel';
 
 let rafId: number | null = null;
 
+// Per-card hover state (smoothly interpolated in the rAF loop)
+const hoverState = new Map<HTMLElement, { targetRx: number; targetRy: number; rx: number; ry: number; active: boolean; scale: number }>();
+
 export function initGallery(): void {
-  // Cancel previous loop
   if (rafId !== null) {
     cancelAnimationFrame(rafId);
     rafId = null;
@@ -24,34 +24,31 @@ export function initGallery(): void {
 
   const cfg = getConfig();
 
-  if (cfg.layout === 'grid') {
-    pieces.forEach((piece) => {
-      piece.style.opacity = '1';
-      piece.style.transform = 'none';
-      const card = piece.querySelector<HTMLElement>('.gallery-card');
-      if (card) { card.style.opacity = '1'; card.style.transform = 'none'; }
-      piece.querySelectorAll<HTMLElement>('.gallery-piece__stagger').forEach((el) => {
-        el.style.opacity = '1'; el.style.transform = 'none';
-      });
-    });
-    initHover(pieces);
-    return;
-  }
+  // Init hover state for each card
+  pieces.forEach((piece) => {
+    const card = piece.querySelector<HTMLElement>('.gallery-card');
+    if (card && !hoverState.has(card)) {
+      hoverState.set(card, { targetRx: 0, targetRy: 0, rx: 0, ry: 0, active: false, scale: 1 });
+    }
+  });
 
-  // Per-piece 3D seeds
+  const isGrid = cfg.layout === 'grid';
+
+  // Per-piece 3D seeds — subtler in grid mode
   const perPiece = Array.from(pieces).map((_, i) => {
     const sign = i % 2 === 0 ? 1 : -1;
+    const gridScale = isGrid ? 0.5 : 1; // subtler transforms in grid
     return {
-      rotateX: 3 + (i % 3) * 0.5,
-      rotateY: sign * (5 + (i % 3)),
-      rotateZ: sign * (1 + (i % 2) * 0.5),
-      translateX: sign * -90,
-      translateY: 120,
+      rotateX: (3 + (i % 3) * 0.5) * gridScale,
+      rotateY: sign * (5 + (i % 3)) * gridScale,
+      rotateZ: sign * (1 + (i % 2) * 0.5) * gridScale,
+      translateX: sign * -90 * gridScale,
+      translateY: 120 * gridScale,
+      // In grid mode, right-column (even index) pieces start later
+      scrollDelay: isGrid ? (i % 2 === 1 ? 0.2 : 0) : 0,
     };
   });
 
-  // Smooth ease-out with a long, gentle tail
-  // Reaches ~50% at t=0.3, ~80% at t=0.6, then drifts slowly to 1.0
   function easeLongTail(t: number): number {
     return 1 - Math.pow(1 - t, 2);
   }
@@ -62,17 +59,13 @@ export function initGallery(): void {
     return clamp01((scrollRaw - offset) / (1 - offset));
   }
 
-  // Dampened scroll: lerp toward real scroll each frame
   let smoothScroll = window.scrollY;
 
   function tick(): void {
     const damping = getConfig().scrollDamping;
     const target = window.scrollY;
 
-    // Lerp: smoothScroll approaches target. Higher damping = slower approach
-    smoothScroll = smoothScroll + (target - smoothScroll) * (1 - damping);
-
-    // Snap when close enough to avoid infinite drift
+    smoothScroll += (target - smoothScroll) * (1 - damping);
     if (Math.abs(target - smoothScroll) < 0.5) smoothScroll = target;
 
     const vh = window.innerHeight;
@@ -81,15 +74,13 @@ export function initGallery(): void {
 
     pieces.forEach((piece, i) => {
       const p = perPiece[i];
+      const card = piece.querySelector<HTMLElement>('.gallery-card');
 
-      // Use dampened scroll to compute rect.top equivalent
-      // Real rect.top = element.offsetTop - window.scrollY
-      // Dampened rect.top = element.offsetTop - smoothScroll
       const offsetTop = getOffsetTop(piece);
       const dampedTop = offsetTop - smoothScroll;
 
-      // Raw: 0 when top crosses 70% of viewport, 1 at 10% from top
-      const scrollRaw = (vh * 0.7 - dampedTop) / (vh * 0.6);
+      // Raw scroll progress, delayed per-piece for grid stagger
+      const scrollRaw = (vh * 0.7 - dampedTop) / (vh * 0.6) - p.scrollDelay;
 
       piece.style.opacity = '1';
 
@@ -99,11 +90,27 @@ export function initGallery(): void {
       const cardOpacity = clamp01(cardRaw * 3);
 
       const rem = intensity * (1 - cardEase);
-      const card = piece.querySelector<HTMLElement>('.gallery-card');
+
       if (card) {
+        // Smoothly interpolate hover rotation + scale
+        const hs = hoverState.get(card);
+        let hx = 0, hy = 0, hScale = 1;
+        if (hs) {
+          hs.rx += (hs.targetRx - hs.rx) * 0.1;
+          hs.ry += (hs.targetRy - hs.ry) * 0.1;
+          const targetScale = hs.active ? 1.02 : 1;
+          hs.scale += (targetScale - hs.scale) * 0.08;
+          hx = hs.rx;
+          hy = hs.ry;
+          hScale = hs.scale;
+          if (Math.abs(hs.rx) < 0.01) hs.rx = 0;
+          if (Math.abs(hs.ry) < 0.01) hs.ry = 0;
+          if (Math.abs(hs.scale - targetScale) < 0.0005) hs.scale = targetScale;
+        }
+
         card.style.opacity = String(cardOpacity);
         card.style.transform =
-          `perspective(${perspective}px) rotateX(${p.rotateX * rem}deg) rotateY(${p.rotateY * rem}deg) rotateZ(${p.rotateZ * rem}deg) translate3d(${p.translateX * rem}px, ${p.translateY * rem}px, 0)`;
+          `perspective(${perspective}px) rotateX(${p.rotateX * rem + hx}deg) rotateY(${p.rotateY * rem + hy}deg) rotateZ(${p.rotateZ * rem}deg) translate3d(${p.translateX * rem}px, ${p.translateY * rem}px, 0) scale(${hScale})`;
       }
 
       // ── Staggered text children ──
@@ -126,15 +133,12 @@ export function initGallery(): void {
     rafId = requestAnimationFrame(tick);
   }
 
-  // Start the rAF loop (runs every frame, not just on scroll)
   smoothScroll = window.scrollY;
   rafId = requestAnimationFrame(tick);
 
-  // Hover
   initHover(pieces);
 }
 
-/** Get element's absolute offset from document top */
 function getOffsetTop(el: HTMLElement): number {
   let top = 0;
   let current: HTMLElement | null = el;
@@ -145,32 +149,56 @@ function getOffsetTop(el: HTMLElement): number {
   return top;
 }
 
-/** 3D mouse-tracked tilt on gallery cards */
+/** 3D hover tilt + cinematic blur on siblings */
 function initHover(pieces: NodeListOf<HTMLElement>): void {
   if (window.matchMedia('(hover: none)').matches) return;
 
-  pieces.forEach((piece) => {
-    const card = piece.querySelector<HTMLElement>('.gallery-card');
+  const allCards = Array.from(pieces).map((p) => p.querySelector<HTMLElement>('.gallery-card'));
+
+  pieces.forEach((piece, idx) => {
+    const card = allCards[idx];
     if (!card) return;
+
+    // Avoid duplicate listeners on re-init
+    if (card.dataset.hoverBound === '1') return;
+    card.dataset.hoverBound = '1';
+
+    card.addEventListener('mouseenter', () => {
+      const hs = hoverState.get(card);
+      if (hs) hs.active = true;
+
+      allCards.forEach((c, j) => {
+        if (!c) return;
+        c.style.filter = j === idx ? 'none' : 'blur(3px) brightness(0.75) sepia(0.15)';
+        c.style.transition = 'filter 0.4s ease';
+      });
+    });
 
     card.addEventListener('mousemove', (e: MouseEvent) => {
       const rect = card.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width;
       const y = (e.clientY - rect.top) / rect.height;
 
-      const rotateX = (0.5 - y) * 8;  // ±4deg
-      const rotateY = (x - 0.5) * 8;  // ±4deg
-
-      // Layer on top of whatever scroll transform the card already has
-      const current = card.style.transform || '';
-      const base = current.replace(/\s*rotateX\([^)]*\)\s*rotateY\([^)]*\)\s*scale\([^)]*\)$/g, '');
-      card.style.transform = `${base} rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`;
-      card.style.transition = 'none';
+      const hs = hoverState.get(card);
+      if (hs) {
+        hs.targetRx = (0.5 - y) * 10;   // ±5deg
+        hs.targetRy = (x - 0.5) * 10;   // ±5deg
+      }
     });
 
     card.addEventListener('mouseleave', () => {
-      card.style.transition = 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1)';
-      // The next rAF tick will reset the transform to the scroll-driven value
+      const hs = hoverState.get(card);
+      if (hs) {
+        hs.active = false;
+        hs.targetRx = 0;
+        hs.targetRy = 0;
+      }
+
+      allCards.forEach((c) => {
+        if (!c) return;
+        c.style.filter = 'none';
+        c.style.transition = 'filter 0.5s ease';
+      });
     });
   });
 }

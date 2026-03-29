@@ -87,9 +87,9 @@ function applyConfig(): void {
     gallery.classList.toggle('gallery--staggered', config.layout === 'staggered');
   }
 
-  // Info visibility
+  // Info visibility — show in both modes when enabled
   document.querySelectorAll<HTMLElement>('.gallery-piece__info').forEach((el) => {
-    el.style.display = config.showInfo && config.layout === 'staggered' ? '' : 'none';
+    el.style.display = config.showInfo ? '' : 'none';
   });
 
   save();
