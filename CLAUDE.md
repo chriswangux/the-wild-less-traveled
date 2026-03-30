@@ -71,6 +71,10 @@ Standalone Vercel project — NOT routed through the `chrisos` Vercel project.
 - **Launch**: `npm run dev`
 - **Gallery**: `http://localhost:5242/wood/`
 
+## Visual Design Spec
+
+Location: `_designCenter/style-specs/wood.html` — standalone HTML spec document covering philosophy, colors, typography, motion, cursor, layout, effects, and config. This is the source of truth for the gallery's visual design. Open via `file:///Users/chriswang/ChrisOS/_designCenter/style-specs/wood.html`.
+
 ## Notes
 
 - Default theme: light
