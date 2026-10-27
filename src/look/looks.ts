@@ -17,6 +17,7 @@ import { slScreen } from '../vendor/shader-library/stylize/screen'
 import { slHeightfield } from '../vendor/shader-library/terrain/heightfield'
 import { twField } from '../render/globals'
 import { CU } from '../render/Composite'
+import { CANOE_U } from '../world/Canoe'
 import type { WaterParams } from '../render/water/params'
 
 export interface LookParam {
@@ -533,10 +534,10 @@ vec3 tfLand(vec3 wp, vec3 rd, float d, vec2 uv, bool marks) {
   c = mix(c, tfRamp(t + 0.32), mist * 0.8);
   // air: the shafts lift the haze toward the sun
   c = mix(c, P[3], tfShafts(rd) * far * 0.22 * uTfRays * tfAir);
-  // firelight
+  // firelight: a flat warm pool round the camp, strongest after dark
   if (uFireI > 0.0) {
     vec3 fd = wp - uFirePos;
-    c += vec3(1.0, 0.5, 0.22) * uFireI / 9.0 * 0.7 / (1.0 + dot(fd, fd) / 40.0);
+    c += vec3(1.0, 0.5, 0.22) * uFireI * 1.3 * (0.3 + 0.7 * tfNight) / (1.0 + dot(fd, fd) / 30.0);
   }
   if (marks) {
     // a rim of light where a crest meets something farther away, strongest into the sun
@@ -559,9 +560,11 @@ const twoforks: Look = {
   chunks: [twField, slHeightfield],
   grain: 0,
   aa: true,
-  uniforms: { tMirror: CU.tMirror, tMirrorDepth: CU.tMirrorDepth, uMirrorOn: CU.uMirrorOn, uMirVP: CU.uMirVP, uMirProjInv: CU.uMirProjInv },
+  uniforms: { tMirror: CU.tMirror, tMirrorDepth: CU.tMirrorDepth, uMirrorOn: CU.uMirrorOn, uMirVP: CU.uMirVP, uMirProjInv: CU.uMirProjInv, ...CANOE_U },
   world: { toon: 1, toonBands: 2, flatten: 1, detail: 0, cloudCover: 0.2, mie: 1.4 },
   air: { ap: 0.6, fog: 0.2, stars: 1, sunDisc: 0.6, skyTint: ONE, fogTint: ONE, waterTint: ONE },
+  // a glassy graphic mirror: the lake held calm under the flat shapes
+  water: { calm: 1, height: 0.15, swell: 0.3, blur: 0.3, glitter: 0.3 },
   post: { bloom: 0.05, rays: 0.45, threshold: 1.6, exposure: 1 },
   grade: { temp: 0, tint: 0, contrast: 0.1, sat: 1, punch: 0, splitSh: NEUTRAL, splitHi: NEUTRAL, split: 0, vignette: 0.08 },
   params: [
@@ -576,9 +579,46 @@ const twoforks: Look = {
     { key: 'snow', label: 'Snowline (m)', uniform: 'uTfSnow', value: 640, min: 200, max: 1600, step: 10 },
   ],
   glsl: TF_SKY + TF_LAND + /* glsl */ `
-uniform sampler2D tMirror, tMirrorDepth;
+uniform sampler2D tMirror, tMirrorDepth, tFx;
 uniform float uMirrorOn;
 uniform mat4 uMirVP, uMirProjInv;
+// the campfire in this look's grammar: smoke as one flat soft tone, the flame cut into three flat
+// warm shapes (tFx is the fire's own HDR layer, drawn after the world)
+vec3 tfFire(vec2 uv, vec3 c) {
+  vec4 fx = texture(tFx, uv);
+  if (fx.a <= 0.0 && fx.r + fx.g <= 0.0) return c;
+  float sm = fx.a;
+  float sa = max(fwidth(sm), 0.01);
+  c = mix(c, mix(tfRamp(0.5), P[3], 0.25), smoothstep(0.05 - sa, 0.05 + sa, sm) * 0.35 + smoothstep(0.12 - sa, 0.12 + sa, sm) * 0.2);
+  float L = luma(fx.rgb) * uExposure;
+  float w = max(fwidth(L), 0.03);
+  c = mix(c, vec3(0.86, 0.33, 0.12), smoothstep(0.2 - w, 0.2 + w, L));
+  c = mix(c, vec3(0.98, 0.6, 0.22), smoothstep(0.9 - w, 0.9 + w, L));
+  c = mix(c, vec3(1.0, 0.9, 0.62), smoothstep(2.6 - w, 2.6 + w, L));
+  return c;
+}
+// the canoe in this look's grammar: two flat tones of cedar cut by the key light, the hull a deep
+// red-orange and the varnished inside a paler honey, sinking into the night ramp after dark. The look
+// redraws the world from depth, so the hull is found by its footprint (CANOE_U) and its height off the sand
+uniform vec4 uCanoeA, uCanoeB;
+vec3 tfCanoe(vec3 wp, vec3 n, vec3 rd, float d, vec3 c) {
+  if (uCanoeB.w < 0.5 || d > 700.0) return c;
+  vec2 q = wp.xz - uCanoeA.xz;
+  float a = dot(q, uCanoeB.xy), s = dot(q, vec2(-uCanoeB.y, uCanoeB.x));
+  float u = abs(a) / (uCanoeA.w * 0.5);
+  if (u > 1.03) return c;
+  float hw = uCanoeB.z * 0.5 * pow(max(0.0, 1.0 - pow(min(u, 1.0), 2.3)), 0.62) + 0.05;
+  if (abs(s) > hw) return c;
+  float above = wp.y - slHeightBilinear(tHeight, wp.xz, uWorld);
+  if (above < 0.02 || above > 1.7) return c;
+  if (dot(n, rd) > 0.0) n = -n;
+  float lit = smoothstep(-0.05, 0.05, dot(n, tfL) - 0.04);
+  float up = smoothstep(0.4, 0.6, n.y);
+  vec3 litW = mix(vec3(0.84, 0.4, 0.2), vec3(0.95, 0.68, 0.4), up) * mix(vec3(1.0), P[9], 0.3);
+  vec3 shW = mix(vec3(0.4, 0.16, 0.1), vec3(0.62, 0.36, 0.22), up) * mix(vec3(1.0), P[10], 0.45);
+  vec3 w = mix(shW, litW, lit * (1.0 - tfNight));
+  return mix(w, tfRamp(0.1) * mix(1.3, 1.9, up) + vec3(0.03, 0.015, 0.01), tfNight * 0.85);
+}
 vec3 tfShade(vec2 uv, bool marks) {
   tfPalette();
   vec3 ro = uCamPos;
@@ -588,6 +628,7 @@ vec3 tfShade(vec2 uv, bool marks) {
   vec3 wp = sky ? ro + rd * 1e5 : slWorldPos(uv, raw, uProjInv, uCamWorld);
   float d = sky ? 1e9 : length(wp - ro);
   float tw = rd.y < -1e-4 && ro.y > 0.0 ? -ro.y / rd.y : -1.0;
+  vec3 fn = normalize(cross(dFdx(wp), dFdy(wp)) + 1e-9);
   vec3 c;
   bool water = tw > 0.0 && tw < d;
   if (water) {
@@ -648,10 +689,12 @@ vec3 tfShade(vec2 uv, bool marks) {
     c = tfSky(rd, marks);
   } else {
     c = tfLand(wp, rd, d, uv, marks);
+    c = tfCanoe(wp, fn, rd, d, c);
   }
   // lamps and the campfire's flare: the bloom, warmed
   c += vec3(1.0, 0.6, 0.3) * luma(texture(tBloom, uv).rgb) * uBloomK * 3.0 * tfNight;
   if (!water) c = mix(c, P[3], clamp(luma(texture(tRays, uv).rgb) * uRaysK * 0.5, 0.0, 0.5));
+  c = tfFire(uv, c);
   return slSRGBToLinear(clamp(c, 0.0, 1.0)) * vignette(uv);
 }
 vec3 lookShade(vec2 uv) { return tfShade(uv, true); }

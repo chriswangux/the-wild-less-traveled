@@ -69,7 +69,7 @@ try {
       await click('[data-cam="free"]')
       check((await st()).mode === 'free', 'Free button → mode free')
       const views = await page.evaluate(() => window.__twlt.camera.views())
-      check(views.length === 8, `8 views (${views.join(', ')})`)
+      check(views.length === 9, `9 views (${views.join(', ')})`)
       for (const v of views) {
         await click(`[data-view="${v}"]`)
         const s = await st()

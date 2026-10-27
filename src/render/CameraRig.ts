@@ -43,7 +43,7 @@
  * and back), and a switch mid-way restarts from wherever the eye is.
  */
 import * as THREE from 'three'
-import { HOME_VIEW, VIEW_IDS, resolveView, type Landmarks, type ViewId } from './views'
+import { HOME_VIEW, VIEW_IDS, resolveView, type CanoeMark, type Landmarks, type ViewId } from './views'
 
 export type CameraMode = 'free' | 'director' | 'fly' | 'walk'
 export const CAMERA_MODES: CameraMode[] = ['free', 'director', 'fly', 'walk']
@@ -250,6 +250,7 @@ export class CameraRig {
     private readonly heightAt: (x: number, z: number) => number,
     private readonly fire: () => THREE.Vector3 | null,
     mode: CameraMode = 'free',
+    private readonly canoe: () => CanoeMark | null = () => null,
   ) {
     this.camera = new THREE.PerspectiveCamera(this.fov, 1, 0.3, 20000)
     this.mode = mode
@@ -278,9 +279,10 @@ export class CameraRig {
 
   /**
    * the world's trunks and boulders, as the bake packs them (8 floats each: x, y, z, scale, …); a
-   * trunk is a cylinder ~0.55·scale + 0.55 m round, a boulder ~0.8·scale + 0.5 m
+   * trunk is a cylinder ~0.55·scale + 0.55 m round, a boulder ~0.8·scale + 0.5 m; `extra` adds ready
+   * circles (x, z, r, top — 4 floats each)
    */
-  setObstacles(trees: Float32Array | null, rocks: Float32Array | null): void {
+  setObstacles(trees: Float32Array | null, rocks: Float32Array | null, extra: ArrayLike<number> | null = null): void {
     const grid = new Map<number, number[]>()
     const put = (x: number, z: number, r: number, top: number): void => {
       const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL)
@@ -294,6 +296,8 @@ export class CameraRig {
     }
     if (trees) for (let o = 0; o + 7 < trees.length; o += 8) put(trees[o], trees[o + 2], 0.55 * trees[o + 3] + 0.55, trees[o + 1] + 16 * trees[o + 3])
     if (rocks) for (let o = 0; o + 7 < rocks.length; o += 8) if (rocks[o + 3] > 0.9) put(rocks[o], rocks[o + 2], 0.8 * rocks[o + 3] + 0.5, rocks[o + 1] + 0.95 * rocks[o + 3])
+    // anything else that stands on the ground, already as circles (the canoe: x, z, r, top)
+    if (extra) for (let o = 0; o + 3 < extra.length; o += 4) put(extra[o], extra[o + 1], extra[o + 2], extra[o + 3])
     this.obstacles = grid.size ? grid : null
   }
 
@@ -1493,7 +1497,7 @@ export class CameraRig {
 
   private landmarks(): Landmarks {
     this.pose(0)
-    return { heightAt: this.heightAt, fire: this.fire(), home: { eye: this.dEye.clone(), look: this.dLook.clone() } }
+    return { heightAt: this.heightAt, fire: this.fire(), canoe: this.canoe(), home: { eye: this.dEye.clone(), look: this.dLook.clone() } }
   }
 
   // ── the hand ─────────────────────────────────────────────────────────────

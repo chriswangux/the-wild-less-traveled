@@ -30,6 +30,8 @@ export const PU = {
   tRays: { value: null as THREE.Texture | null },
   tDepth: { value: null as THREE.Texture | null },
   tPrev: { value: null as THREE.Texture | null },
+  /** the campfire's FX (premultiplied HDR; null when the fire is out of view): for looks that redraw the world */
+  tFx: { value: null as THREE.Texture | null },
   uProjInv: { value: new THREE.Matrix4() },
   uCamWorld: { value: new THREE.Matrix4() },
   uCamPos: { value: new THREE.Vector3() },

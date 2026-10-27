@@ -1,7 +1,7 @@
 /**
  * The camera rail: one column on the left edge (the look picker owns the right) that is the camera's
  * whole surface. At the top, Look Dev's visual camera controller — Look (drag) · Pan (Space) ·
- * Zoom + / % / − · Reset (R) — then Free / Director, the eight views, Tour · Markers · Shortcuts, and
+ * Zoom + / % / − · Reset (R) — then Free / Director, the nine views, Tour · Markers · Shortcuts, and
  * Detail · Regenerate; plus the "Generating · Draft" status pill at top centre. One system: the
  * controller is not a second toolbar, it is the rail's first section, and the old zoom / home
  * buttons became it.
@@ -13,7 +13,7 @@
  * No backdrop-filter: a blur over a WebGL canvas that redraws every frame can show stale frames.
  *
  * Keys (skipped while typing, with ⌘/Ctrl, or while a menu or the sheet is open):
- *   F mode · C / ⇧C views · ⌥1–8 a view · T tour · V markers · ? shortcuts · + / − zoom
+ *   F mode · C / ⇧C views · ⌥1–9 a view · T tour · V markers · ? shortcuts · + / − zoom
  *   R or Esc home · arrows orbit · ⇧arrows pan · Q / E (PgDn / PgUp) down / up
  *   Space tap = pause / play the day, hold = pan · N regenerate · L / ⇧L detail
  *   B save a view (click a point; ⌥-click saves without arming) · O obstacles soft / strict / off
@@ -301,7 +301,7 @@ export class CameraRail {
     if (e.key === 'Shift') { if (this.pressed.size) this.steer(true); return }
     if (e.key === '?') { e.preventDefault(); this.host.sheet.toggle(); return }
     if (e.altKey) {
-      const n = /^Digit([1-8])$/.exec(e.code)
+      const n = /^Digit([1-9])$/.exec(e.code)
       if (n && document.documentElement.dataset.view !== '2d') { e.preventDefault(); rig.goToView(VIEWS[+n[1] - 1].id); this.wake(); this.update() }
       return
     }

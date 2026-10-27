@@ -1,7 +1,7 @@
 /**
- * Scenic views: eight authored viewpoints of this valley. Each is composed against the world's fixed
+ * Scenic views: nine authored viewpoints of this valley. Each is composed against the world's fixed
  * landmarks — the lake at the origin, the hero horn NNE of it (≈ 180, −1300), the campfire on the
- * south shore (from the bake) — and resolved against the live heightfield, so a view stands on the
+ * south shore and the canoe on the beach below it (both from the bake) — and resolved against the live heightfield, so a view stands on the
  * ground of whichever seed is showing.
  *
  * A view is an eye, a point it looks at, and a pivot distance: the free camera orbits a point that far
@@ -9,14 +9,19 @@
  */
 import * as THREE from 'three'
 
-export type ViewId = 'valley' | 'lakeshore' | 'peak' | 'ridgeline' | 'fog' | 'forest' | 'campfire' | 'overview'
+export type ViewId = 'valley' | 'lakeshore' | 'peak' | 'ridgeline' | 'fog' | 'forest' | 'campfire' | 'canoe' | 'overview'
 
 export interface Landmarks {
   heightAt(x: number, z: number): number
   fire: THREE.Vector3 | null
+  /** the canoe on the shore (null before the first world, or on a seed with no beach for it) */
+  canoe?: CanoeMark | null
   /** the director's opening frame (eye, look-at) — the home view */
   home: { eye: THREE.Vector3; look: THREE.Vector3 }
 }
+
+/** where the canoe lies: its middle, stern → bow (horizontal), the side its paddle leans on */
+export interface CanoeMark { center: THREE.Vector3; dir: THREE.Vector3; side: THREE.Vector3; stern: THREE.Vector3; bow: THREE.Vector3 }
 
 export interface ResolvedView { eye: THREE.Vector3; target: THREE.Vector3 }
 
@@ -67,6 +72,24 @@ const DEFS: ViewDef[] = [
       const eye = stand(L, f.x - 4.2, f.z + 7.4, 1.75)
       const look = V(f.x + 0.6, f.y + 0.9, f.z - 2)
       return { eye, look, pivot: eye.distanceTo(look) }
+    },
+  },
+  {
+    id: 'canoe', label: 'Canoe', hint: 'Pulled up on the beach below the camp',
+    // up the beach behind the stern, off the paddle's side: the hull lies in the lower third pointing
+    // into the water, and the lake and the far range fill the rest. (A free eye is held ~2 m over the
+    // land, so the frame is composed for that height, not a crouch.)
+    resolve: (L) => {
+      const c = L.canoe
+      if (!c) {
+        const f = L.fire ?? V(27, 3, 313)
+        const eye = stand(L, f.x, f.z - 40, 2.2)
+        return { eye, look: V(f.x, 2, f.z - 600), pivot: 60 }
+      }
+      const ex = c.center.x - c.dir.x * 11.5 + c.side.x * 3.8, ez = c.center.z - c.dir.z * 11.5 + c.side.z * 3.8
+      const eye = stand(L, ex, ez, 4.4)
+      const look = V(c.center.x + c.dir.x * 34 - c.side.x * 4, -3.4, c.center.z + c.dir.z * 34 - c.side.z * 4)
+      return { eye, look, pivot: 17 }
     },
   },
   {

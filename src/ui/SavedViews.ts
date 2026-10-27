@@ -32,6 +32,8 @@ export interface SavedHost {
   rig: CameraRig
   /** the world's fire (null before the first world): one of the landmarks a view is named for */
   fire(): THREE.Vector3 | null
+  /** the canoe on the shore (null on a seed with no beach for it) */
+  canoe?(): THREE.Vector3 | null
   /** whether the 3D picture is on screen and risen (no picking in the 2D view or while booting) */
   live(): boolean
   /** a word on the status pill ("Saved · Hero Peak") */
@@ -171,7 +173,9 @@ export class SavedViews {
   /** the name a view of P would get: the nearest landmark it is close to, else "View n" */
   nameFor(P: THREE.Vector3): string {
     const f = this.host.fire()
+    const c = this.host.canoe?.() ?? null
     const marks: [string, number, number, number][] = [
+      ...(c ? [['The Canoe', c.x, c.z, 22] as [string, number, number, number]] : []),
       ['Campfire', f?.x ?? 27, f?.z ?? 313, 110],
       ['The Lake', 0, 0, 430],
       ['Hero Peak', 180, -1300, 720],

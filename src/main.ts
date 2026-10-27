@@ -193,7 +193,7 @@ function boot(): void {
     saved: () => saved,
   })
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
-  saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, live: live3d, say: (m) => rail.say(m) })
+  saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, canoe: () => engine.world?.canoe.site?.center ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
   // walk ⇄ fly: "X Land" near the ground in Fly, "Hold Space Fly" once walking (the chip lands on touch)
   const navHints = new NavHints(engine.cam, () => { engine.cam.noteGesture('land'); engine.cam.setMode('walk') })
@@ -208,7 +208,7 @@ function boot(): void {
     requestAnimationFrame(chrome)
     overlay.update(engine.dayNight)
     controls.update()
-    if (engine.world && engine.world !== obstaclesFor) { obstaclesFor = engine.world; engine.cam.setObstacles(engine.world.trees, engine.world.rocks); engine.cam.setTrails(engine.world.trails) }
+    if (engine.world && engine.world !== obstaclesFor) { obstaclesFor = engine.world; engine.cam.setObstacles(engine.world.trees, engine.world.rocks, engine.world.canoe.circles); engine.cam.setTrails(engine.world.trails) }
     rail.update()
     markers.update()
     savedViews.update()
@@ -260,6 +260,18 @@ function boot(): void {
     trailFeatures: () => (engine.world?.trailFeatures ?? []).map((f) => ({ ...f, x: +f.x.toFixed(2), z: +f.z.toFixed(2), y: +(engine.world?.heightAt(f.x, f.z) ?? 0).toFixed(2) })),
     /** per-stage bake times (ms) of the current world */
     bakeStages: () => ({ ...(engine.world?.bakeMs ?? {}) }),
+    /** the campfire: where it burns and how bright it is now ({ at, lit 0–1, light }); null before the valley */
+    campfire: () => (engine.world ? engine.world.campfire.info() : null),
+    /** the canoe on the shore: { center, dir, side, stern, bow } (x, y, z) and its obstacle circles; null if this seed has no beach for it */
+    canoe: () => {
+      const c = engine.world?.canoe
+      if (!c?.site) return null
+      const r = (v: THREE.Vector3): number[] => v.toArray().map((n) => +n.toFixed(2))
+      const s = c.site
+      const circles: number[][] = []
+      for (let o = 0; o + 3 < c.circles.length; o += 4) circles.push([...c.circles.subarray(o, o + 4)].map((n) => +n.toFixed(2)))
+      return { center: r(s.center), dir: r(s.dir), side: r(s.side), stern: r(s.stern), bow: r(s.bow), circles }
+    },
     camera: {
       mode: () => engine.cam.mode,
       setMode: (m: CameraMode) => {

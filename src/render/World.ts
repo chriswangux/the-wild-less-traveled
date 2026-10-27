@@ -15,6 +15,8 @@ import { Terrain } from '../world/Terrain'
 import { Forest } from '../world/Forest'
 import { Ground } from '../world/Ground'
 import { Life } from '../world/Life'
+import { Campfire } from '../world/Campfire'
+import { Canoe } from '../world/Canoe'
 import { TerrainShadow } from './TerrainShadow'
 import { FarRanges } from '../world/FarRanges'
 import { buildSpecies } from '../world/TreeGen'
@@ -42,6 +44,10 @@ export class World {
   readonly forest: Forest
   readonly ground: Ground
   readonly life: Life
+  /** the campfire: logs and coals in the world, flames/sparks/smoke in its own FX scene (Engine) */
+  readonly campfire: Campfire
+  /** the canoe pulled up on the shore below the camp (its site is null on a seed with no beach) */
+  readonly canoe: Canoe
   readonly landShadow: TerrainShadow
   readonly far: FarRanges
   readonly fire: THREE.Vector3
@@ -81,12 +87,14 @@ export class World {
     this.ground = new Ground(this.hf, b.rocks, b.logs, b.ferns, { grassGrid: TIERS.ultra.grassGrid, grassCell: 0.25, msaa: false, propRadius: TIERS.ultra.propRadius })
     this.ground.setDetail(geom.grassGrid, geom.propRadius)
     this.life = new Life(this.hf, b.meadow, b.fire, seed)
+    this.campfire = new Campfire(b.fire, seed)
+    this.canoe = new Canoe((x, z) => this.hf.heightAt(x, z), b.fire, b.trails, b.trees, b.rocks, seed)
     this.fire = new THREE.Vector3(...b.fire)
     this.meadow = b.meadow
     G.uFirePos.value.copy(this.fire)
 
-    this.scene.add(this.terrain.mesh, this.forest.group, this.forest.reflectGroup, this.ground.group, this.ground.reflectGroup, this.life.group, this.far.mesh)
-    this.shadowScene.add(this.forest.shadowGroup, this.ground.shadowGroup)
+    this.scene.add(this.terrain.mesh, this.forest.group, this.forest.reflectGroup, this.ground.group, this.ground.reflectGroup, this.life.group, this.campfire.group, this.canoe.group, this.far.mesh)
+    this.shadowScene.add(this.forest.shadowGroup, this.ground.shadowGroup, this.canoe.shadowGroup)
     this.scene.matrixWorldAutoUpdate = true
     this.setPass('main')
   }
@@ -111,11 +119,14 @@ export class World {
     this.landShadow.update(renderer, light)
   }
 
-  update(camera: THREE.PerspectiveCamera, timeOfDay: number, pxHeight: number): void {
+  /** exposure: the frame's (Engine), so the fire's emission can read at every hour */
+  update(camera: THREE.PerspectiveCamera, timeOfDay: number, pxHeight: number, exposure = 28): void {
     this.terrain.update(camera)
     this.forest.update(camera)
     this.ground.update(camera)
     this.life.update(timeOfDay, camera, pxHeight)
+    this.campfire.update(camera, pxHeight, exposure)
+    this.canoe.update(camera)
   }
 
   /** a level of detail (Lod.ts): terrain reach, real-tree radius, grass patch and prop reach */
@@ -130,6 +141,8 @@ export class World {
     this.forest.dispose()
     this.ground.dispose()
     this.life.dispose()
+    this.campfire.dispose()
+    this.canoe.dispose()
     this.landShadow.dispose()
     this.far.dispose()
     this.hf.dispose()

@@ -51,7 +51,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
   {
     title: 'Views & detail',
     rows: [
-      [['⌥1', '–', '⌥8'], 'Fly to a view'],
+      [['⌥1', '–', '⌥9'], 'Fly to a view'],
       [['C', '⇧C'], 'Next / previous view'],
       [['T'], 'Tour the views'],
       [['V'], 'Show / hide view markers'],

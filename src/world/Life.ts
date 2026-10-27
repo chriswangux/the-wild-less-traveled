@@ -1,7 +1,6 @@
 /**
- * Life — what moves: a flock wheeling over the lake, deer grazing the meadow, fireflies at dusk,
- * and the campfire (flame sheets, embers, a smoke column, a bed of coals) whose light reaches
- * every material through G.uFireI. All animation runs in the vertex shaders from uTime.
+ * Life — what moves: a flock wheeling over the lake, deer grazing the meadow, fireflies at dusk.
+ * (The campfire is its own module, Campfire.ts.) All animation runs in the vertex shaders from uTime.
  */
 import * as THREE from 'three'
 import { compose } from '../vendor/shader-library/core'
@@ -121,83 +120,19 @@ void main() {
 }
 `
 
-const FIRE_VERT = /* glsl */ `
-attribute vec2 iFlame; // angle, seed
-uniform vec3 uFirePos3; uniform float uFireOn;
-varying vec2 vUv; varying float vSeed;
-void main() {
-  float a = iFlame.x;
-  vec3 dir = vec3(cos(a), 0.0, sin(a));
-  vec3 p = uFirePos3 + dir * position.x * 0.9 * uFireOn + vec3(0.0, position.y * 1.5 * uFireOn, 0.0);
-  vUv = vec2(position.x + 0.5, position.y);
-  vSeed = iFlame.y;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-}
-`
-const FIRE_FRAG = /* glsl */ `
-uniform float uFireOn;
-varying vec2 vUv; varying float vSeed;
-void main() {
-  vec2 uv = vUv;
-  float n = slValueNoise2(vec2(uv.x * 4.0 + vSeed * 9.0, uv.y * 3.0 - uTime * 3.2)) * 0.6 + slValueNoise2(vec2(uv.x * 9.0 - vSeed, uv.y * 7.0 - uTime * 5.0)) * 0.4;
-  float shape = (1.0 - abs(uv.x - 0.5) * 2.0 / max(0.2, 1.0 - uv.y * 0.9)) * (1.0 - uv.y);
-  float f = smoothstep(0.15, 0.8, shape * 1.4 + n * 0.8 - 0.6 - uv.y * 0.6);
-  vec3 c = mix(vec3(1.0, 0.18, 0.02), vec3(1.0, 0.75, 0.3), smoothstep(0.3, 0.9, f));
-  gl_FragColor = vec4(c * f * 9.0 * uFireOn, 1.0);
-  twGB = vec4(0.0);
-}
-`
-
-const SMOKE_VERT = /* glsl */ `
-attribute vec2 iPuff; // seed, offset
-uniform vec3 uFirePos3; uniform float uFireOn;
-varying vec2 vUv; varying float vAge; varying vec3 vWorld;
-void main() {
-  float life = 9.0;
-  float age = fract(uTime / life + iPuff.x);
-  vec3 drift = vec3(uWindDir.x, 0.0, uWindDir.y) * age * age * 9.0 * uWind;
-  vec3 c = uFirePos3 + vec3(sin(iPuff.y * 20.0 + age * 4.0) * 0.4, 1.4 + age * 11.0, cos(iPuff.y * 13.0 + age * 3.0) * 0.4) + drift;
-  float size = 0.6 + age * 4.5;
-  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
-  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-  vec3 p = c + (right * position.x + up * position.y) * size;
-  vUv = position.xy + 0.5;
-  vAge = age;
-  vWorld = p;
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0) * step(0.01, uFireOn);
-}
-`
-const SMOKE_FRAG = /* glsl */ `
-uniform float uFireOn;
-varying vec2 vUv; varying float vAge; varying vec3 vWorld;
-void main() {
-  vec2 d = vUv - 0.5;
-  float n = slValueNoise2(vUv * 3.0 + vAge * 4.0);
-  float a = smoothstep(0.5, 0.1, length(d) + (n - 0.5) * 0.3) * smoothstep(0.0, 0.1, vAge) * (1.0 - vAge) * 0.22 * uFireOn;
-  vec3 lit = twAmbient(vec3(0.0, 1.0, 0.0)) * 0.55 + uSunColor * 0.06 * max(uSunDir.y, 0.0);
-  lit += vec3(1.0, 0.4, 0.12) * uFireI * 0.012 * (1.0 - vAge) * (1.0 - vAge);
-  gl_FragColor = vec4(lit * 0.7, a);
-  twGB = vec4(0.0);
-}
-`
-
 export class Life {
   readonly group = new THREE.Group()
   private readonly disposables: { dispose(): void }[] = []
   private readonly flyU = { uFlyCenter: { value: new THREE.Vector3() }, uFlyOn: { value: 0 }, uPx: { value: 900 } }
-  private readonly fireU = { uFirePos3: { value: new THREE.Vector3() }, uFireOn: { value: 0 } }
   readonly firePos: THREE.Vector3
   private rand: () => number
 
   constructor(hf: Heightfield, meadow: [number, number, number], fire: [number, number, number], seed = 1) {
     this.rand = rng(seed + 0.731)
     this.firePos = new THREE.Vector3(...fire)
-    this.fireU.uFirePos3.value.copy(this.firePos)
-    G.uFirePos.value.copy(this.firePos)
     this.birds()
     this.deer(hf, meadow)
     this.fireflies(meadow)
-    this.campfire()
   }
 
   private add(geo: THREE.BufferGeometry, mat: THREE.Material, name: string): THREE.Mesh {
@@ -303,64 +238,11 @@ export class Life {
     this.disposables.push(g, mat)
   }
 
-  private campfire(): void {
-    const fg = new THREE.InstancedBufferGeometry()
-    fg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3))
-    fg.setIndex([0, 1, 2, 2, 1, 3])
-    const fl = new Float32Array(4 * 2)
-    for (let i = 0; i < 4; i++) fl.set([(i / 4) * Math.PI, this.rand()], i * 2)
-    fg.setAttribute('iFlame', new THREE.InstancedBufferAttribute(fl, 2))
-    fg.instanceCount = 4
-    const fm = new THREE.ShaderMaterial({
-      name: 'tw-fire', uniforms: Object.assign({}, G, this.fireU),
-      vertexShader: TW_VERT + lib + FIRE_VERT, fragmentShader: lib + FIRE_FRAG,
-      blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
-    })
-    this.add(fg, fm, 'fire').renderOrder = 11
-
-    const sg = new THREE.InstancedBufferGeometry()
-    sg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0], 3))
-    sg.setIndex([0, 1, 2, 2, 1, 3])
-    const sp = new Float32Array(14 * 2)
-    for (let i = 0; i < 14; i++) sp.set([i / 14, this.rand()], i * 2)
-    sg.setAttribute('iPuff', new THREE.InstancedBufferAttribute(sp, 2))
-    sg.instanceCount = 14
-    const sm = new THREE.ShaderMaterial({
-      name: 'tw-smoke', uniforms: Object.assign({}, G, this.fireU),
-      vertexShader: TW_VERT + lib + SMOKE_VERT, fragmentShader: lib + SMOKE_FRAG,
-      depthWrite: false, transparent: true,
-    })
-    this.add(sg, sm, 'smoke').renderOrder = 12
-
-    const coals = new THREE.CircleGeometry(0.75, 24)
-    coals.rotateX(-Math.PI / 2)
-    const cm = new THREE.ShaderMaterial({
-      name: 'tw-coals', uniforms: Object.assign({}, G, this.fireU),
-      vertexShader: /* glsl */ `varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position + uFirePos3 + vec3(0.0, 0.06, 0.0), 1.0); }`.replace('void main', 'uniform vec3 uFirePos3; void main'),
-      fragmentShader: lib + /* glsl */ `uniform float uFireOn; varying vec3 vP;
-        void main(){
-          float r = length(vP.xz) / 0.75;
-          float n = slValueNoise2(vP.xz * 9.0 + uTime * 0.3);
-          vec3 ash = vec3(0.05, 0.045, 0.04) * (0.6 + 0.6 * n);
-          float glow = smoothstep(0.5, 0.9, n) * (1.0 - r) * (0.6 + 0.4 * sin(uTime * 3.0 + n * 12.0));
-          vec3 lit = ash * (twAmbient(vec3(0.0, 1.0, 0.0)) + uSunColor * max(uSunDir.y, 0.0) * 0.3);
-          gl_FragColor = vec4(lit + vec3(1.0, 0.3, 0.05) * glow * 4.0 * uFireOn, 1.0);
-          twGB = vec4(0.5, 1.0, 0.0, 60.0 / 255.0);
-        }`,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    })
-    this.add(coals, cm, 'coals')
-  }
-
-  /** fire and fireflies follow the light: lit from dusk until morning */
+  /** fireflies follow the light: out from dusk until morning */
   update(timeOfDay: number, camera: THREE.PerspectiveCamera, pxHeight: number): void {
-    // absolute in time of day: lit from dusk until morning, no accumulated easing
-    // and held out while the valley is still rising out of its haze at boot (the camp clears last)
+    // absolute in time of day, no accumulated easing, and held out while the valley is still
+    // rising out of its haze at boot
     const risen = smooth(0.82, 1, G.uRise.value)
-    this.fireU.uFireOn.value = Math.max(1 - smooth(0.24, 0.29, timeOfDay), smooth(0.72, 0.77, timeOfDay)) * risen
-    const t = G.uTime.value
-    const flicker = 0.75 + 0.15 * Math.sin(t * 13.1) + 0.1 * Math.sin(t * 23.7 + 1.3) + 0.08 * Math.sin(t * 7.3)
-    G.uFireI.value = this.fireU.uFireOn.value * flicker * 9
     this.flyU.uFlyOn.value = Math.max(1 - smooth(0.19, 0.24, timeOfDay), smooth(0.75, 0.8, timeOfDay)) * risen
     this.flyU.uPx.value = pxHeight / Math.tan((camera.fov * Math.PI) / 360)
   }

@@ -1,7 +1,7 @@
 /**
- * Viewpoints of interest: the eight views as small beacons standing in the valley itself, at the
+ * Viewpoints of interest: the nine views as small beacons standing in the valley itself, at the
  * spot each view puts the eye. A thin stem drops from the beacon toward the ground beneath it; the
- * label shows on hover; a click flies there (the same eased arc as the rail and ⌥1–8).
+ * label shows on hover; a click flies there (the same eased arc as the rail and ⌥1–9).
  *
  * They are DOM, projected every frame from the 3D anchor, so they stay crisp in every look and
  * shader. Occlusion is a march along camera → beacon against the terrain; opacity follows its target
@@ -74,7 +74,7 @@ export class ViewMarkers {
     const b = document.createElement('button')
     b.type = 'button'
     b.className = mine ? 'poi poi--mine' : 'poi'
-    b.tabIndex = -1 // the keyboard path is ⌥1–8 and the rail; beacons are for the pointer
+    b.tabIndex = -1 // the keyboard path is ⌥1–9 and the rail; beacons are for the pointer
     b.dataset[mine ? 'saved' : 'view'] = id
     const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
     b.innerHTML =

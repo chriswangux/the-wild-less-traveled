@@ -131,6 +131,23 @@ export class Engine {
   /** Original, Cel, Pop, Off-Register or Ink & Wash over every look (Shader.ts) */
   readonly shader: ShaderLayer
   private comp: THREE.WebGLRenderTarget
+  /** the campfire's flames, sparks, smoke and lit air (Campfire.fx), drawn after the composite */
+  private fxRT: THREE.WebGLRenderTarget
+  private readonly fxBlend = (() => {
+    const p = new Pass({
+      name: 'tw-fx-blend',
+      uniforms: { tFx: { value: null } },
+      fragment: 'uniform sampler2D tFx;\nvoid main(){ gl_FragColor = texture2D(tFx, vUv); }',
+      blending: THREE.CustomBlending,
+      transparent: true,
+    })
+    // premultiplied over the composite; the composite's alpha is left as it was
+    const m = p.material
+    m.blendEquation = THREE.AddEquation
+    m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor
+    m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor
+    return p
+  })()
   private mirror: THREE.WebGLRenderTarget
   private prevRT: THREE.WebGLRenderTarget
   /** a look with `aa` draws here at internal resolution, is FXAA-resolved into aaB, then blitted up */
@@ -191,10 +208,11 @@ export class Engine {
     this.shader = new ShaderLayer(this.renderer)
     this.mirror = hdrTarget(2, 2, true)
     this.comp = hdrTarget(2, 2, false)
+    this.fxRT = hdrTarget(2, 2, false)
     this.prevRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
     this.aaA = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
     this.aaB = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
-    this.cam = new CameraRig(canvas, (x, z) => (this.world ? this.world.heightAt(x, z) : PREWORLD_GROUND), () => this.world?.fire ?? null, initialCameraMode())
+    this.cam = new CameraRig(canvas, (x, z) => (this.world ? this.world.heightAt(x, z) : PREWORLD_GROUND), () => this.world?.fire ?? null, initialCameraMode(), () => this.world?.canoe.site ?? null)
     this.lod = new LodController(() => this.tierKey, (g, fade) => this.applyGeom(g, fade))
     this.dayNight.timeOfDay = 0.705
     G.uRise.value = 0
@@ -413,6 +431,7 @@ export class Engine {
     this.hdr.setSize(this.inW, this.inH)
     this.hdrG.setSize(this.inW, this.inH)
     this.comp.setSize(this.inW, this.inH)
+    this.fxRT.setSize(this.inW, this.inH)
     const m = Math.max(this.tier.mirror, 0.25)
     this.mirror.setSize(Math.max(2, Math.round(this.inW * m)), Math.max(2, Math.round(this.inH * m)))
     this.water.resize(this.mirror.width, this.mirror.height)
@@ -552,7 +571,7 @@ export class Engine {
     // before the first world lands, the sky and the haze bank are drawn alone: the first frame is
     // already the place's own air, and the valley rises into it (uRise)
     if (world) {
-      world.update(camera, t, this.inH)
+      world.update(camera, t, this.inH, exposure)
       // shadows from whichever light is up
       const light = this.sun.y > -0.04 ? this.sun : this.moon
       world.updateLight(r, light)
@@ -601,6 +620,20 @@ export class Engine {
     CU.uCamPos.value.copy(camera.position)
     this.water.update(camera)
     this.composite.render(r, this.comp)
+
+    // the campfire's flames, sparks and smoke: over the composite (so neither the sky nor the lake
+    // can erase them) and before bloom (so they glow). A look that redraws the world reads tFx.
+    PU.tFx.value = null
+    if (world && world.campfire.visible(camera)) {
+      world.campfire.setDepth(main.depthTexture!, this.inW, this.inH)
+      r.setRenderTarget(this.fxRT)
+      r.setClearColor(0x000000, 0)
+      r.clear(true, false, false)
+      r.render(world.campfire.fx, camera)
+      this.fxBlend.uniforms.tFx.value = this.fxRT.texture
+      this.fxBlend.render(r, this.comp)
+      PU.tFx.value = this.fxRT.texture
+    }
 
     const bloom = this.post.bloom(r, this.comp.texture, this.inW, this.inH, exposure)
     const rays = this.post.godRays(r, this.comp.texture, main.depthTexture!, camera, this.sun, exposure, PU.uRaysK.value > 0 ? 1 : 0, this.frame)
@@ -696,12 +729,13 @@ export class Engine {
     this.final.dispose(); this.prevFinal?.dispose()
     this.composite.dispose(); this.water.dispose(); this.post.dispose(); this.atmo.dispose(); this.shadows.dispose()
     this.shader.dispose()
-    for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.prevRT, this.aaA, this.aaB]) { t.depthTexture?.dispose(); t.dispose() }
+    for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.fxRT, this.prevRT, this.aaA, this.aaB]) { t.depthTexture?.dispose(); t.dispose() }
     this.aa.fxaa.dispose(); this.aa.blit.dispose()
     this.cam.dispose()
     this.lod.dispose()
     this.snap?.dispose()
     this.dissolvePass.dispose()
+    this.fxBlend.dispose()
     this.renderer.dispose()
   }
 }
