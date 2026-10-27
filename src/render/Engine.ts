@@ -15,7 +15,7 @@ import { AtmosphereLUTs } from '../vendor/shader-library/three/atmosphere'
 import type { FullscreenPass } from '../vendor/shader-library/three/fullscreen'
 import type { BakeResult } from '../world/bake/terrain.worker'
 import { Composite, CU, SA } from './Composite'
-import { Post, PU, buildFinalPass } from './Post'
+import { Post, PU, buildAAPasses, buildFinalPass } from './Post'
 import { CameraRig, initialCameraMode } from './CameraRig'
 import { LodController, type LodGeom } from './Lod'
 import { FullscreenPass as Pass } from '../vendor/shader-library/three/fullscreen'
@@ -130,6 +130,10 @@ export class Engine {
   private comp: THREE.WebGLRenderTarget
   private mirror: THREE.WebGLRenderTarget
   private prevRT: THREE.WebGLRenderTarget
+  /** a look with `aa` draws here at internal resolution, is FXAA-resolved into aaB, then blitted up */
+  private aaA: THREE.WebGLRenderTarget
+  private aaB: THREE.WebGLRenderTarget
+  private readonly aa = buildAAPasses()
   private readonly mirrorCam = new THREE.PerspectiveCamera()
   private bakeCache: BakeResult | null = null
   private building = false
@@ -185,6 +189,8 @@ export class Engine {
     this.mirror = hdrTarget(2, 2, true)
     this.comp = hdrTarget(2, 2, false)
     this.prevRT = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
+    this.aaA = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
+    this.aaB = new THREE.WebGLRenderTarget(2, 2, { depthBuffer: false })
     this.cam = new CameraRig(canvas, (x, z) => (this.world ? this.world.heightAt(x, z) : PREWORLD_GROUND), () => this.world?.fire ?? null, initialCameraMode())
     this.lod = new LodController(() => this.tierKey, (g, fade) => this.applyGeom(g, fade))
     this.dayNight.timeOfDay = 0.705
@@ -403,6 +409,9 @@ export class Engine {
     const m = Math.max(this.tier.mirror, 0.25)
     this.mirror.setSize(Math.max(2, Math.round(this.inW * m)), Math.max(2, Math.round(this.inH * m)))
     this.prevRT.setSize(this.outW, this.outH)
+    this.aaA.setSize(this.inW, this.inH)
+    this.aaB.setSize(this.inW, this.inH)
+    this.aa.fxaa.uniforms.uTx.value.set(1 / this.inW, 1 / this.inH)
     this.post.resize(this.inW, this.inH, this.tier.bloomLevels)
     PU.uOut.value.set(this.outW, this.outH)
     PU.uIn.value.set(this.inW, this.inH)
@@ -612,7 +621,15 @@ export class Engine {
       PU.tPrev.value = this.prevRT.texture
       PU.uFade.value = ease(fadeF)
     } else PU.uFade.value = 1
-    if (!this.shader.active()) { this.final.render(r, null); return }
+    if (!this.shader.active()) {
+      if (!this.look.aa) { this.final.render(r, null); return }
+      this.final.render(r, this.aaA)
+      this.aa.fxaa.uniforms.tSrc.value = this.aaA.texture
+      this.aa.fxaa.render(r, this.aaB)
+      this.aa.blit.uniforms.tSrc.value = this.aaB.texture
+      this.aa.blit.render(r, null)
+      return
+    }
     this.final.render(r, this.shader.lookRT)
     this.shader.render({
       gb: geo ? main.textures[1] : null, depth: geo ? main.depthTexture : null, camera,
@@ -669,7 +686,8 @@ export class Engine {
     this.final.dispose(); this.prevFinal?.dispose()
     this.composite.dispose(); this.post.dispose(); this.atmo.dispose(); this.shadows.dispose()
     this.shader.dispose()
-    for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.prevRT]) { t.depthTexture?.dispose(); t.dispose() }
+    for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.prevRT, this.aaA, this.aaB]) { t.depthTexture?.dispose(); t.dispose() }
+    this.aa.fxaa.dispose(); this.aa.blit.dispose()
     this.cam.dispose()
     this.lod.dispose()
     this.snap?.dispose()

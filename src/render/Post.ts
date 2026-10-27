@@ -156,8 +156,66 @@ export function buildFinalPass(look: Look): FullscreenPass {
     header: look.params.map((p) => `uniform float ${p.uniform};`).join('\n'),
     fragment: FINAL_HEAD + look.glsl + FINAL_MAIN,
     defines: Object.assign({ LOOK_GRAIN: look.grain.toFixed(3) } as Record<string, string | number>, look.glsl.includes('lookWorld(') ? { LOOK_WORLD: 1 } : {}),
-    uniforms: Object.assign({}, G, PU, own),
+    uniforms: Object.assign({}, G, PU, look.uniforms ?? {}, own),
   })
+}
+
+/**
+ * Anti-aliasing for looks drawn from the depth buffer (`look.aa`): their picture is a function of
+ * depth, so every silhouette inherits the depth buffer's hard texels and the upscale doubles the
+ * steps. Such a look renders at internal resolution, FXAA (3.11-style edge walk + subpixel blend)
+ * resolves the edges there, and a bilinear blit lifts the result to the canvas. Shared by no other look.
+ */
+export function buildAAPasses(): { fxaa: FullscreenPass; blit: FullscreenPass } {
+  const fxaa = new FullscreenPass({
+    name: 'tw-fxaa',
+    uniforms: { tSrc: { value: null }, uTx: { value: new THREE.Vector2() } },
+    fragment: /* glsl */ `uniform sampler2D tSrc; uniform vec2 uTx;
+float L(vec2 p) { return dot(texture(tSrc, p).rgb, vec3(0.299, 0.587, 0.114)); }
+void main() {
+  vec2 uv = vUv;
+  vec4 cM = texture(tSrc, uv);
+  float lM = dot(cM.rgb, vec3(0.299, 0.587, 0.114));
+  float lN = L(uv + vec2(0.0, uTx.y)), lS = L(uv - vec2(0.0, uTx.y)), lE = L(uv + vec2(uTx.x, 0.0)), lW = L(uv - vec2(uTx.x, 0.0));
+  float mx = max(lM, max(max(lN, lS), max(lE, lW))), mn = min(lM, min(min(lN, lS), min(lE, lW)));
+  float range = mx - mn;
+  if (range < max(0.0312, mx * 0.125)) { gl_FragColor = cM; return; }
+  float lNW = L(uv + vec2(-uTx.x, uTx.y)), lNE = L(uv + uTx), lSW = L(uv - uTx), lSE = L(uv + vec2(uTx.x, -uTx.y));
+  float eH = abs(lNW + lNE - 2.0 * lN) + 2.0 * abs(lW + lE - 2.0 * lM) + abs(lSW + lSE - 2.0 * lS);
+  float eV = abs(lNW + lSW - 2.0 * lW) + 2.0 * abs(lN + lS - 2.0 * lM) + abs(lNE + lSE - 2.0 * lE);
+  bool hor = eH >= eV;
+  float st = hor ? uTx.y : uTx.x;
+  float l1 = hor ? lS : lW, l2 = hor ? lN : lE;
+  float g1 = abs(l1 - lM), g2 = abs(l2 - lM);
+  float gs = 0.25 * max(g1, g2);
+  float lLoc;
+  if (g1 >= g2) { st = -st; lLoc = 0.5 * (l1 + lM); } else lLoc = 0.5 * (l2 + lM);
+  vec2 cuv = uv + (hor ? vec2(0.0, st * 0.5) : vec2(st * 0.5, 0.0));
+  vec2 off = hor ? vec2(uTx.x, 0.0) : vec2(0.0, uTx.y);
+  vec2 u1 = cuv - off, u2 = cuv + off;
+  float e1 = L(u1) - lLoc, e2 = L(u2) - lLoc;
+  bool r1 = abs(e1) >= gs, r2 = abs(e2) >= gs;
+  for (int i = 0; i < 10; i++) {
+    if (r1 && r2) break;
+    float q = i < 4 ? 1.0 : i < 5 ? 1.5 : i < 8 ? 2.0 : i < 9 ? 4.0 : 8.0;
+    if (!r1) { u1 -= off * q; e1 = L(u1) - lLoc; r1 = abs(e1) >= gs; }
+    if (!r2) { u2 += off * q; e2 = L(u2) - lLoc; r2 = abs(e2) >= gs; }
+  }
+  float d1 = hor ? uv.x - u1.x : uv.y - u1.y, d2 = hor ? u2.x - uv.x : u2.y - uv.y;
+  float fo = ((d1 < d2 ? e1 : e2) < 0.0) != (lM < lLoc) ? 0.5 - min(d1, d2) / (d1 + d2) : 0.0;
+  float avg = (2.0 * (lN + lS + lE + lW) + lNW + lNE + lSW + lSE) / 12.0;
+  float s1 = clamp(abs(avg - lM) / range, 0.0, 1.0);
+  float s2 = (-2.0 * s1 + 3.0) * s1 * s1;
+  fo = max(fo, s2 * s2 * 0.75);
+  gl_FragColor = vec4(texture(tSrc, uv + (hor ? vec2(0.0, fo * st) : vec2(fo * st, 0.0))).rgb, cM.a);
+}`,
+  })
+  const blit = new FullscreenPass({
+    name: 'tw-aa-blit',
+    uniforms: { tSrc: { value: null } },
+    fragment: 'uniform sampler2D tSrc;\nvoid main() { gl_FragColor = texture(tSrc, vUv); }',
+  })
+  return { fxaa, blit }
 }
 
 export class Post {

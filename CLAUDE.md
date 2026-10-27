@@ -100,10 +100,17 @@ re-interpreted by one of eight **looks** that swap live with a dissolve.
 | 5 | `benday` | Ben-Day | Four-plate halftone, slipped register, keyline |
 | 6 | `fieldguide` | Field Guide | Watercolour plate, pooled pigment, graphite underdrawing |
 | 7 | `topo` | Survey | Moonlit contour sheet, 10 m isolines, lake soundings |
-| 8 | `twoforks` | Two Forks | Firewatch key art: depth cut into flat bands (aubergine → plum → coral → peach haze) under a gold sky; teal/indigo night, firelit campfire. All in `lookShade` — review `_design-reviews/2026-10-27-twlt-firewatch-look.html` |
+| 8 | `twoforks` | Two Forks | Firewatch grammar (Olly Moss key art, Jane Ng's stylised fog): colour by log distance from ink to horizon, valley mist so ranges stack as layers, two tones of light (lit/shade + cast shadow, warm rim on crests), a few big snow shapes, a hot gradient sky with a big soft sun and shafts, and a mirror lake with level glints. Five 13-colour palettes (night/twilight/morning/evening/day) are blended by sun height. It is drawn entirely in its own `lookShade`/`lookWorld` (`TF_SKY`/`TF_LAND`), FXAA'd (`aa: true`), with every cut `fwidth`-smoothed. Review: `_design-reviews/2026-10-27-twlt-two-forks-v2.html` (v1: `…-firewatch-look.html`) |
 
 Add a look by adding an entry to `LOOKS` in `looks.ts` (Post auto-declares its param uniforms and
 the design controller picks them up), then `npm run posters`.
+
+Two optional look fields: **`aa: true`** renders the final pass at internal resolution into
+`aaA`, FXAA-resolves it into `aaB` and blits it up (`buildAAPasses` in `Post.ts`, `Engine.ts` render
+end). This happens only when no shader style is active, so a flat graphic look gets clean edges. The other
+looks keep the single `final.render` path unchanged. **`uniforms`** lists extra uniforms merged into the
+final pass (Two Forks passes the mirror RT and its depth/matrices from `CU` to re-shade its
+reflection). Two Forks re-shades the lake itself in `tfShade`. To keep its surface a flat, calm mirror under the shared water work, use the per-look `water?` override rather than editing the water shader.
 
 **Moon: Natural | Cinematic** (segmented control in the top chrome row, `M`, `?moon=natural|cinematic`
 for one load, persisted in `localStorage` `twlt-moon`; **Cinematic is the default**). Natural is the

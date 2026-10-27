@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TWLT · Two Forks v2 · the Firewatch grammar · 2026-10-27</title>
+<script>(function(){try{var p=localStorage.getItem('twlt-review-theme')||'dark';var m=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;document.documentElement.dataset.theme=m;document.documentElement.dataset.pref=p}catch(e){document.documentElement.dataset.theme='dark'}})()</script>
+<style>
+:root{--bg:#1A1816;--surface:#22201D;--line:#3a3530;--text:#E8E2DA;--text2:#B8B0A6;--muted:#968D82;--accent:#C8A064;--brand:#FFD166}
+[data-theme=light]{--bg:#F5F2EE;--surface:#EBE7E1;--line:#d6cfc5;--text:#2A2420;--text2:#4A4A4A;--muted:#6B6B6B;--accent:#8A6820;--brand:#C89B30}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,'Inter',sans-serif;transition:background .25s,color .25s}
+main{max-width:1500px;margin:0 auto;padding:40px 32px 80px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}
+.brand{font-family:Georgia,serif;font-style:italic;color:var(--brand);font-size:15px}
+h1{font-family:Georgia,serif;font-weight:400;font-size:34px;margin:6px 0 4px}
+h2{font-family:Georgia,serif;font-weight:400;font-size:22px;margin:48px 0 12px}
+h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin:28px 0 10px;font-weight:600}
+p,li{color:var(--text2);max-width:900px}
+li b{color:var(--text)}
+.sub{color:var(--muted);margin:0}
+.toggle{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.toggle button{border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.toggle button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.brief{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:22px 26px;margin-top:24px}
+.brief p.lede{margin:0 0 10px;color:var(--text);font-family:Georgia,serif;font-size:18px;line-height:1.6}
+.brief ol{margin:6px 0 0;padding-left:22px}
+.brief li{margin:4px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;background:#000}
+figcaption{padding:8px 12px;font-size:13px;color:var(--text2);display:flex;gap:10px;align-items:baseline}
+figcaption b{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600}
+figcaption span{color:var(--muted);margin-left:auto}
+.tag{font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--muted)}
+.tag.after{color:var(--accent)}
+table{border-collapse:collapse;font-size:13.5px;margin-top:8px}
+th,td{border-bottom:1px solid var(--line);padding:6px 14px 6px 0;text-align:left;color:var(--text2);font-variant-numeric:tabular-nums}
+th{color:var(--text);font-weight:600}
+code{font:12.5px ui-monospace,Menlo,monospace;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
+@media (max-width:980px){.pair,.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand">The Wild Less Traveled</div>
+    <h1>Look 8, Two Forks: v2, the Firewatch grammar</h1>
+    <p class="sub">Rework after Chris’s note: <i>“Is Two Forks supposed to be the Firewatch look? It doesn’t deliver that look.”</i> 2026-10-27. Stills are 1440×900 from the live page at DPR 2 with the UI hidden, Original shader, Natural, unless noted. Supersedes <a href="2026-10-27-twlt-firewatch-look.html" style="color:var(--accent)">v1</a>.</p>
+  </div>
+  <div class="toggle" role="group" aria-label="Theme">
+    <button data-pref="light">Light</button><button data-pref="dark">Dark</button><button data-pref="system">System</button>
+  </div>
+</header>
+
+<section class="brief">
+  <p class="lede">The brief. Firewatch’s key art (Olly Moss) and its environments (Jane Ng, “The Art of Firewatch”, GDC 2016) are drawn with a stylised fog. Colour is a function of distance, painted from a sky-matched gradient. Each range stands in its own haze, so the picture reads as stacked silhouettes. v1 was a luma-threshold posteriser over the engine’s render, which made it speckled, jaggy, flat plum and sunless.</p>
+  <ol>
+    <li><b>Depth is colour.</b> A continuous log-distance ramp runs from ink to the horizon colour. Valley mist pools at the foot of every ridge, so ranges separate as layers. The bands come from distance, never from noise or slope.</li>
+    <li><b>Clean vector edges.</b> No threshold noise or dither. Every cut (lit/shade, snowline, forest, trail) is a smoothstep sized by <code>fwidth</code>, and the frame is FXAA-resolved at internal resolution before the upscale.</li>
+    <li><b>Two tones of light.</b> Each surface has a lit tone and a shade tone, cut by a broad normal and the land’s own cast shadows. Steep faces step toward shade. A warm rim catches crests against farther land.</li>
+    <li><b>Snow as a few big shapes.</b> It sits on a high line that wavers in long, slow curves and holds only on gentle slopes.</li>
+    <li><b>A hot sky and a big sun.</b> The gradient runs gold → orange → coral → magenta at sunset, with a large soft disc, glow and a fan of shafts. Night is teal and indigo with a warm horizon remnant, a big flat moon and stars.</li>
+    <li><b>Iconic foreground.</b> Near conifers are flat ink spires. Far forest is one darker flat tone in its band.</li>
+    <li><b>Mirror lake.</b> The lake is the land re-shaded upside down, with fresnel, pale shallows and a few level glints. It has no dither.</li>
+    <li><b>A colour script by hour.</b> Five regimes (night, twilight, morning, evening, day) are blended by the sun’s height. Each is 13 hand-picked colours, so every hour is a palette rather than a filter.</li>
+  </ol>
+  <p style="margin-top:12px">The split holds: <b>the look owns the world</b> (palette, sky, air, lake), and <b>the shader owns the drawing</b>. The site’s light and dark theme changes only the chrome, because the picture is lit by the hour (#9, #10).</p>
+</section>
+
+<h2>Before / after: the same views</h2>
+<p>The left of each pair is HEAD (<code>3bc4ba90</code>) and the right is this change. Sunset is t 0.706 (16:57), the frame from Chris’s screenshot.</p>
+<div id="pairs"></div>
+
+<h2>1:1 crops: ridgelines, lake edge, treeline</h2>
+<p>These are 400×250 CSS-px crops at DPR 2 (800×500 device px), shown at full size. Check for speckle, stair-steps and dither.</p>
+<div id="crops"></div>
+
+<h2>Composing with a landscape shader: Park Poster</h2>
+<p>Under a shader style, the look only supplies the world (<code>lookWorld</code>: palette, sky and lake colour) and the shader draws the marks. Two Forks’ coral and magenta script carries into Park Poster’s screen-print.</p>
+<div class="grid" id="poster"></div>
+
+<h2>In motion: walk, fly, mid-glide</h2>
+<p>Walk follows a trail (<code>followTrail</code>). Fly launches from it. The glide frame was captured during the Overview → Lakeshore move, so nothing is frozen. The trail reads as a worn path in the key-light colour. Near ground keeps a mid tone, and the trees stay ink.</p>
+<div class="grid" id="motion"></div>
+
+<h2>Checks</h2>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td><code>npm run verify</code></td><td>VERIFY PASS, all 8 looks · Two Forks <b>60.5 fps</b> (was ~52) · no leaks over 20 swaps</td></tr>
+  <tr><td>Capture fps, Original</td><td>60 fps at every view and hour (16.3–17.4 ms)</td></tr>
+  <tr><td><code>tsc --noEmit</code>, <code>vite build</code></td><td>clean</td></tr>
+  <tr><td>Other looks vs HEAD, same view (mean |Δ| / max)</td><td>Naturalist sunset 1.64/43 · lakeshore 1.27/31 · Sumi 0.38/2 · 0.38/2 · Ben-Day 0.37/74 · 0.38/2. The run-to-run noise floor for an identical build is 1.64/43, so every diff is at or below it.</td></tr>
+</table>
+<p>Shared code touched, and why: <code>Look.aa</code> and <code>Look.uniforms</code> are new optional fields. <code>buildFinalPass</code> merges <code>look.uniforms</code> (the mirror textures, so the lake can re-shade its reflection), which is <code>undefined</code> for every other look. The engine’s FXAA path runs only when <code>look.aa</code> is set and no shader style is active. All other looks take the old single <code>final.render</code> branch byte-for-byte.</p>
+
+<h2>Honest gaps</h2>
+<ul>
+  <li><b>Near trees are the world’s geometry.</b> Near trees are now clean ink silhouettes, but at the lookout their crowns are blocky flat-topped clumps, not Moss’s clean spires. The look can colour the trees but cannot reshape them. That would need a tree-geometry change, shared by every look.</li>
+  <li><b>The sun is out of the default frame.</b> At 16:57 the sun sits west of the Lookout framing, so the disc and shafts show only when you turn toward it. Peak and Lakeshore get the warm side, and the hot sky gradient is everywhere.</li>
+  <li><b>Overview from above</b> is the weakest view. Looking down, there is no horizon to stack layers against, so it reads as flat lit/shade shapes with soft valley haze. It is clean, but less iconic.</li>
+  <li><b>Some soft shadow shapes</b> from the terrain shadow map still show on lit faces at mid distance (smooth, not speckled).</li>
+  <li><b>Walk at dusk is dark.</b> The valley floor is in shade at sunset, and the scene reads as Firewatch’s dusk forest rather than golden hour. Morning and midday walks are brighter.</li>
+  <li><b>Park Poster</b> under Two Forks runs at 51–57 fps in capture. That is the shader style’s cost, not this look’s; it is the same path every look takes under a shader.</li>
+</ul>
+</main>
+<script>
+(function(){
+  var root=document.documentElement,btns=document.querySelectorAll('.toggle button');
+  function apply(p){var m=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;root.dataset.theme=m;root.dataset.pref=p;btns.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.pref===p))})}
+  btns.forEach(function(b){b.addEventListener('click',function(){try{localStorage.setItem('twlt-review-theme',b.dataset.pref)}catch(e){}apply(b.dataset.pref)})});
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){if(root.dataset.pref==='system')apply('system')});
+  apply(root.dataset.pref||'dark');
+  var D='two-forks-v2/',n=0;
+  function fig(src,label,meta,cls){n++;return '<figure><img loading="lazy" src="'+D+src+'" alt="'+label+'"><figcaption><b>'+String(n).padStart(2,'0')+'</b><span class="tag '+(cls||'')+'" style="margin:0">'+(cls?'after':'before')+'</span>'+label+'<span>'+meta+'</span></figcaption></figure>'}
+  function one(src,label,meta){n++;return '<figure><img loading="lazy" src="'+D+src+'" alt="'+label+'"><figcaption><b>'+String(n).padStart(2,'0')+'</b>'+label+'<span>'+meta+'</span></figcaption></figure>'}
+  var SHOTS=[['sunset','Lookout · sunset','t 0.706 · 16:57'],['morning','Lookout · morning','t 0.285'],['midday','Lookout · midday','t 0.5'],['dusk','Lookout · dusk','t 0.76'],['night','Lookout · night','t 0.02'],['lakeshore','Lakeshore · sunset','t 0.706'],['overview','High Overview · sunset','t 0.706'],['peak','Hero Peak · sunset','t 0.706'],['ui-light','Light site theme, UI on','t 0.706'],['ui-dark','Dark site theme, UI on','t 0.706']];
+  var h='';SHOTS.forEach(function(s){h+='<h3>'+s[1]+'</h3><div class="pair">'+fig('before-'+s[0]+'.webp',s[1],s[2])+fig('after-'+s[0]+'.webp',s[1],s[2],'after')+'</div>'});
+  document.getElementById('pairs').innerHTML=h;
+  h='';[['sunset','Ridgeline · sunset'],['peak','Ridgeline · Hero Peak'],['lakeshore','Ridgeline · Lakeshore'],['night','Ridgeline · night']].forEach(function(s){h+='<h3>'+s[1]+'</h3><div class="pair">'+fig('before-'+s[0]+'-crop.webp',s[1],'1:1')+fig('after-'+s[0]+'-crop.webp',s[1],'1:1','after')+'</div>'});
+  h+='<h3>Lake edge and treeline, after</h3><div class="grid">'+one('after-sunset-lake.webp','Lake edge · sunset','1:1')+one('after-lakeshore-lake.webp','Mirror · Lakeshore','1:1')+one('after-midday-lake.webp','Lake edge · midday','1:1')+one('after-night-lake.webp','Lake edge · night','1:1')+one('after-sunset-trees.webp','Near conifers · sunset','1:1')+one('after-lakeshore-trees.webp','Treeline · Lakeshore','1:1')+'</div>';
+  document.getElementById('crops').innerHTML=h;
+  document.getElementById('poster').innerHTML=one('after-poster-sunset.webp','Park Poster · sunset','Lookout')+one('after-poster-midday.webp','Park Poster · midday','Lookout')+one('after-poster-lakeshore.webp','Park Poster · Lakeshore','sunset');
+  document.getElementById('motion').innerHTML=one('after-walk.webp','Walk · on the trail','Original')+one('after-fly.webp','Fly · above the trail','Original')+one('after-move.webp','Mid-glide · Overview → Lakeshore','Original')+one('after-poster-walk.webp','Walk','Park Poster')+one('after-poster-fly.webp','Fly','Park Poster')+one('after-poster-move.webp','Mid-glide','Park Poster');
+})();
+</script>
+</body>
+</html>

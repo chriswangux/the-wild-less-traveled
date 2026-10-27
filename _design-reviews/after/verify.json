@@ -1,332 +1,346 @@
 {
   "base": "http://localhost:5242/",
-  "at": "2026-10-27T16:15:01.022Z",
+  "at": "2026-10-27T17:41:28.064Z",
   "shots": [
     {
       "look": "naturalist",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.41559889112744397,
-      "sd": 0.09653654428410624,
+      "mean": 0.41557889950979937,
+      "sd": 0.09660753395495487,
       "file": "_design-reviews/after/naturalist-dark-03.webp"
     },
     {
       "look": "naturalist",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.33134461259804704,
-      "sd": 0.09801360602367512,
+      "mean": 0.33133424705883097,
+      "sd": 0.09813375969266452,
       "file": "_design-reviews/after/naturalist-dark-05.webp"
     },
     {
       "look": "naturalist",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.4210460723529355,
-      "sd": 0.10434439100975036,
+      "mean": 0.42102578333333,
+      "sd": 0.1043965512592562,
       "file": "_design-reviews/after/naturalist-dark-0735.webp"
     },
     {
       "look": "naturalist",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.27713844862744713,
-      "sd": 0.0833627116386753,
+      "mean": 0.27710680367646734,
+      "sd": 0.08344644701434363,
       "file": "_design-reviews/after/naturalist-dark-002.webp"
     },
     {
       "look": "naturalist",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.4508337081862734,
-      "sd": 0.11353108852915995,
+      "mean": 0.45081122200980495,
+      "sd": 0.11358202384051178,
       "file": "_design-reviews/after/naturalist-light-0735.webp"
     },
     {
       "look": "firewatch",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.44272651181372924,
-      "sd": 0.09457566518083087,
+      "mean": 0.44277276774510355,
+      "sd": 0.09455519526859935,
       "file": "_design-reviews/after/firewatch-dark-03.webp"
     },
     {
       "look": "firewatch",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.35330224509809266,
-      "sd": 0.08950040160986947,
+      "mean": 0.3533480637255437,
+      "sd": 0.08945643893965398,
       "file": "_design-reviews/after/firewatch-dark-05.webp"
     },
     {
       "look": "firewatch",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.4496764840195996,
-      "sd": 0.0963795662436912,
+      "mean": 0.44970886607842275,
+      "sd": 0.09633716857848827,
       "file": "_design-reviews/after/firewatch-dark-0735.webp"
     },
     {
       "look": "firewatch",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.31474585147057976,
-      "sd": 0.09029157518782,
+      "mean": 0.31480742975489506,
+      "sd": 0.09022271167097122,
       "file": "_design-reviews/after/firewatch-dark-002.webp"
     },
     {
       "look": "firewatch",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.47942852450979007,
-      "sd": 0.10133572871920862,
+      "mean": 0.47945694941175054,
+      "sd": 0.10129213517018493,
       "file": "_design-reviews/after/firewatch-light-0735.webp"
     },
     {
       "look": "pyrograph",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.5582644623529234,
-      "sd": 0.12515183698868673,
+      "mean": 0.558241920833315,
+      "sd": 0.12515461131103214,
       "file": "_design-reviews/after/pyrograph-dark-03.webp"
     },
     {
       "look": "pyrograph",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.48466324401956173,
-      "sd": 0.10469730391744309,
+      "mean": 0.4846528092646591,
+      "sd": 0.10473691919512296,
       "file": "_design-reviews/after/pyrograph-dark-05.webp"
     },
     {
       "look": "pyrograph",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.5636465875490053,
-      "sd": 0.13170269349983021,
+      "mean": 0.5654139183333201,
+      "sd": 0.13014059864755234,
       "file": "_design-reviews/after/pyrograph-dark-0735.webp"
     },
     {
       "look": "pyrograph",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.4538290205391789,
-      "sd": 0.09437279576178166,
+      "mean": 0.45489621171564665,
+      "sd": 0.09346730656506129,
       "file": "_design-reviews/after/pyrograph-dark-002.webp"
     },
     {
       "look": "pyrograph",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.5936158677941086,
-      "sd": 0.11546800121417782,
+      "mean": 0.5953675339215618,
+      "sd": 0.11349549249780638,
       "file": "_design-reviews/after/pyrograph-light-0735.webp"
     },
     {
       "look": "sumi",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.5546993549999241,
-      "sd": 0.13040717953045,
+      "mean": 0.5557114103920819,
+      "sd": 0.1293269505432724,
       "file": "_design-reviews/after/sumi-dark-03.webp"
     },
     {
       "look": "sumi",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.4906538531861583,
-      "sd": 0.10233343555140165,
+      "mean": 0.4916525207841994,
+      "sd": 0.10158189802016089,
       "file": "_design-reviews/after/sumi-dark-05.webp"
     },
     {
       "look": "sumi",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.5706493294116846,
-      "sd": 0.14799307615368085,
+      "mean": 0.5715386162744306,
+      "sd": 0.14690203923127235,
       "file": "_design-reviews/after/sumi-dark-0735.webp"
     },
     {
       "look": "sumi",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.4658835072057804,
-      "sd": 0.08319207587637513,
+      "mean": 0.4659805306371537,
+      "sd": 0.08113637886536161,
       "file": "_design-reviews/after/sumi-dark-002.webp"
     },
     {
       "look": "sumi",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.6005183596077762,
-      "sd": 0.1348365058328773,
+      "mean": 0.6014037763234612,
+      "sd": 0.13345837527591897,
       "file": "_design-reviews/after/sumi-light-0735.webp"
     },
     {
       "look": "benday",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.40388729397059003,
-      "sd": 0.15094021653668183,
+      "mean": 0.4027547866666681,
+      "sd": 0.15070017979095995,
       "file": "_design-reviews/after/benday-dark-03.webp"
     },
     {
       "look": "benday",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.3146395888235271,
-      "sd": 0.13652829376006365,
+      "mean": 0.3148469758333337,
+      "sd": 0.1359376236309034,
       "file": "_design-reviews/after/benday-dark-05.webp"
     },
     {
       "look": "benday",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.4199523362254901,
-      "sd": 0.17133876462155717,
+      "mean": 0.41957189259804023,
+      "sd": 0.17074579079674385,
       "file": "_design-reviews/after/benday-dark-0735.webp"
     },
     {
       "look": "benday",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.1970293244117656,
-      "sd": 0.09537348276940172,
+      "mean": 0.1974667862254898,
+      "sd": 0.09430909631550685,
       "file": "_design-reviews/after/benday-dark-002.webp"
     },
     {
       "look": "benday",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.4495765521568638,
-      "sd": 0.1780186410818619,
+      "mean": 0.44919721230392284,
+      "sd": 0.17743684045380065,
       "file": "_design-reviews/after/benday-light-0735.webp"
     },
     {
       "look": "fieldguide",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.5063030651470589,
-      "sd": 0.1145759566144845,
+      "mean": 0.5067734853431378,
+      "sd": 0.11400747311188439,
       "file": "_design-reviews/after/fieldguide-dark-03.webp"
     },
     {
       "look": "fieldguide",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.39376571490195134,
-      "sd": 0.10686250747014632,
+      "mean": 0.3938159829411679,
+      "sd": 0.10648462537607413,
       "file": "_design-reviews/after/fieldguide-dark-05.webp"
     },
     {
       "look": "fieldguide",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.5189703336764582,
-      "sd": 0.12110212782429305,
+      "mean": 0.5194341856372439,
+      "sd": 0.12041505256001034,
       "file": "_design-reviews/after/fieldguide-dark-0735.webp"
     },
     {
       "look": "fieldguide",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.37049503730393246,
-      "sd": 0.09178012538436722,
+      "mean": 0.37043855220589456,
+      "sd": 0.09112532884343297,
       "file": "_design-reviews/after/fieldguide-dark-002.webp"
     },
     {
       "look": "fieldguide",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.5487962767646937,
-      "sd": 0.11498405994902645,
+      "mean": 0.5492619683823419,
+      "sd": 0.11420910904998575,
       "file": "_design-reviews/after/fieldguide-light-0735.webp"
     },
     {
       "look": "topo",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.33147408857844024,
-      "sd": 0.10144796751394612,
+      "mean": 0.3308445570588314,
+      "sd": 0.10082195694280756,
       "file": "_design-reviews/after/topo-dark-03.webp"
     },
     {
       "look": "topo",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.31344229215686253,
-      "sd": 0.10236323992733322,
+      "mean": 0.3127262774019618,
+      "sd": 0.10193841720140391,
       "file": "_design-reviews/after/topo-dark-05.webp"
     },
     {
       "look": "topo",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.3286367746568645,
-      "sd": 0.1011410819714602,
+      "mean": 0.3280412056862736,
+      "sd": 0.10083922603925813,
       "file": "_design-reviews/after/topo-dark-0735.webp"
     },
     {
       "look": "topo",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.24873729808823616,
-      "sd": 0.11066260116916703,
+      "mean": 0.24718490083333564,
+      "sd": 0.10940191854302331,
       "file": "_design-reviews/after/topo-dark-002.webp"
     },
     {
       "look": "topo",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.3586252150980402,
-      "sd": 0.12658372836482235,
+      "mean": 0.35802709352941,
+      "sd": 0.12664229490021453,
       "file": "_design-reviews/after/topo-light-0735.webp"
     },
     {
       "look": "twoforks",
       "theme": "dark",
       "t": 0.3,
-      "mean": 0.22013345348039703,
-      "sd": 0.09602095719503177,
+      "mean": 0.19187387960784016,
+      "sd": 0.0902534672020043,
       "file": "_design-reviews/after/twoforks-dark-03.webp"
     },
     {
       "look": "twoforks",
       "theme": "dark",
       "t": 0.5,
-      "mean": 0.2521963600490281,
-      "sd": 0.07785748474012694,
+      "mean": 0.364475660196065,
+      "sd": 0.13043233021192532,
       "file": "_design-reviews/after/twoforks-dark-05.webp"
     },
     {
       "look": "twoforks",
       "theme": "dark",
       "t": 0.735,
-      "mean": 0.1893572446568549,
-      "sd": 0.13837123464054377,
+      "mean": 0.14656973965685904,
+      "sd": 0.07554186864835845,
       "file": "_design-reviews/after/twoforks-dark-0735.webp"
     },
     {
       "look": "twoforks",
       "theme": "dark",
       "t": 0.02,
-      "mean": 0.17256549490197992,
-      "sd": 0.09146363320121378,
+      "mean": 0.07888506377450848,
+      "sd": 0.06444954521386162,
       "file": "_design-reviews/after/twoforks-dark-002.webp"
     },
     {
       "look": "twoforks",
       "theme": "light",
       "t": 0.735,
-      "mean": 0.21907387598038347,
-      "sd": 0.17058958595033233,
+      "mean": 0.17607285161764272,
+      "sd": 0.13405450996860965,
       "file": "_design-reviews/after/twoforks-light-0735.webp"
     }
   ],
   "perf": [
     {
       "look": "naturalist",
-      "fps": 60.5,
+      "fps": 60.7,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 59,
+      "triangles": 7687206
+    },
+    {
+      "look": "firewatch",
+      "fps": 60.7,
       "p50": 16.7,
       "p95": 16.8,
       "tier": "high",
@@ -339,29 +353,15 @@
       "triangles": 7687206
     },
     {
-      "look": "firewatch",
-      "fps": 57.5,
+      "look": "pyrograph",
+      "fps": 60.6,
       "p50": 16.7,
-      "p95": 33.3,
+      "p95": 16.8,
       "tier": "high",
       "scale": 1,
       "internal": [
         1440,
         900
-      ],
-      "calls": 58,
-      "triangles": 7687205
-    },
-    {
-      "look": "pyrograph",
-      "fps": 60.6,
-      "p50": 16.7,
-      "p95": 16.7,
-      "tier": "high",
-      "scale": 0.85,
-      "internal": [
-        1226,
-        766
       ],
       "calls": 57,
       "triangles": 7687204
@@ -370,43 +370,43 @@
       "look": "sumi",
       "fps": 60.6,
       "p50": 16.7,
-      "p95": 16.7,
+      "p95": 16.8,
       "tier": "high",
-      "scale": 0.85,
+      "scale": 1,
       "internal": [
-        1226,
-        766
+        1440,
+        900
       ],
-      "calls": 70,
-      "triangles": 9935764
+      "calls": 57,
+      "triangles": 7687204
     },
     {
       "look": "benday",
-      "fps": 60.1,
-      "p50": 16.7,
-      "p95": 16.7,
-      "tier": "high",
-      "scale": 0.85,
-      "internal": [
-        1226,
-        766
-      ],
-      "calls": 72,
-      "triangles": 9935766
-    },
-    {
-      "look": "fieldguide",
-      "fps": 60.3,
+      "fps": 58.3,
       "p50": 16.7,
       "p95": 16.8,
       "tier": "high",
-      "scale": 0.85,
+      "scale": 1,
       "internal": [
-        1226,
-        766
+        1440,
+        900
       ],
-      "calls": 72,
-      "triangles": 9935766
+      "calls": 59,
+      "triangles": 7687206
+    },
+    {
+      "look": "fieldguide",
+      "fps": 60.5,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 59,
+      "triangles": 7687206
     },
     {
       "look": "topo",
@@ -414,40 +414,40 @@
       "p50": 16.7,
       "p95": 16.7,
       "tier": "high",
-      "scale": 0.85,
+      "scale": 1,
       "internal": [
-        1226,
-        766
+        1440,
+        900
       ],
-      "calls": 72,
-      "triangles": 9935766
+      "calls": 59,
+      "triangles": 7687206
     },
     {
       "look": "twoforks",
-      "fps": 60.6,
+      "fps": 60.5,
       "p50": 16.7,
       "p95": 16.7,
       "tier": "high",
-      "scale": 0.85,
+      "scale": 1,
       "internal": [
-        1226,
-        766
+        1440,
+        900
       ],
-      "calls": 57,
-      "triangles": 7687204
+      "calls": 61,
+      "triangles": 7687208
     }
   ],
   "leak": {
     "swaps": 20,
     "base": {
       "geometries": 34,
-      "textures": 38,
-      "programs": 28
+      "textures": 40,
+      "programs": 30
     },
     "after": {
       "geometries": 34,
-      "textures": 38,
-      "programs": 28
+      "textures": 40,
+      "programs": 30
     }
   },
   "fails": []

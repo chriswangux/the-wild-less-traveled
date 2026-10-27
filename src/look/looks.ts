@@ -8,11 +8,15 @@
  * cssPx() · TX (one internal texel) · uSunUv · uDpr · uFrame · uTime, plus every library chunk
  * the look lists. Keep each one small: ANGLE/Metal miscompiles oversized programs into grey.
  */
+import type { IUniform } from 'three'
 import type { ShaderChunk } from '../vendor/shader-library/core'
 import { slEdges } from '../vendor/shader-library/stylize/edges'
 import { slPaint } from '../vendor/shader-library/stylize/paint'
 import { slHand } from '../vendor/shader-library/stylize/hand'
 import { slScreen } from '../vendor/shader-library/stylize/screen'
+import { slHeightfield } from '../vendor/shader-library/terrain/heightfield'
+import { twField } from '../render/globals'
+import { CU } from '../render/Composite'
 
 export interface LookParam {
   key: string
@@ -42,6 +46,10 @@ export interface Look {
   params: LookParam[]
   /** 'paper': the look stays on its paper at night, so shader styles keep the light stock */
   stock?: 'paper'
+  /** drawn from depth, so its own picture (no shader style) renders at internal resolution and is FXAA-resolved before the upscale */
+  aa?: boolean
+  /** extra uniforms the look's GLSL reads (shared objects, e.g. the lake mirror) */
+  uniforms?: Record<string, IUniform>
 }
 
 const NEUTRAL: [number, number, number] = [0.5, 0.5, 0.5]
@@ -351,116 +359,293 @@ vec3 lookWorld(vec2 uv) {
 `,
 }
 
-// Two Forks: the Wyoming lookout key-art grammar, laid over the real depth buffer. The valley is cut
-// into a few flat bands by log depth, each one value and hue (aubergine → plum → coral → peach haze);
-// light is one hard split per band; the sky is the look's own graphic gradient with a pale flat sun.
-// Works in display space and returns linear (squared), so it never meets AgX at all.
+// Two Forks: Firewatch's grammar (Olly Moss's key art, Jane Ng's stylised fog), drawn from the
+// world itself rather than filtered out of a render. The picture ignores the scene's colour: every
+// pixel is shaded from depth, the baked heightfield and the sun, in the look's own colour script.
+//   depth is colour — a log-distance ramp from near ink to the horizon sky, so each ridge that
+//     stands in front of another is a different value; valley mist pales every range's foot
+//   form is two tones — lit / shade from a heightfield normal smoothed with distance, the land's
+//     own cast shadows, a warm rim where a crest meets something farther away
+//   graphic snow, flat forest, dusty trails — smooth fields, anti-aliased with fwidth, no noise
+//   a hot gradient sky with a big soft sun, shafts fanned from it, a flat moon and hashed stars
+//   the lake is a mirror of all of it (the world's mirror depth, re-shaded) with long flat glints
+// Rendered at internal resolution and FXAA-resolved (look.aa), so silhouettes stay clean.
+const TF_SKY = /* glsl */ `
+// colour script, display sRGB: night · twilight · morning gold · evening gold · midday
+// 0 zenith 1 mid sky 2 horizon 3 sun-side horizon 4 sun 5–8 land near → far 9 key light 10 shade 11 snow 12 trail
+const vec3 TF_N[13] = vec3[13](vec3(0.02, 0.05, 0.11), vec3(0.05, 0.13, 0.20), vec3(0.11, 0.25, 0.31), vec3(0.36, 0.27, 0.26), vec3(1.0, 0.7, 0.4),
+  vec3(0.012, 0.03, 0.05), vec3(0.03, 0.08, 0.12), vec3(0.06, 0.15, 0.20), vec3(0.09, 0.21, 0.26), vec3(0.62, 0.80, 0.88), vec3(0.72, 0.80, 0.98), vec3(0.42, 0.60, 0.68), vec3(0.17, 0.28, 0.32));
+const vec3 TF_T[13] = vec3[13](vec3(0.12, 0.11, 0.29), vec3(0.40, 0.21, 0.42), vec3(0.85, 0.40, 0.32), vec3(0.98, 0.56, 0.32), vec3(1.0, 0.72, 0.42),
+  vec3(0.06, 0.035, 0.10), vec3(0.13, 0.07, 0.20), vec3(0.27, 0.13, 0.30), vec3(0.52, 0.25, 0.36), vec3(0.98, 0.52, 0.38), vec3(0.70, 0.68, 0.96), vec3(0.66, 0.54, 0.78), vec3(0.52, 0.32, 0.42));
+const vec3 TF_M[13] = vec3[13](vec3(0.38, 0.52, 0.72), vec3(0.86, 0.70, 0.64), vec3(1.0, 0.84, 0.60), vec3(1.0, 0.92, 0.66), vec3(1.0, 0.98, 0.86),
+  vec3(0.10, 0.10, 0.19), vec3(0.22, 0.20, 0.35), vec3(0.47, 0.38, 0.51), vec3(0.80, 0.64, 0.60), vec3(1.0, 0.80, 0.52), vec3(0.60, 0.62, 0.88), vec3(1.0, 0.93, 0.82), vec3(0.92, 0.74, 0.58));
+const vec3 TF_E[13] = vec3[13](vec3(0.55, 0.22, 0.45), vec3(0.94, 0.45, 0.42), vec3(1.0, 0.70, 0.40), vec3(1.0, 0.87, 0.54), vec3(1.0, 0.97, 0.82),
+  vec3(0.17, 0.055, 0.12), vec3(0.37, 0.10, 0.20), vec3(0.67, 0.22, 0.24), vec3(0.92, 0.46, 0.32), vec3(1.0, 0.62, 0.30), vec3(0.60, 0.48, 0.82), vec3(1.0, 0.87, 0.68), vec3(0.98, 0.64, 0.42));
+const vec3 TF_D[13] = vec3[13](vec3(0.24, 0.53, 0.72), vec3(0.55, 0.77, 0.82), vec3(0.90, 0.92, 0.80), vec3(1.0, 0.94, 0.72), vec3(1.0, 0.99, 0.90),
+  vec3(0.06, 0.13, 0.11), vec3(0.13, 0.26, 0.21), vec3(0.28, 0.44, 0.37), vec3(0.54, 0.68, 0.66), vec3(1.0, 0.90, 0.56), vec3(0.55, 0.68, 0.88), vec3(0.99, 0.97, 0.88), vec3(0.88, 0.72, 0.50));
+vec3 P[13];
+float tfNight, tfSunUp, tfDay, tfAir = 1.0;
+vec3 tfL;   // the key light: the sun, or the moon once it is dark
+void tfPalette() {
+  float y = uSunDir.y;
+  float a = smoothstep(-0.16, -0.04, y), b = smoothstep(-0.05, 0.07, y), c = smoothstep(0.2, 0.55, y);
+  float eve = smoothstep(0.15, -0.15, uSunDir.x);
+  vec4 w = vec4(1.0 - a, a * (1.0 - b), a * b * (1.0 - c), a * b * c);
+  for (int i = 0; i < 13; i++) P[i] = TF_N[i] * w.x + TF_T[i] * w.y + mix(TF_M[i], TF_E[i], eve) * w.z + TF_D[i] * w.w;
+  tfNight = 1.0 - a;
+  tfDay = w.w;
+  tfSunUp = smoothstep(-0.04, 0.02, y);
+  tfL = normalize(mix(uMoonDir, uSunDir, smoothstep(-0.1, -0.02, y)));
+  // an illustrator's key: never higher than ~35°, so a midday ridge still has a lit and a shade side
+  tfL = normalize(vec3(normalize(tfL.xz + vec2(1e-4, 0.0)) * 0.82, min(max(tfL.y, 0.04), 0.57)));
+}
+vec3 tfRamp(float t) {
+  t = clamp(t, 0.0, 1.0) * 4.0;
+  vec3 c = mix(P[5], P[6], smoothstep(0.0, 1.0, t));
+  c = mix(c, P[7], smoothstep(1.0, 2.0, t));
+  c = mix(c, P[8], smoothstep(2.0, 3.0, t));
+  return mix(c, P[2], smoothstep(3.0, 4.0, t));
+}
+float tfFog(float d) { return clamp(log(max(d, 1.0) / uTfNear) / log(uTfFar / uTfNear), 0.0, 1.0); }
+/** the horizon's colour in a direction: hot toward the sun */
+vec3 tfHorizon(vec3 rd) {
+  float az = dot(normalize(rd.xz + 1e-5), normalize(uSunDir.xz + 1e-5)) * 0.5 + 0.5;
+  return mix(P[2], P[3], az * az * az);
+}
+/** shafts: a fan of soft beams around the sun's direction (0..1) */
+float tfShafts(vec3 rd) {
+  vec3 S = uSunDir;
+  vec3 b1 = normalize(cross(S, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0));
+  vec3 b2 = cross(b1, S);
+  float ca = dot(rd, S);
+  float ang = atan(dot(rd, b2), dot(rd, b1));
+  float n = slValueNoise2(vec2(ang * 6.0, 3.1)) * 0.65 + slValueNoise2(vec2(ang * 15.0, 7.7)) * 0.35;
+  return smoothstep(0.45, 0.72, n) * exp(-(1.0 - ca) * 3.2) * smoothstep(0.0004, 0.01, 1.0 - ca) * tfSunUp * (1.0 - tfNight);
+}
+vec3 tfSky(vec3 rd, bool marks) {
+  float el = max(rd.y, 0.0);
+  vec3 c = mix(tfHorizon(rd), P[1], smoothstep(0.0, 0.34, el));
+  c = mix(c, P[0], smoothstep(0.16, 0.62, el));
+  float ca = dot(rd, uSunDir);
+  // the sun's own glow over the gradient (also the warm remnant under the horizon after dark)
+  c = mix(c, P[3], exp(-(1.0 - ca) * 9.0) * mix(0.75, 0.25, tfNight) * smoothstep(-0.3, 0.0, uSunDir.y));
+  c = mix(c, P[4], exp(-(1.0 - ca) * 90.0) * 0.6 * tfSunUp);
+  c = mix(c, P[3], tfShafts(rd) * 0.28 * uTfRays * (1.0 - smoothstep(0.1, 0.6, el)));
+  if (!marks) return c;
+  // the big soft sun: a flat disc, anti-aliased
+  float r = sqrt(max(2.0 * (1.0 - ca), 0.0));
+  float aa = max(fwidth(r), 1e-4);
+  c = mix(c, P[4], (1.0 - smoothstep(0.042 - aa, 0.042 + aa, r)) * tfSunUp);
+  // the moon: flat, pale, with its own haze; the size follows the Natural / Cinematic moon
+  float mz = tfNight * smoothstep(-0.02, 0.05, uMoonDir.y);
+  if (mz > 0.0) {
+    float rm = atan(uMoonUv.w * 2.0 * uProjInv[1][1]);
+    float m = sqrt(max(2.0 * (1.0 - dot(rd, uMoonDir)), 0.0));
+    float ma = max(fwidth(m), 1e-4);
+    c = mix(c, vec3(0.62, 0.80, 0.82), exp(-max(m - rm, 0.0) / (rm * 2.5 + 0.03)) * 0.3 * mz);
+    c = mix(c, vec3(0.94, 0.96, 0.88), (1.0 - smoothstep(rm - ma, rm + ma, m)) * mz);
+    // stars: a hashed grid on the sphere, each a soft round dot
+    vec2 sp = vec2(atan(rd.z, rd.x), asin(clamp(rd.y, -1.0, 1.0))) * 140.0;
+    vec2 cell = floor(sp);
+    vec3 h = slHash32(cell);
+    vec2 q = sp - cell - (0.2 + h.xy * 0.6);
+    float sd = length(q) / max(fwidth(sp.x) * 0.9, 0.02);
+    c += vec3(0.85, 0.92, 0.95) * step(0.93, h.z) * (1.0 - smoothstep(0.5, 1.4, sd)) * (h.z - 0.9) * 8.0 * tfNight * smoothstep(0.02, 0.2, el) * smoothstep(rm, rm * 1.3 + 0.01, m);
+  }
+  return c;
+}
+`
+const TF_LAND = /* glsl */ `
+/** one point of land, as the look draws it. d = distance from the eye along the ray (a reflection
+ *  passes its own); uv only for the crest taps, which marks=false skips */
+vec3 tfLand(vec3 wp, vec3 rd, float d, vec2 uv, bool marks) {
+  float t = tfFog(d);
+  // layering: the ramp may step softly by distance band (0 = a continuous stylised fog)
+  float x = t * uTfBands;
+  t = mix(t, (floor(x) + smoothstep(0.3, 0.7, fract(x))) / uTfBands, uTfLayer);
+  // ink is for the near trees; the ground under your feet keeps a readable mid tone (walk, fly)
+  vec3 ink = tfRamp(t);
+  vec3 band = tfRamp(max(t, 0.3));
+  float far = smoothstep(0.45, 1.0, t);
+  bool inField = all(lessThan(abs(wp.xz), vec2(uWorld * 0.5 - 8.0)));
+  vec3 n = vec3(0.0, 1.0, 0.0);
+  float above = 0.0;
+  vec4 eco = vec4(0.0);
+  if (inField) {
+    float eps = clamp(d * 0.045, 8.0, 220.0);
+    n = slHeightNormal(tHeight, wp.xz, uWorld, eps);
+    above = wp.y - slHeightBilinear(tHeight, wp.xz, uWorld);
+    eco = twEco(wp.xz);
+  }
+  float lightK = (1.0 - smoothstep(0.62, 0.97, t)) * uTfLight;
+  // two tones: lit / shade, cut by a smooth normal and the land's own cast shadows
+  float ndl = dot(n, tfL);
+  float aw = clamp(fwidth(ndl) * 0.8, 0.012, 0.09);
+  float lit = smoothstep(-aw, aw, ndl - 0.05);
+  if (uTerrainShOn > 0.5 && inField) {
+    vec2 ts = texture(tTerrainSh, wp.xz / uWorld + 0.5).rg;
+    float pen = 0.6 + ts.y * 0.004 + d * 0.0015;
+    lit *= smoothstep(-pen, pen, wp.y - ts.x + 4.0 + d * 0.003);
+  }
+  // flat forest: the canopy is one darker tone; rock on the steep faces a little warmer
+  float fo = eco.a;
+  float fw = max(fwidth(fo), 0.02);
+  band = mix(band, band * vec3(0.74, 0.8, 0.78), smoothstep(0.45 - fw, 0.45 + fw, fo) * (1.0 - far) * 0.9);
+  // the trail: a dusty worn path in the key light's colour
+  if (inField && d < 2200.0) {
+    float tr = twTrail(wp.xz);
+    float ta = max(fwidth(tr), 0.05);
+    band = mix(band, mix(band, P[12], 0.75), (1.0 - smoothstep(0.6 - ta, 0.6 + ta, tr)) * (1.0 - smoothstep(900.0, 2200.0, d)));
+  }
+  // graphic snow: a high line wavering in long, slow shapes, held only on gentle slopes
+  float sl = uTfSnow + (slValueNoise2(wp.xz / 520.0) - 0.5) * 220.0 + (slValueNoise2(wp.xz / 170.0 + 9.0) - 0.5) * 50.0;
+  float sv = (wp.y - sl) / 30.0 + (n.y - 0.62) * 9.0;
+  float sa = clamp(fwidth(sv), 0.02, 1.2);
+  // trees: whatever stands above the ground is a dark spire (the near ones read one by one)
+  float tree = smoothstep(1.4, 2.6, above - d * 0.003) * (1.0 - smoothstep(1500.0, 3000.0, d));
+  float snow = inField ? smoothstep(-sa, sa, sv) * (1.0 - tree) : 0.0;
+  vec3 shadeC = band * mix(vec3(1.0), P[10] * 0.82, lightK * 0.75);
+  vec3 litC = mix(band, P[9] * (0.45 + 0.8 * dot(band, vec3(0.3, 0.5, 0.2))), lightK * 0.5) * (1.0 + 0.12 * lightK);
+  vec3 c = mix(shadeC, litC, lit);
+  // steep faces take a step toward the shade tone, so a wall in full sun still shows its gullies
+  float sw = clamp(fwidth(n.y) * 0.8, 0.01, 0.08);
+  float steep = smoothstep(-sw, sw, 0.7 - n.y) * lightK;
+  c = mix(c, mix(shadeC, litC, 0.45), steep * 0.6 * lit);
+  vec3 snowC = mix(P[11] * mix(P[10], vec3(1.0), 0.15) * 0.82, P[11], lit);
+  c = mix(c, mix(snowC, tfRamp(t + 0.18), far * 0.9), snow);
+  vec3 treeC = mix(ink, P[5], mix(0.55, 0.3, smoothstep(300.0, 2500.0, d))) * mix(vec3(1.0), P[10] * 0.8, 0.5) * (0.75 + 0.25 * far);
+  c = mix(c, mix(treeC, litC * 0.8, lit * lightK * 0.25), tree);
+  // valley mist: each range stands in its own haze, so the foot of every ridge pales toward the next
+  // seen from above, the eye passes through less of the layer: no glowing blob in the valley floor
+  float mist = exp(-max(wp.y - 10.0, 0.0) / 230.0) * smoothstep(160.0, 2600.0, d) * uTfMist * mix(1.0, 0.55, tfDay)
+             * mix(1.0, 0.35, smoothstep(-0.12, -0.45, rd.y));
+  c = mix(c, tfRamp(t + 0.32), mist * 0.8);
+  // air: the shafts lift the haze toward the sun
+  c = mix(c, P[3], tfShafts(rd) * far * 0.22 * uTfRays * tfAir);
+  // firelight
+  if (uFireI > 0.0) {
+    vec3 fd = wp - uFirePos;
+    c += vec3(1.0, 0.5, 0.22) * uFireI / 9.0 * 0.7 / (1.0 + dot(fd, fd) / 40.0);
+  }
+  if (marks) {
+    // a rim of light where a crest meets something farther away, strongest into the sun
+    float r0 = log(max(linDepth(uv + vec2(0.0, TX.y * 1.5)), 0.3)), r1 = log(max(linDepth(uv + vec2(0.0, TX.y * 3.0)), 0.3));
+    float base = log(max(linDepth(uv), 0.3));
+    float crest = max(smoothstep(0.06, 0.25, r0 - base), smoothstep(0.06, 0.25, r1 - base) * 0.6);
+    float into = smoothstep(-0.3, 0.6, dot(normalize(rd.xz + 1e-5), normalize(tfL.xz + 1e-5)));
+    float rim = crest * mix(lit, 1.0, into * 0.7) * (1.0 - far * 0.6) * uTfRim * mix(1.0, 0.45, tfNight) * (1.0 - tree) * smoothstep(150.0, 400.0, d);
+    c = mix(c, mix(P[3], P[4], 0.4), rim * 0.7);
+  }
+  return c;
+}
+`
 const twoforks: Look = {
   id: 'twoforks',
   name: 'Two Forks',
-  blurb: 'Lookout key art: ridges stacked in flat bands of plum and coral, under a gold haze.',
+  blurb: 'Fire-lookout key art: ranges stepping back into a hot sky, two tones of light, a big soft sun.',
   accent: '#F08A4B',
   cost: 'light',
-  chunks: [],
+  chunks: [twField, slHeightfield],
   grain: 0,
+  aa: true,
+  uniforms: { tMirror: CU.tMirror, tMirrorDepth: CU.tMirrorDepth, uMirrorOn: CU.uMirrorOn, uMirVP: CU.uMirVP, uMirProjInv: CU.uMirProjInv },
   world: { toon: 1, toonBands: 2, flatten: 1, detail: 0, cloudCover: 0.2, mie: 1.4 },
-  air: { ap: 0.6, fog: 0.2, stars: 1, sunDisc: 0, skyTint: ONE, fogTint: ONE, waterTint: ONE },
-  post: { bloom: 0.05, rays: 0, threshold: 1.6, exposure: 1 },
-  grade: { temp: 0, tint: 0, contrast: 0.1, sat: 1, punch: 0, splitSh: NEUTRAL, splitHi: NEUTRAL, split: 0, vignette: 0.1 },
+  air: { ap: 0.6, fog: 0.2, stars: 1, sunDisc: 0.6, skyTint: ONE, fogTint: ONE, waterTint: ONE },
+  post: { bloom: 0.05, rays: 0.45, threshold: 1.6, exposure: 1 },
+  grade: { temp: 0, tint: 0, contrast: 0.1, sat: 1, punch: 0, splitSh: NEUTRAL, splitHi: NEUTRAL, split: 0, vignette: 0.08 },
   params: [
-    { key: 'bands', label: 'Depth bands', uniform: 'uTfBands', value: 8, min: 3, max: 10, step: 1 },
-    { key: 'near', label: 'First band (m)', uniform: 'uTfNear', value: 70, min: 10, max: 400, step: 5 },
-    { key: 'far', label: 'Last band (m)', uniform: 'uTfFar', value: 9000, min: 2000, max: 18000, step: 250 },
-    { key: 'light', label: 'Light split', uniform: 'uTfLit', value: 0.3, min: 0.05, max: 0.7, step: 0.01 },
+    { key: 'near', label: 'Near ink (m)', uniform: 'uTfNear', value: 250, min: 20, max: 800, step: 10 },
+    { key: 'far', label: 'Horizon (m)', uniform: 'uTfFar', value: 12000, min: 3000, max: 20000, step: 250 },
+    { key: 'layer', label: 'Layering', uniform: 'uTfLayer', value: 0, min: 0, max: 1, step: 0.05 },
+    { key: 'bands', label: 'Layers', uniform: 'uTfBands', value: 6, min: 3, max: 10, step: 1 },
+    { key: 'mist', label: 'Valley mist', uniform: 'uTfMist', value: 1, min: 0, max: 2, step: 0.05 },
+    { key: 'light', label: 'Light & shade', uniform: 'uTfLight', value: 1, min: 0, max: 1.5, step: 0.05 },
+    { key: 'rim', label: 'Rim light', uniform: 'uTfRim', value: 1, min: 0, max: 2, step: 0.05 },
+    { key: 'rays', label: 'Sun shafts', uniform: 'uTfRays', value: 1, min: 0, max: 2, step: 0.05 },
+    { key: 'snow', label: 'Snowline (m)', uniform: 'uTfSnow', value: 640, min: 200, max: 1600, step: 10 },
   ],
-  glsl: /* glsl */ `
-float tfK = 1.0;   // 0 under a shader style (lookWorld): bands and split run continuous
-vec3 tfMix(vec3 g, vec3 d, vec3 n, vec3 w) { return g * w.x + d * w.y + n * w.z; }
-vec3 tfRamp(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
-  return t < 0.4 ? mix(a, b, t / 0.4) : t < 0.78 ? mix(b, c, (t - 0.4) / 0.38) : mix(c, d, (t - 0.78) / 0.22);
-}
-vec3 lookShade(vec2 uv) {
-  // golden · day · night weights from the sun's height
-  float nt = smoothstep(0.03, -0.12, uSunDir.y);
-  float dy = smoothstep(0.1, 0.4, uSunDir.y);
-  vec3 W = vec3((1.0 - nt) * (1.0 - dy), dy, nt);
-  vec3 L = normalize(mix(uSunDir, uMoonDir, nt));
-  vec3 wp = worldAt(uv);
-  vec3 rd = normalize(wp - uCamPos);
-  float az = max(dot(normalize(rd.xz + 1e-5), normalize(L.xz + 1e-5)), 0.0);
-  vec3 glowC = tfMix(vec3(1.0, 0.86, 0.52), vec3(0.97, 0.95, 0.80), vec3(0.62, 0.78, 0.76), W);
-  vec3 hzC = tfMix(vec3(0.98, 0.70, 0.42), vec3(0.80, 0.88, 0.78), vec3(0.27, 0.45, 0.48), W);
+  glsl: TF_SKY + TF_LAND + /* glsl */ `
+uniform sampler2D tMirror, tMirrorDepth;
+uniform float uMirrorOn;
+uniform mat4 uMirVP, uMirProjInv;
+vec3 tfShade(vec2 uv, bool marks) {
+  tfPalette();
+  vec3 ro = uCamPos;
+  float raw = rawDepth(uv);
+  bool sky = raw >= 0.999999;
+  vec3 rd = slViewRay(uv, uProjInv, uCamWorld);
+  vec3 wp = sky ? ro + rd * 1e5 : slWorldPos(uv, raw, uProjInv, uCamWorld);
+  float d = sky ? 1e9 : length(wp - ro);
+  float tw = rd.y < -1e-4 && ro.y > 0.0 ? -ro.y / rd.y : -1.0;
   vec3 c;
-  if (isSky(uv)) {
-    float el = max(rd.y, 0.0);
-    vec3 top = tfMix(vec3(0.82, 0.36, 0.46), vec3(0.33, 0.60, 0.64), vec3(0.05, 0.08, 0.18), W);
-    vec3 mid = tfMix(vec3(0.96, 0.54, 0.33), vec3(0.58, 0.78, 0.74), vec3(0.10, 0.18, 0.28), W);
-    c = mix(glowC, hzC, smoothstep(0.0, 0.05, el));
-    c = mix(c, mid, smoothstep(0.04, 0.2, el));
-    c = mix(c, top, smoothstep(0.16, 0.55, el));
-    float g = pow(az, 4.0) * exp(-el * 7.0);
-    c = mix(c, glowC, clamp(g, 0.0, 1.0) * 0.85);
-    vec3 s = display(sceneAt(uv));
-    // the stars, lifted out of the scene's own sky
-    float pt = luma(s) - 0.25 * (luma(display(sceneAt(uv + vec2(TX.x * 3.0, 0.0)))) + luma(display(sceneAt(uv - vec2(TX.x * 3.0, 0.0))))
-      + luma(display(sceneAt(uv + vec2(0.0, TX.y * 3.0)))) + luma(display(sceneAt(uv - vec2(0.0, TX.y * 3.0)))));
-    // pale flat sun with a soft corona; a pale moon in its own haze
-    vec2 a = vec2(uOut.x / uOut.y, 1.0);
-    float mr = length((uv - uMoonUv.xy) * a) / max(uMoonUv.w, 1e-4);
-    c += vec3(0.85, 0.92, 0.95) * smoothstep(0.04, 0.16, pt) * nt * smoothstep(1.6, 2.2, mr);
-    if (uSunUv.z > 0.5) {
-      float r = length((uv - uSunUv.xy) * a);
-      c = mix(c, glowC, exp(-r * 9.0) * 0.6 * (1.0 - nt));
-      c = mix(c, vec3(1.0, 0.97, 0.86), (1.0 - smoothstep(0.036, 0.04, r)) * (1.0 - nt));
+  bool water = tw > 0.0 && tw < d;
+  if (water) {
+    // the lake: a mirror of the look's own world, a shade darker, with a pale shallow rim
+    vec3 P0 = ro + rd * tw;
+    vec3 rr = vec3(rd.x, -rd.y, rd.z);
+    vec3 refl = tfSky(rr, false);
+    if (uMirrorOn > 0.5) {
+      vec4 cl = uMirVP * vec4(P0, 1.0);
+      vec2 muv = clamp(cl.xy / cl.w * 0.5 + 0.5, 0.0, 1.0);
+      // a hand-filtered mirror: bilinear over the land texels' distances, weighted against the sky,
+      // so the reflected silhouettes are as smooth as the real ones
+      vec2 ms = vec2(textureSize(tMirrorDepth, 0));
+      vec2 mp = muv * ms - 0.5;
+      vec2 mf = fract(mp);
+      ivec2 m0 = ivec2(floor(mp));
+      float wl = 0.0, dl = 0.0;
+      for (int k = 0; k < 4; k++) {
+        ivec2 o = ivec2(k & 1, k >> 1);
+        ivec2 tx = clamp(m0 + o, ivec2(0), ivec2(ms) - 1);
+        float md = texelFetch(tMirrorDepth, tx, 0).r;
+        float wk = (o.x == 1 ? mf.x : 1.0 - mf.x) * (o.y == 1 ? mf.y : 1.0 - mf.y);
+        if (md < 0.999999) { wl += wk; dl += wk * length(slViewPos((vec2(tx) + 0.5) / ms, md, uMirProjInv)); }
+      }
+      if (wl > 0.001) {
+        float rd2 = dl / wl;
+        tfAir = 0.0;
+        refl = mix(refl, tfLand(vec3(ro.x, -ro.y, ro.z) + rr * rd2, rr, rd2, uv, false), smoothstep(0.0, 1.0, wl));
+        tfAir = 1.0;
+      }
     }
-    float mz = uMoonUv.z * nt;
-    if (mz > 0.01) {
-      c = mix(c, vec3(0.68, 0.82, 0.80), exp(-max(mr - 1.0, 0.0) * 0.7) * 0.35 * mz);
-      c = mix(c, vec3(0.90, 0.95, 0.90), (1.0 - smoothstep(0.96, 1.0, mr)) * mz);
+    float ft = tfFog(tw);
+    // looking down, the water shows its own depth; along it, the mirror
+    float fr = 0.25 + 0.75 * pow(1.0 - clamp(-rd.y, 0.0, 1.0), 4.0);
+    c = mix(tfRamp(ft * 0.7) * 0.85, refl * mix(vec3(0.8, 0.84, 0.9), vec3(1.0), ft), fr);
+    c = mix(c, tfRamp(ft + 0.1), 0.15);
+    // the shallows: a pale line where the bed rises to the shore
+    float bed = slHeightBilinear(tHeight, P0.xz, uWorld);
+    float sa = max(fwidth(bed), 0.02);
+    float sh = smoothstep(-1.1 - sa, -1.1 + sa, bed) * 0.3 + smoothstep(-0.45 - sa, -0.45 + sa, bed) * 0.4;
+    c = mix(c, mix(tfHorizon(rr), tfRamp(ft + 0.3), 0.4), sh * (1.0 - smoothstep(0.6, 0.95, ft)));
+    if (marks) {
+      // long flat glints, laid in log distance so they thin toward the far shore; warm toward the sun
+      // rows of constant depth along the view are straight and level on screen
+      vec3 rgt = normalize(vec3(uCamWorld[0].x, 0.0, uCamWorld[0].z) + vec3(1e-4, 0.0, 0.0));
+      vec3 fwd = vec3(-rgt.z, 0.0, rgt.x);
+      float z = abs(dot(P0 - ro, fwd)) + 1.0;
+      float v = log(z) * 16.0;
+      float id = floor(v);
+      float f = abs(fract(v) - 0.5);
+      float wv = max(fwidth(v), 1e-3);
+      float line = (1.0 - smoothstep(0.06 - wv, 0.06 + wv, f)) * min(0.12 / wv, 1.0);
+      float run = smoothstep(0.64, 0.7, slValueNoise2(vec2(dot(P0 - ro, rgt) / (z * (0.035 + 0.04 * slHash12(vec2(id, 9.0)))) + id * 3.7, id * 1.3)));
+      float az = dot(normalize(rd.xz + 1e-5), normalize(tfL.xz + 1e-5)) * 0.5 + 0.5;
+      c = mix(c, mix(tfHorizon(rr), P[4], az * az), line * run * (0.35 + 0.5 * az * az) * step(0.55, slHash12(vec2(id, 4.0))));
     }
+  } else if (sky) {
+    c = tfSky(rd, marks);
   } else {
-    float d = linDepth(uv);
-    float x = clamp(log(d / uTfNear) / log(uTfFar / uTfNear), 0.0, 1.0) * uTfBands;
-    float fw = min(fwidth(x), 0.25);
-    float t = tfK > 0.5 ? (floor(x) + smoothstep(1.0 - fw, 1.0, fract(x))) / uTfBands : x / uTfBands;
-    vec3 band = tfRamp(t,
-      tfMix(vec3(0.17, 0.06, 0.15), vec3(0.08, 0.19, 0.17), vec3(0.03, 0.07, 0.12), W),
-      tfMix(vec3(0.45, 0.16, 0.30), vec3(0.18, 0.36, 0.29), vec3(0.08, 0.18, 0.28), W),
-      tfMix(vec3(0.78, 0.36, 0.36), vec3(0.42, 0.60, 0.50), vec3(0.16, 0.32, 0.40), W),
-      hzC);
-    // the far bands warm toward the sun's side of the sky
-    band = mix(band, glowC, pow(az, 3.0) * t * t * 0.35);
-    float l = luma(display(sceneAt(uv)));
-    float lw = clamp(fwidth(l), 0.002, 0.02);
-    if (tfK < 0.5) lw = 0.18;
-    float lit = smoothstep(uTfLit - lw, uTfLit + lw, l);
-    // at night nothing but a fire clears the split, so the lit side is firelight, not moonlight
-    vec3 sun = tfMix(vec3(1.0, 0.62, 0.36), vec3(0.95, 0.90, 0.62), vec3(0.95, 0.52, 0.26), W);
-    vec3 shade = band * tfMix(vec3(0.62, 0.52, 0.78), vec3(0.62, 0.70, 0.80), vec3(0.70, 0.72, 0.90), W);
-    vec3 lift = mix(band, sun, 0.38 + 0.3 * nt);
-    c = mix(mix(shade, lift, lit), band, smoothstep(0.55, 1.0, t));
-    // ranges stand in their own mist: each far band pales toward its foot
-    c = mix(c, hzC, (1.0 - smoothstep(-40.0, 520.0, wp.y)) * smoothstep(0.5, 0.95, t) * 0.3);
-    // the lake holds the sky's two colours in flat shapes
-    if (wp.y < 0.25) {
-      // a wide horizontal smear turns glints and reflections into flat streaks
-      vec2 sx = vec2(TX.x * 22.0, 0.0);
-      vec2 sy = vec2(0.0, TX.y * 5.0);
-      float m = (luma(display(sceneAt(uv - sx * 2.0))) + luma(display(sceneAt(uv - sx))) + l + luma(display(sceneAt(uv + sx))) + luma(display(sceneAt(uv + sx * 2.0)))
-        + luma(display(sceneAt(uv - sy))) + luma(display(sceneAt(uv + sy)))) / 7.0;
-      float thr = mix(mix(0.12, 0.2, dy), 0.035, nt);
-      // near the shore the ripples would fuss: there the lake settles to one tone and only long streaks stay
-      float sk = mix(0.12, smoothstep(thr * 0.94, thr * 1.1, m), smoothstep(90.0, 600.0, d));
-      sk = max(sk, smoothstep(thr * 1.8, thr * 1.9, m));
-      c = mix(band * 1.12, mix(hzC, band, 0.3) * 0.92, sk);
-      c = mix(c, glowC, smoothstep(0.45, 0.47, m) * (1.0 - nt) * 0.8);
-    }
-    // firelight and lamps: the bloom, tinted
-    c += vec3(1.0, 0.58, 0.28) * luma(texture(tBloom, uv).rgb) * uBloomK * 6.0;
+    c = tfLand(wp, rd, d, uv, marks);
   }
-  return c * c * vignette(uv);
+  // lamps and the campfire's flare: the bloom, warmed
+  c += vec3(1.0, 0.6, 0.3) * luma(texture(tBloom, uv).rgb) * uBloomK * 3.0 * tfNight;
+  if (!water) c = mix(c, P[3], clamp(luma(texture(tRays, uv).rgb) * uRaysK * 0.5, 0.0, 0.5));
+  return slSRGBToLinear(clamp(c, 0.0, 1.0)) * vignette(uv);
 }
-vec3 lookWorld(vec2 uv) { tfK = 0.0; vec3 c = lookShade(uv); tfK = 1.0; return c; }
+vec3 lookShade(vec2 uv) { return tfShade(uv, true); }
+// under a shader style: the same world and light, without the look's own marks (rim, glints, discs)
+vec3 lookWorld(vec2 uv) { return tfShade(uv, false); }
 `,
 }
 
