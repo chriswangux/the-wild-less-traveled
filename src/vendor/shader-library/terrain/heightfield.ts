@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/terrain/heightfield.ts v1.0.0 sha:8b4581c805b3 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/terrain/heightfield.ts v1.2.0 sha:8b4581c805b3 — edit the source, then npm run sync:shaders
 /**
  * sl: terrain/heightfield — sampling a baked heightfield exactly as the CPU does, with
  * central-difference normals, so instanced scatter (trees, rocks) sits on the GPU surface.

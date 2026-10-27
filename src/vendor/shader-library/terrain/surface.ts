@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/terrain/surface.ts v1.0.0 sha:2b6ab825b8a0 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/terrain/surface.ts v1.2.0 sha:2b6ab825b8a0 — edit the source, then npm run sync:shaders
 /**
  * sl: terrain/surface — the shading side of landscapes: triplanar weights, sedimentary rock
  * strata, height-aware layer blending and slope/altitude/aspect masks.

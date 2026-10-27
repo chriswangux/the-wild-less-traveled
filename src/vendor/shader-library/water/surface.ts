@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/water/surface.ts v1.0.0 sha:42111d533039 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/water/surface.ts v1.2.0 sha:42111d533039 — edit the source, then npm run sync:shaders
 /**
  * sl: water/surface — lake and river optics: an analytic sum-of-waves normal, Beer-Lambert
  * absorption, Fresnel, sun glitter, shoreline foam and rising-fish rings.

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/lighting/brdf.ts v1.0.0 sha:3ddf123611f7 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/lighting/brdf.ts v1.2.0 sha:3ddf123611f7 — edit the source, then npm run sync:shaders
 /**
  * sl: lighting/brdf — the microfacet specular and diffuse terms for opaque dielectrics.
  *

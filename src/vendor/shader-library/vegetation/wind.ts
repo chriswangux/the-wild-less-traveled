@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/vegetation/wind.ts v1.0.0 sha:f56798d01f7f — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/vegetation/wind.ts v1.2.0 sha:f56798d01f7f — edit the source, then npm run sync:shaders
 /**
  * sl: vegetation/wind — hierarchical wind for instanced plants: trunk sway, branch bob and
  * leaf flutter, all from absolute time and position so frames are deterministic.

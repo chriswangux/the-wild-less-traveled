@@ -112,6 +112,56 @@ looks keep the single `final.render` path unchanged. **`uniforms`** lists extra 
 final pass (Two Forks passes the mirror RT and its depth/matrices from `CU` to re-shade its
 reflection). Two Forks re-shades the lake itself in `tfShade`. To keep its surface a flat, calm mirror under the shared water work, use the per-look `water?` override rather than editing the water shader.
 
+**Lake water** (`src/render/water/*` + the lake block of `Composite.ts`; review
+`_design-reviews/2026-10-27-twlt-water.html`). The lake is the plane y = 0 drawn in the deferred
+composite. There is no water mesh, so depth, fog, aerial perspective and the stylising shaders' G-buffer stay as they were.
+- **Sim:** `Water.ts` builds a fetch-limited JONSWAP spectrum (`sl:water/spectrum`, 32 Gerstner
+  waves, deep-water ω² = gk, cos^2s spreading floored for short-crested lake waves, plus a few long
+  low swell waves and capillaries).
+  - The wind is `params.wind × uWind`, and the fetch is the lake's median. The spectrum is rebuilt
+    only when these change.
+  - Everything regional is a per-pixel multiplier, so nothing is rebuilt per region:
+    - the **lake map** (`lakeMap.ts`, an RGBA16F map baked per valley and wind direction holding the
+      upwind fetch → a calm lee shore, the signed shore distance and the offshore direction);
+    - gust cat's paws and glassy slicks (`slWindPatches`);
+    - depth damping in the shallows;
+    - lapping/swash.
+- **Geometry:** within `QUALITY[level].dist` (45/110/200 m) the displaced surface is ray-marched
+  against the first `march` waves, so crests occlude, silhouettes read in Walk and the swash climbs
+  the beach. Beyond that distance it is the plane plus normals.
+- **Normal AA:** the per-wave screen-space footprint Jacobian (`slWaveFootprint*`) fades each wave
+  and moves its slope variance into roughness (LEAN-style). This is what removed the old
+  stripe/moiré, and it makes far water converge to a soft mirror.
+- **Reflection:** `MirrorLit.ts` applies the air between the water and each reflected object once,
+  into a premultiplied, mip-mapped RGBA16F target. The composite then adds only the camera → water
+  leg; fogging both legs was the old milky reflection.
+  - The mirror is displaced by the wave normal and blurred by roughness: a mip level for the width,
+    and `taps` vertical samples for the streaks.
+  - Fresnel is rough Schlick with F0 = 0.02 (n = 1.33). Sky fills wherever the mirror has no geometry.
+  - The sun and moon use GGX plus a glint/glitter path. The moon is occluded by ridges through the
+    mirror's coverage alpha (`moonVis`), because the moon has no shadow map.
+- **Refraction:** Beer–Lambert with σa = (0.40, 0.068, 0.045) m⁻¹ × the look's `waterTint` ÷ clarity,
+  plus single scattering. The lakebed is offset by the refracted normal and lit by cheap sum-of-waves
+  caustics in the shallows. Terrain's underwater silt ramps over y ∈ [−6, −1.4], so the shallows
+  stay pebbly.
+- **Shore:** a depth-based shallow tint and a foam lace line that rides the lapping swash, blended
+  into Terrain's wet band, so there is no hard seam.
+- **Params** (`params.ts`: `wind height swell chop ripple calm gust blur clarity foam glitter
+  lapping quality`) resolve as defaults ⊕ the look's `water` (cross-faded with the look) ⊕ the user's.
+  - The user's values persist in `localStorage` `twlt-water`.
+  - ⌘⇧D has a **Water** section. The agent path is `__twlt.water.get()`, `.set({...})`,
+    `.reset(keys?)`, `.overrides()`, `.defs()` and `.info()` (Hs, peak wavelength, mss, fetch,
+    bake ms).
+  - A `twlt:water` window event fires on change.
+- **Tiers:** `tiers.ts water`: low 0 (plane + filtered normals, 16 waves), medium 1, high 2, ultra 3
+  (more waves, march distance, reflection taps and caustic waves).
+- **Source:** the spectrum/footprint GLSL lives in `_OS/lib/shader-library/water/spectrum.ts` and
+  is vendored with `npm run sync:shaders`.
+- **QA:** `node tools/water-shots.mjs --out <dir> [--only ids] [--seq N] [--uncapped --noshots]`
+  shoots 12 lake poses (sunset ± Plein Air, midday, night, moon path, Walk at the shore, Fly
+  overhead, grazing, lookout, Field Guide, poster, Two Forks) and prints fps plus the GPU ms for the
+  composite and mirror.
+
 **Moon: Natural | Cinematic** (segmented control in the top chrome row, `M`, `?moon=natural|cinematic`
 for one load, persisted in `localStorage` `twlt-moon`; **Cinematic is the default**). Natural is the
 physically scaled 0.5° disc. Cinematic (`moonCine` / `moonGlow` in `src/render/Composite.ts`, the
@@ -296,9 +346,10 @@ goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, 
 | `npm run posters` | per-look poster at its best hour → `public/looks/<id>.webp` (picker + no-WebGL veil) |
 | `node tools/closeups.mjs` | terrain / trees / water / sky close-ups per look → `_design-reviews/closeups/` |
 | `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
+| `node tools/water-shots.mjs --out <dir>` | 12 lake poses (+ `--seq N` motion frames, `--uncapped --noshots` perf) with composite/mirror GPU ms |
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
-`2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`.
+`2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`.
 
 ### Wordmark (`src/brand/`)
 

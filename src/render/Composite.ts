@@ -4,9 +4,11 @@
  *   sky     — Hillaire sky-view LUT, sun disc, a rotating star field, the Milky Way, the moon
  *   clouds  — a 2.5D deck ~1.8 km up, lit toward the sun with a silver lining (same field that
  *             casts the cloud shadows on the land, so they agree)
- *   lake    — an analytic plane at y = 0: wind waves + fish rings, Fresnel between a planar
- *             mirror of the world and the refracted lakebed under Beer absorption, sun glitter
- *             that respects the shadow maps, foam where the water is thin
+ *   lake    — a fetch-limited wave spectrum, ray-marched near the camera and anti-aliased into
+ *             roughness with distance; rough Fresnel between the lit planar mirror (displaced and
+ *             blurred by the waves) and the refracted lakebed under Beer–Lambert absorption with
+ *             caustics; GGX sun and moon with glints; lapping, swash and foam at the shore.
+ *             Parameters and the spectrum live in water/ (Water.ts, uniforms WU)
  *   air     — aerial perspective from the LUT, then valley height fog lit by the sky and the sun
  * One fullscreen pass; costs scale with the tier through cloud octaves and the mirror.
  */
@@ -18,7 +20,9 @@ import { slWater } from '../vendor/shader-library/water/surface'
 import { slDepth } from '../vendor/shader-library/post/depth'
 import { slHash } from '../vendor/shader-library/noise/hash'
 import { slValue } from '../vendor/shader-library/noise/value'
-import { G, twClouds, twLighting, twUniforms } from './globals'
+import { slWaveSpectrum } from '../vendor/shader-library/water/spectrum'
+import { G, twClouds, twField, twLighting, twUniforms } from './globals'
+import { WU } from './water/uniforms'
 
 export const CU = {
   tScene: { value: null as THREE.Texture | null },
@@ -50,7 +54,8 @@ export const CU = {
   uSunDisc: { value: 1 },
 }
 
-const FRAG = /* glsl */ `
+/** the sky, clouds and air (everything before the composite's main), shared with the lit mirror */
+export const AIR_GLSL = /* glsl */ `
 uniform sampler2D tScene, tDepth, tMirror, tMirrorDepth;
 uniform float uMirrorOn;
 uniform mat4 uProjInv, uCamWorld, uMirVP, uMirProjInv;
@@ -341,6 +346,87 @@ vec3 veilColor(vec3 rd) {
   return c * mix(1.0, 0.78, smoothstep(-0.02, -0.45, rd.y));
 }
 
+`
+
+/**
+ * The lake. A fetch-limited wind-wave spectrum (sl:water/spectrum, built by water/Water.ts) is
+ * summed per pixel with every wave anti-aliased against the pixel's footprint; what the pixel
+ * cannot resolve becomes roughness (LEAN-style), so distant water converges to a soft mirror
+ * instead of aliasing into stripes. Near the camera the displaced surface is ray-marched, so crests
+ * occlude and the swash climbs the beach; further out it is the plane. What varies across the lake
+ * — fetch (calm in the lee of the upwind shore), gusts and glassy slicks, shoaling, lapping — are
+ * per-pixel multipliers from the lake map (water/lakeMap.ts) and slWindPatches.
+ */
+const LAKE_GLSL = /* glsl */ `
+uniform sampler2D tLake, tMirrorLit;
+uniform vec4 uLakeRect, uWaterA, uWaterB, uWaterC, uWaterQ, uWaterD;
+uniform vec2 uMirRes;
+uniform mat4 uCamVP;
+
+/** metres offshore (negative on land), the bed height and the offshore direction at xz: the baked
+ *  distance field out on the lake, the bed's own slope at the waterline (the field's 4 m texels are
+ *  too coarse to place a beach's edge) */
+float lakeS(vec2 xz, out float hb, out vec2 off, out float fetch) {
+  vec4 lm = texture(tLake, (xz - uLakeRect.xy) / uLakeRect.zw);
+  vec4 f = twField(xz);
+  hb = f.r;
+  vec2 nxz = f.ga;
+  float slope = length(nxz) / max(f.b, 0.2);
+  float local = clamp(-hb / max(slope, 0.03), -40.0, 40.0);
+  float k = smoothstep(8.0, 24.0, abs(lm.g));
+  vec2 dn = length(nxz) > 1e-4 ? normalize(nxz) : lm.ba;
+  off = normalize(mix(dn, lm.ba, k) + 1e-5);
+  fetch = lm.r;
+  return mix(local, lm.g, k);
+}
+
+/** the local sea state at xz: (long, short) wave multipliers, and the slick (0..1) */
+vec3 lakeState(vec2 xz, float depth, float fetch) {
+  vec2 pat = slWindPatches(xz, uTime, uWindDir, max(uWaterC.z, 0.5), 55.0);
+  float gp = uWaterB.x;
+  float gust = pat.x * gp;
+  // the wind the water feels here, gusts above the mean and lulls below; wind waves need about
+  // 1 m/s to start, so in a lull light air leaves the lake glassy and only the cat's paws ruffle it
+  // the shore upwind and its trees shelter the water for some ten tree-heights, so a band of glassy
+  // lee water lies under every upwind shore and holds its reflection
+  float ul = uWaterC.z * mix(1.0, mix(0.55, 1.6, pat.x), gp) * mix(0.3, 1.0, smoothstep(10.0, 200.0, fetch));
+  float onset = smoothstep(0.7, 2.6, ul);
+  float slick = clamp(pat.y * uWaterA.w * 2.0, 0.0, 1.0) * (1.0 - 0.8 * gust);
+  float longM = uWaterA.x * clamp(sqrt(fetch / max(uWaterC.w, 1.0)), 0.15, 1.4)
+              * mix(1.0, 0.5, slick) * mix(1.0, mix(0.75, 1.3, pat.x), gp)
+              * mix(0.3, 1.0, smoothstep(0.0, 0.9, depth));
+  float shortM = uWaterA.z * mix(0.15, 1.0, smoothstep(1.5, 35.0, fetch)) * (1.0 - 0.93 * slick)
+               * mix(0.06, 1.0, onset) * mix(1.0, mix(0.6, 1.3, pat.x), gp) * mix(0.6, 1.0, smoothstep(0.0, 0.3, depth));
+  return vec3(longM, shortM, slick);
+}
+
+/** sunlight (or moonlight) off the surface: GGX with the pixel's own roughness */
+float lakeSpec(vec3 n, vec3 v, vec3 l, float a) {
+  vec3 h = normalize(v + l);
+  float nl = max(dot(n, l), 0.0), nv = max(dot(n, v), 1e-3), nh = max(dot(n, h), 0.0);
+  float F = 0.02 + 0.98 * pow(1.0 - max(dot(v, h), 0.0), 5.0);
+  return slD_GGX(nh, a) * slV_SmithGGXCorrelated(nv, nl, a) * nl * F;
+}
+
+/** the lit mirror, blurred by roughness: lod for the narrow (horizontal) width of the lobe, taps
+ *  along its long (vertical) axis — the streaks real water draws under a far shore */
+vec4 lakeMirror(vec2 muv, float lod, float dv) {
+  int taps = int(uWaterQ.w);
+  if (taps <= 1) return textureLod(tMirrorLit, muv, lod);
+  vec4 acc = vec4(0.0);
+  float ws = 0.0;
+  for (int i = 0; i < 9; i++) {
+    if (i >= taps) break;
+    float o = float(i) / float(taps - 1) * 2.0 - 1.0;
+    float w = exp(-2.2 * o * o);
+    acc += textureLod(tMirrorLit, clamp(muv + vec2(0.0, o * dv), vec2(0.001), vec2(0.999)), lod) * w;
+    ws += w;
+  }
+  return acc / ws;
+}
+`
+
+const MAIN_GLSL = /* glsl */ `
 void main() {
   vec2 uv = vUv;
   float depth = texture(tDepth, uv).r;
@@ -356,68 +442,185 @@ void main() {
   }
 
   // ── the lake ───────────────────────────────────────────────────────────────
-  float tw = rd.y < -1e-4 ? (0.0 - ro.y) / rd.y : -1.0;
+  float bound = uWaterD.x;                                   // the band the surface can reach, m
+  float tPl = rd.y < -1e-4 ? -ro.y / rd.y : -1.0;
+  float tTop = rd.y < -1e-4 ? max((bound - ro.y) / rd.y, 0.0) : 1e9;
   // (while the valley is rising the lake stays under the bank until the very end)
-  if (tw > 0.0 && tw < dist && (uRise >= 1.0 || twVeilKey(ro + rd * tw) >= twRiseLine())) {
-    vec3 P = ro + rd * tw;
-    float flat_ = smoothstep(60.0, 1100.0, tw);
-    vec3 n = slWaterNormal(P.xz, uTime, uWindDir, 0.55 + 0.6 * uWind);
-    vec2 rings = slFishRings(P.xz, uTime, 18.0, 6.0);
-    n = normalize(n + vec3(-rings.x, 0.0, -rings.y) * 0.35);
-    n = normalize(mix(n, vec3(0.0, 1.0, 0.0), flat_ * 0.85));
-    vec3 v = -rd;
-    float F = slFresnelWater(max(dot(n, v), 0.0));
-    vec3 r = reflect(rd, n); r.y = abs(r.y);
-    // reflection: the world's mirror image, then sky where the mirror is empty
-    vec3 refl = skyRadiance(r, false);
-    vec4 cl = cloudLayer(P, r);
-    refl = refl * (1.0 - cl.a) + cl.rgb;
-    if (uMirrorOn > 0.5) {
-      vec3 Pd = P + vec3(n.x, 0.0, n.z) * min(tw * 0.08, 6.0);
-      vec4 c = uMirVP * vec4(Pd, 1.0);
-      vec2 muv = c.xy / c.w * 0.5 + 0.5;
-      if (all(greaterThan(muv, vec2(0.002))) && all(lessThan(muv, vec2(0.998)))) {
-        vec4 m = texture(tMirror, muv);
-        float md = texture(tMirrorDepth, muv).r;
-        if (m.a > 0.5 && md < 0.999999) {
-          float rd2 = length(slViewPos(muv, md, uMirProjInv));
-          vec3 mc = m.rgb;
-          vec3 rr = normalize(vec3(rd.x, -rd.y, rd.z));
-          airAndFog(mc, vec3(ro.x, -ro.y, ro.z), rr, rd2);
-          refl = mc;
+  bool lakeOn = tPl > 0.0 && tTop < dist && (uRise >= 1.0 || twVeilKey(ro + rd * min(tPl, dist)) >= twRiseLine());
+  // the pixel's footprint on the water (metres per pixel along screen x and y), from the view ray's hit
+  // on the plane — taken here, in uniform flow, and scaled by distance for points off the plane
+  float pxAng = 2.0 * uProjInv[1][1] / uRes.y;
+  float tPd = min(-ro.y / min(rd.y, -1e-4), 2e4);
+  vec2 Pd = ro.xz + rd.xz * tPd;
+  vec4 fpPl = vec4(dFdx(Pd), dFdy(Pd));
+  float tHit = -1.0;
+  vec3 st = vec3(1.0, 1.0, 0.0);
+  float sAt = 99.0, hbAt = -10.0, fetchAt = 1000.0;
+  vec2 offAt = vec2(1.0, 0.0);
+  if (lakeOn) {
+    vec3 Pm = ro + rd * min(tPl, dist);
+    sAt = lakeS(Pm.xz, hbAt, offAt, fetchAt);
+    st = lakeState(Pm.xz, max(-hbAt, 0.0), fetchAt);
+    float ph = 6.2832 * slValueNoise2(Pm.xz * 0.025);
+    int nm = int(uWaterQ.y);
+    if (nm > 0 && min(tPl, dist) < uWaterQ.z) {
+      // march the displaced surface through its band, then refine the crossing by secant
+      float t0 = tTop, t1 = min(dist, (-bound - ro.y) / rd.y);
+      float tp = t0, fp = 1.0;
+      for (int i = 1; i <= 8; i++) {
+        float tc = mix(t0, t1, float(i) / 8.0);
+        vec3 p = ro + rd * tc;
+        vec4 fpc = fpPl * (tc / tPd);
+        float hb2, f2; vec2 o2;
+        float s2 = lakeS(p.xz, hb2, o2, f2);
+        float fc = p.y - slWaveHeight(p.xz, uTime, nm, st.xy, uWaterA.y, fpc, slWaveFootprintMin(fpc)) - slShoreLap(s2, uTime, ph, uWaterD.z).x;
+        if (fc <= 0.0) {
+          float ta = tp, fa = fp, tb = tc, fb = fc;
+          for (int j = 0; j < 2; j++) {
+            float tm = ta + (tb - ta) * fa / max(fa - fb, 1e-6);
+            vec3 q = ro + rd * tm;
+            vec4 fq = fpPl * (tm / tPd);
+            float hb3, f3; vec2 o3;
+            float s3 = lakeS(q.xz, hb3, o3, f3);
+            float fm = q.y - slWaveHeight(q.xz, uTime, nm, st.xy, uWaterA.y, fq, slWaveFootprintMin(fq)) - slShoreLap(s3, uTime, ph, uWaterD.z).x;
+            if (fm > 0.0) { ta = tm; fa = fm; } else { tb = tm; fb = fm; }
+          }
+          tHit = ta + (tb - ta) * fa / max(fa - fb, 1e-6);
+          break;
+        }
+        tp = tc; fp = fc;
+      }
+      if (tHit < 0.0 && dist > t1) tHit = tPl;
+    } else if (tPl < dist) tHit = tPl;
+
+    if (tHit > 0.0) {
+      vec3 P = ro + rd * tHit;
+      float side = tHit * pxAng;
+      vec4 fpH = fpPl * (tHit / tPd);
+      float hbP, fetchP; vec2 offP;
+      float sP = lakeS(P.xz, hbP, offP, fetchP);
+      float dvB = sky ? 60.0 : max(P.y - hbP, 0.0);           // water over the bed, m
+      int nw = int(uWaterQ.x);
+      vec4 S = slWaveSurface(P.xz, uTime, nw, st.xy, uWaterA.y, fpH, slWaveFootprintMin(fpH));
+      vec2 grad = S.yz;
+      vec3 lap = slShoreLap(sP, uTime, ph, uWaterD.z);
+      grad += lap.y * offP;
+      // rise rings, most visible on glassy water
+      float near = 1.0 - smoothstep(30.0, 150.0, tHit);
+      grad += slFishRings(P.xz, uTime, 18.0, 6.0) * 0.3 * near * mix(0.4, 1.0, st.z);
+      vec3 n = normalize(vec3(-grad.x, 1.0, -grad.y));
+      vec3 v = -rd;
+      float nv = max(dot(n, v), 1e-3);
+      // roughness: capillary micro-slope (none on a slick) plus every wave the pixel could not resolve
+      float a0 = mix(0.03, 0.006, st.z) * sqrt(clamp(st.y, 0.02, 2.0));
+      float alpha = clamp(sqrt(a0 * a0 + S.w), 0.006, 0.6);
+      float Fr = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(1.0 - nv, 5.0);
+
+      // reflection: the sky, and the world's mirror image displaced by the wave and blurred by roughness
+      vec3 r = reflect(rd, n); r.y = max(abs(r.y), 1e-3);
+      vec3 skyR = skyRadiance(r, false);
+      vec4 cl = cloudLayer(P, r);
+      skyR = skyR * (1.0 - cl.a) + cl.rgb;
+      vec3 refl = skyR;
+      if (uMirrorOn > 0.5) {
+        vec4 c0 = uMirVP * vec4(P.x, 0.0, P.z, 1.0);
+        vec2 m0 = clamp(c0.xy / c0.w * 0.5 + 0.5, vec2(0.001), vec2(0.999));
+        float md = texture(tMirrorDepth, m0).r;
+        float L = md < 0.999999 ? max(length(slViewPos(m0, md, uMirProjInv)) - tHit, 0.5) : 4000.0;
+        vec4 c = uMirVP * vec4(P + r * L, 1.0);
+        if (c.w > 0.0) {
+          vec2 muv = c.xy / c.w * 0.5 + 0.5;
+          // past the mirror's sides the image only continues (the clamped column is the best guess);
+          // past its top and bottom it runs out into sky
+          float edge = smoothstep(-0.01, 0.02, min(muv.y, 1.0 - muv.y));
+          float tanH = uProjInv[1][1];
+          float k = L / (tHit + L);
+          float spread = alpha * uWaterB.y * k;
+          float lod = log2(max(2.0 * spread * max(nv, 0.08) / (2.0 * tanH / uMirRes.y), 1.0));
+          vec4 m = lakeMirror(clamp(muv, vec2(0.001), vec2(0.999)), lod, spread * 1.2 / (2.0 * tanH));
+          refl = m.rgb * edge + (1.0 - m.a * edge) * skyR;
         }
       }
+      // refraction: the lakebed seen through the surface, absorbed and scattered by the water
+      float sh = twShadowAt(P, vec3(0.0, 1.0, 0.0)) * twCloudShadow(P);
+      vec3 rt = refract(rd, n, 0.7519);
+      float path = dvB / max(-rt.y, 0.08);
+      vec3 bed = sky ? vec3(0.0) : col;
+      if (!sky) {
+        vec4 cb = uCamVP * vec4(P + rt * path, 1.0);
+        vec2 buv = cb.xy / cb.w * 0.5 + 0.5;
+        if (cb.w > 0.0 && all(greaterThan(buv, vec2(0.001))) && all(lessThan(buv, vec2(0.999)))) {
+          float bd = texture(tDepth, buv).r;
+          if (bd < 0.999999 && slWorldPos(buv, bd, uProjInv, uCamWorld).y < P.y + 0.02) bed = texture(tScene, buv).rgb;
+        }
+        // caustics: the waves focus the sun on a shallow bed
+        if (uWaterD.y > 0.5 && uSunDir.y > 0.0 && dvB < 8.0 && tHit < uWaterQ.z * 1.6) {
+          vec3 ts = refract(-uSunDir, vec3(0.0, 1.0, 0.0), 0.7519);
+          vec3 Pb = P + rt * path;
+          vec2 Ps = Pb.xz - ts.xz * (dvB / max(-ts.y, 0.1));
+          float cs = slWaveCaustic(Ps, uTime, int(uWaterD.y), st.xy, dvB, max(side * 2.0, dvB * 0.0094));
+          float sunFrac = sh * smoothstep(0.0, 0.2, uSunDir.y) * 0.7 * exp(-dvB * 0.12) * smoothstep(0.0, 0.1, dvB);
+          bed *= 1.0 + (cs - 1.0) * sunFrac * (1.0 - smoothstep(0.6, 1.0, tHit / (uWaterQ.z * 1.6)));
+        }
+      }
+      // Beer–Lambert down to the bed (and the light's own way down to it), plus the water body's glow:
+      // a clear mountain lake absorbs red within metres and scatters a little blue-green back up
+      vec3 sa = vec3(0.40, 0.068, 0.045) * uWaterTint / max(uWaterB.z, 0.05);
+      float ss = 0.05 / max(uWaterB.z, 0.05);
+      vec3 se = sa + ss;
+      vec3 T = exp(-se * (path + dvB * 1.1));
+      vec3 amb = texelFetch(tAmbient, ivec2(0, 0), 0).rgb * 3.14159;
+      vec3 Ew = amb + uSunColor * max(uSunDir.y, 0.0) * sh + uMoonColor * 0.25 * max(uMoonDir.y, 0.0) + uNightAmbient * 2.0;
+      vec3 body = Ew * 0.075 * (ss / se);
+      vec3 refr = bed * T + body * (1.0 - T);
+      vec3 w = mix(refr, refl, Fr);
+      // the sun and moon: GGX on the resolved waves, with glints where the unresolved ones sparkle
+      vec2 gc = floor(P.xz / max(side * 1.6, 0.04));
+      float gh = slHash12(gc + floor(uTime * 9.0) * 17.31);
+      float glint = mix(1.0, pow(gh, 8.0) * 9.0, 0.7 * smoothstep(0.02, 0.12, alpha) * (1.0 - smoothstep(250.0, 900.0, tHit)));
+      w += uSunColor * lakeSpec(n, v, uSunDir, max(alpha, 0.006)) * sh * uWaterC.x * glint;
+      // the moon has no shadow map: whether a ridge hides it from this point of the lake is read from
+      // the mirror itself — the reflected world covers the moon's own direction there or it does not
+      float moonVis = smoothstep(-0.02, 0.05, uMoonDir.y);
+      if (uMirrorOn > 0.5 && moonVis > 0.0) {
+        vec4 cm = uMirVP * vec4(P + uMoonDir * 3000.0, 1.0);
+        vec2 mm = cm.xy / cm.w * 0.5 + 0.5;
+        if (cm.w > 0.0 && all(greaterThan(mm, vec2(0.0))) && all(lessThan(mm, vec2(1.0)))) moonVis *= 1.0 - textureLod(tMirrorLit, mm, 2.0).a;
+      }
+      w += uMoonColor * lakeSpec(n, v, uMoonDir, max(alpha, 0.02)) * 0.6 * uWaterC.x * glint * moonVis;
+      // the cinematic moon lays a broad glitter path across the lake whenever it is up
+      if (uMoonCine > 0.5) w += vec3(0.8, 0.86, 1.0) * uMoonLum * slSunGlitter(n, v, uMoonDir, max(0.16, sqrt(alpha))) * 0.05 * sh * uWaterC.x * moonVis;
+      // the waterline: thin water is clear, then foam where the laps break and on the shallows' edge
+      w = mix(bed, w, smoothstep(0.0, 0.035, dvB));
+      // a lake's swash is mostly clear: a broken line of bubbles where the film runs out, a little
+      // lace where a lap tips over, and a few streaks left on the shallows — never a solid band
+      float lapK = clamp(uWaterD.z / 0.05, 0.0, 1.5);
+      vec2 fq = P.xz + uWindDir * uTime * 0.12;
+      float bub = slValueNoise2(fq * 6.0) * 0.55 + slValueNoise2(fq * 17.0 + 3.1) * 0.45;
+      bub = mix(0.42, bub, 1.0 - smoothstep(0.03, 0.12, side));
+      float edgeLine = smoothstep(0.0, 0.012, dvB) * (1.0 - smoothstep(0.012, 0.06, dvB));
+      float crest = lap.z * (1.0 - smoothstep(0.02, 0.3, dvB));
+      float foam = (edgeLine * 0.8 + crest * 0.4 + slShoreFoam(dvB, P.xz, uTime, 0.15) * 0.2) * lapK
+                 * smoothstep(0.4, 0.75, bub) * uWaterB.w * (1.0 - smoothstep(60.0, 220.0, tHit));
+      vec3 foamC = vec3(0.8) * (uSunColor * max(uSunDir.y, 0.0) * sh * 0.318 + amb + uMoonColor * 0.1);
+      w = mix(w, foamC, clamp(foam, 0.0, 0.85));
+      col = w;
+      dist = tHit;
+      sky = false;
     }
-    // refraction: the lakebed, absorbed by the water above it
-    float under = sky ? 60.0 : dist - tw;
-    vec2 ruv = uv + n.xz * 0.02 * (1.0 - flat_);
-    float rdep = texture(tDepth, ruv).r;
-    vec3 bed = col;
-    if (rdep < 0.999999) {
-      vec3 rwp = slWorldPos(ruv, rdep, uProjInv, uCamWorld);
-      if (rwp.y < 0.05) bed = texture(tScene, ruv).rgb;
+  }
+  // the beach the swash just left is still wet: darker, and glossy with the sky
+  if (!sky && tHit < 0.0 && lakeOn && dist < uWaterQ.z + 40.0 && uWaterD.z > 0.0) {
+    vec3 wp = ro + rd * dist;
+    float hb4, f4; vec2 o4;
+    float s4 = lakeS(wp.xz, hb4, o4, f4);
+    float film = uWaterD.z * 1.75 * smoothstep(-6.0, 0.0, s4);
+    float wet = smoothstep(film + 0.02, film - 0.01, wp.y) * step(0.001, film);
+    if (wet > 0.0) {
+      vec3 r = reflect(rd, vec3(0.0, 1.0, 0.0));
+      float Fw = 0.02 + 0.98 * pow(1.0 - max(-rd.y, 0.0), 5.0);
+      col = mix(col, col * 0.62 + skyRadiance(r, false) * Fw * 0.6, wet);
     }
-    vec3 sigma = vec3(0.42, 0.085, 0.062) * uWaterTint;
-    vec3 T = slWaterTransmittance(under, sigma);
-    float sh = twShadowAt(P, vec3(0.0, 1.0, 0.0)) * twCloudShadow(P);
-    vec3 amb = texelFetch(tAmbient, ivec2(0, 0), 0).rgb * 3.14159;
-    vec3 scatter = (amb + uSunColor * max(uSunDir.y, 0.0) * sh * 0.4 + uMoonColor * 0.2) * vec3(0.012, 0.05, 0.055) / uWaterTint;
-    vec3 refr = (sky ? vec3(0.0) : bed) * T + scatter * (1.0 - T.g);
-    vec3 w = mix(refr, refl, F);
-    // glitter: tiny GGX on each facet, killed by the hill and cloud shadows
-    w += uSunColor * slSunGlitter(n, v, uSunDir, 0.06 + 0.12 * flat_) * sh * 0.65;
-    // moon path at night
-    w += uMoonColor * slSunGlitter(n, v, uMoonDir, 0.1) * 0.6;
-    // the cinematic moon lays a broad glitter path across the lake whenever it is up
-    if (uMoonCine > 0.5) w += vec3(0.8, 0.86, 1.0) * uMoonLum * slSunGlitter(n, v, uMoonDir, 0.16) * 0.05 * sh * smoothstep(-0.02, 0.05, uMoonDir.y);
-    // shoreline foam where the water is shallow
-    float depthV = under * abs(rd.y);
-    float foam = sky ? 0.0 : slShoreFoam(depthV, P.xz, uTime, 0.45) * (1.0 - flat_);
-    vec3 foamC = vec3(0.85) * (uSunColor * max(uSunDir.y, 0.0) * sh * 0.318 + amb + uMoonColor * 0.1);
-    w = mix(w, foamC, foam * 0.75);
-    col = w;
-    dist = tw;
-    sky = false;
   }
 
   if (sky) {
@@ -456,10 +659,10 @@ export class Composite {
   constructor() {
     this.pass = new FullscreenPass({
       name: 'tw-composite',
-      chunks: [twUniforms, twClouds, twLighting, slAtmosphere, slFog, slWater, slDepth, slHash, slValue],
+      chunks: [twUniforms, twClouds, twLighting, twField, slAtmosphere, slFog, slWater, slWaveSpectrum, slDepth, slHash, slValue],
       header: 'uniform float uStarAngle;',
-      fragment: FRAG,
-      uniforms: Object.assign({}, G, CU, { uStarAngle: SA }),
+      fragment: AIR_GLSL + LAKE_GLSL + MAIN_GLSL,
+      uniforms: Object.assign({}, G, CU, WU, { uStarAngle: SA }),
     })
   }
   render(renderer: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget): void {

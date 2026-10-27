@@ -17,6 +17,7 @@ import { slScreen } from '../vendor/shader-library/stylize/screen'
 import { slHeightfield } from '../vendor/shader-library/terrain/heightfield'
 import { twField } from '../render/globals'
 import { CU } from '../render/Composite'
+import type { WaterParams } from '../render/water/params'
 
 export interface LookParam {
   key: string
@@ -50,6 +51,9 @@ export interface Look {
   aa?: boolean
   /** extra uniforms the look's GLSL reads (shared objects, e.g. the lake mirror) */
   uniforms?: Record<string, IUniform>
+  /** the lake under this look (render/water/params.ts), cross-faded with the look; the user's own
+   *  ⌘⇧D / __twlt.water settings still win. e.g. a glassy graphic mirror: { calm: 1, height: 0.15, blur: 0.3 } */
+  water?: Partial<WaterParams>
 }
 
 const NEUTRAL: [number, number, number] = [0.5, 0.5, 0.5]

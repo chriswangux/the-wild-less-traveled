@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/water/ssr.ts v1.0.0 sha:56550a49cb8a — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/water/ssr.ts v1.2.0 sha:56550a49cb8a — edit the source, then npm run sync:shaders
 /**
  * sl: water/ssr — screen-space reflections against a linear depth buffer, with a binary
  * refinement and edge/length fades so a missed ray falls back to the sky gracefully.

@@ -1,4 +1,4 @@
-<!-- @vendored _OS/lib/shader-library/README.md v1.0.0 sha:4d026e84884f — edit the source, then npm run sync:shaders -->
+<!-- @vendored _OS/lib/shader-library/README.md v1.2.0 sha:82e59069f173 — edit the source, then npm run sync:shaders -->
 ---
 id: shader-library
 name: ChrisOS Shader Library
@@ -75,6 +75,7 @@ three.js helpers (`three/`): `FullscreenPass` (one triangle, composed fragment),
 | `terrain/heightfield` | slHeightBilinear, slHeightNormal, slFieldBilinear | texel-centre convention shared with CPU |
 | `terrain/surface` | slTriplanarWeights, slStrata, slHeightBlend, slSlope, slBand, slNorthness | layered materials |
 | `water/surface` | slWaterNormal, slWaterTransmittance, slFresnelWater, slSunGlitter, slShoreFoam, slFishRings | |
+| `water/spectrum` | slWaveSurface, slWaveHeight, slWaveAA, slWaveFootprintMin, slWaveCaustic, slWindPatches, slShoreLap; CPU `lakeSpectrum()` | fetch-limited JONSWAP + capillary dispersion + residual swell, Mitsuyasu spreading floored for short-crested lake waves, Cox–Munk slope; per-wave LEAN-style AA against the pixel's exact footprint Jacobian (v1.2.0) |
 | `water/ssr` | slSSR, slProjectUv (host defines `SL_SSR_VIEWZ(uv)`) | view-space march + binary refine |
 | `vegetation/wind` | slWind, slGust | trunk sway / branch / leaf flutter (Sousa, Crysis) |
 | `vegetation/lod` | slLodKeep, slImpostorRing | dithered cross-fade, octahedral-ish impostor views |
@@ -100,6 +101,7 @@ three.js helpers (`three/`): `FullscreenPass` (one triangle, composed fragment),
 | Dave Hoskins hash-without-sine | noise/hash | MIT |
 | Inigo Quílez (eroded FBM, analytic fog, value-noise derivatives) | noise/fbm, noise/value, lighting/fog | techniques, re-derived |
 | Jimenez (IGN, bloom) | noise/dither, post/bloom | techniques |
+| Hasselmann et al. 1973 (JONSWAP); Cox & Munk 1954; Olano & Baker 2010 (LEAN); Tessendorf 2001 | water/spectrum | papers; new implementation |
 | Filament (Google) BRDF conventions | lighting/brdf | Apache-2.0 docs, re-derived |
 
 ## Gotchas

@@ -11,6 +11,7 @@ import { MoonToggle, initialMoon } from './ui/MoonToggle'
 import { ShaderPicker, initialShader } from './ui/ShaderPicker'
 import { SHADERS, type ShaderId, type ShaderMode } from './render/Shader'
 import { allParams, setParam as setShaderParam, resetParams as resetShaderParams, SHADER_PARAMS } from './render/shaderParams'
+import { WATER_DEFS, type WaterParams } from './render/water/params'
 import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
 import { NavHints } from './ui/NavHints'
@@ -344,6 +345,16 @@ function boot(): void {
     shaderParamDefs: (id?: string) => (id ? SHADER_PARAMS[id as keyof typeof SHADER_PARAMS] : SHADER_PARAMS),
     setShaderParam: (id: string, key: string, value: number) => setShaderParam(id, key, value),
     resetShaderParams: (id: string) => resetShaderParams(id),
+    /** the lake: get() effective params · set({ wind, height, chop, ripple, calm, gust, blur, clarity, foam, glitter, lapping, quality })
+     *  (persisted, wins over the look) · reset(keys?) · overrides() · defs() ranges · info() spectrum stats */
+    water: {
+      get: () => engine.water.get(),
+      set: (p: Partial<WaterParams>) => engine.water.set(p),
+      reset: (keys?: (keyof WaterParams)[]) => engine.water.reset(keys),
+      overrides: () => engine.water.overrides(),
+      defs: () => WATER_DEFS.map((d) => ({ ...d })),
+      info: () => ({ ...engine.water.info }),
+    },
     setView: setActiveView,
     ready: () => engine.info().ready,
     engine,

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/simplex.ts v1.0.0 sha:0dce497ebdd1 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/simplex.ts v1.2.0 sha:0dce497ebdd1 — edit the source, then npm run sync:shaders
 /**
  * sl: noise/simplex — 3D simplex noise and a divergence-free curl field built on it.
  *

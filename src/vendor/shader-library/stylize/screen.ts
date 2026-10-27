@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/stylize/screen.ts v1.0.0 sha:69ba4564bcc6 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/stylize/screen.ts v1.2.0 sha:69ba4564bcc6 — edit the source, then npm run sync:shaders
 /**
  * sl: stylize/screen — print screens: cosine-spot halftone, engraver's rule, process (CMYK)
  * separation, Ben-Day dots and plate misregistration.

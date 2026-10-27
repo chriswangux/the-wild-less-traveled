@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/three/fullscreen.ts v1.0.0 sha:cd3602cca701 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/three/fullscreen.ts v1.2.0 sha:cd3602cca701 — edit the source, then npm run sync:shaders
 /**
  * sl: three/fullscreen — a fullscreen pass for three.js: one oversized triangle, an orthographic
  * camera, and a ShaderMaterial whose fragment shader is composed from library chunks.

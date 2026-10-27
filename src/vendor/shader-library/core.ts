@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/core.ts v1.0.0 sha:eb81e56af9eb — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/core.ts v1.2.0 sha:eb81e56af9eb — edit the source, then npm run sync:shaders
 /**
  * sl: core — the chunk type and the composer every other module is built on.
  *

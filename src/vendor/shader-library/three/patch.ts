@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/three/patch.ts v1.0.0 sha:517914ab05bb — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/three/patch.ts v1.2.0 sha:517914ab05bb — edit the source, then npm run sync:shaders
 /**
  * sl: three/patch — inject library chunks and code into a built-in three.js material
  * (MeshStandardMaterial, MeshPhysicalMaterial, …) through onBeforeCompile, safely.

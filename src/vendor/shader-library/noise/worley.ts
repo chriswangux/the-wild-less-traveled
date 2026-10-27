@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/worley.ts v1.0.0 sha:7712cd3923bc — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/worley.ts v1.2.0 sha:7712cd3923bc — edit the source, then npm run sync:shaders
 /**
  * sl: noise/worley — cellular (Worley) noise, F1 and F2 distances in 2D, F1 in 3D.
  *

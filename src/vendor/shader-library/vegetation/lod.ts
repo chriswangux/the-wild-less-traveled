@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/vegetation/lod.ts v1.0.0 sha:f0125718a2ff — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/vegetation/lod.ts v1.2.0 sha:f0125718a2ff — edit the source, then npm run sync:shaders
 /**
  * sl: vegetation/lod — popping-free level-of-detail: complementary dithered cross-fades and
  * billboard impostor frame selection.

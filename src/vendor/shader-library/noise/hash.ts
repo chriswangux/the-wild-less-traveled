@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/hash.ts v1.0.0 sha:d79073b64dc5 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/hash.ts v1.2.0 sha:d79073b64dc5 — edit the source, then npm run sync:shaders
 /**
  * sl: noise/hash — sine-free hashes for lattice noise, scatter and dither seeds.
  *

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/fbm.ts v1.0.0 sha:5e1b37c50894 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/fbm.ts v1.2.0 sha:5e1b37c50894 — edit the source, then npm run sync:shaders
 /**
  * sl: noise/fbm — fractal sums: plain fbm, derivative-damped "eroded" fbm, ridged multifractal,
  * and a two-level domain warp.

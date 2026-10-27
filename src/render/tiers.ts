@@ -18,15 +18,17 @@ export interface Tier {
   lod: number
   /** lake reflection resolution relative to the internal target (0 = sky-only reflection) */
   mirror: number
+  /** lake quality (water/Water.ts): 0 plane + filtered normals, 1–3 marched surface, caustics, reflection taps */
+  water: 0 | 1 | 2 | 3
   bloomLevels: number
   cloudOctaves: number
 }
 
 export const TIERS: Record<TierKey, Tier> = {
-  low: { key: 'low', label: 'Low', megapixels: 0.45, shadow: 1024, treeNear: 45, grassGrid: 160, propRadius: 90, lod: 0.7, mirror: 0, bloomLevels: 4, cloudOctaves: 3 },
-  medium: { key: 'medium', label: 'Medium', megapixels: 0.8, shadow: 1536, treeNear: 70, grassGrid: 256, propRadius: 140, lod: 0.85, mirror: 0.35, bloomLevels: 5, cloudOctaves: 4 },
-  high: { key: 'high', label: 'High', megapixels: 1.3, shadow: 2048, treeNear: 95, grassGrid: 320, propRadius: 180, lod: 1, mirror: 0.5, bloomLevels: 6, cloudOctaves: 5 },
-  ultra: { key: 'ultra', label: 'Ultra', megapixels: 2.4, shadow: 3072, treeNear: 130, grassGrid: 384, propRadius: 240, lod: 1.25, mirror: 0.6, bloomLevels: 6, cloudOctaves: 6 },
+  low: { key: 'low', label: 'Low', megapixels: 0.45, shadow: 1024, treeNear: 45, grassGrid: 160, propRadius: 90, lod: 0.7, mirror: 0, water: 0, bloomLevels: 4, cloudOctaves: 3 },
+  medium: { key: 'medium', label: 'Medium', megapixels: 0.8, shadow: 1536, treeNear: 70, grassGrid: 256, propRadius: 140, lod: 0.85, mirror: 0.35, water: 1, bloomLevels: 5, cloudOctaves: 4 },
+  high: { key: 'high', label: 'High', megapixels: 1.3, shadow: 2048, treeNear: 95, grassGrid: 320, propRadius: 180, lod: 1, mirror: 0.5, water: 2, bloomLevels: 6, cloudOctaves: 5 },
+  ultra: { key: 'ultra', label: 'Ultra', megapixels: 2.4, shadow: 3072, treeNear: 130, grassGrid: 384, propRadius: 240, lod: 1.25, mirror: 0.6, water: 3, bloomLevels: 6, cloudOctaves: 6 },
 }
 export const TIER_ORDER: TierKey[] = ['low', 'medium', 'high', 'ultra']
 

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/lens.ts v1.0.0 sha:d605998c7185 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/lens.ts v1.2.0 sha:d605998c7185 — edit the source, then npm run sync:shaders
 /**
  * sl: post/lens — what a lens adds: radial god rays from an occlusion mask, lateral chromatic
  * aberration, and the NaN/Inf guard every HDR chain needs before bloom.

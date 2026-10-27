@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/stylize/hand.ts v1.0.0 sha:aa04cfe28070 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/stylize/hand.ts v1.2.0 sha:aa04cfe28070 — edit the source, then npm run sync:shaders
 /**
  * sl: stylize/hand — marks a hand makes: hatching laid in overlapping patches, a pen's wandering,
  * cross-contour ink lines held at a constant on-screen spacing, and paper tooth.

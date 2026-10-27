@@ -8,6 +8,7 @@ import type { Engine } from '../render/Engine'
 import type { Look } from './looks'
 import { SHADERS } from '../render/Shader'
 import { SHADER_PARAMS, PARAMS_EVENT, SHADER_EVENT, paramsOf, setParam, type TunableId } from '../render/shaderParams'
+import { WATER_DEFS, WATER_EVENT, type WaterParams } from '../render/water/params'
 
 interface Ctl { key: string; label: string; type: 'slider' | 'color' | 'select'; cssVar: string; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 interface Section { title: string; controls: Ctl[] }
@@ -81,6 +82,12 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       }) })
     }
     if (own.length) sections.push({ title: `${look.name} — treatment`, controls: own })
+    // the lake: the panel mirrors engine.water (the store behind __twlt.water and Look.water)
+    const wv = engine.water.get()
+    sections.push({ title: 'Water', controls: WATER_DEFS.map((d) => {
+      defaults[`water_${d.key}`] = wv[d.key]
+      return { key: `water_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-water-${d.key}`, min: d.min, max: d.max, step: d.step }
+    }) })
     sections.push({ title: `${look.name} — grade`, controls: grade }, camera(), ...BASE)
     return { sections, defaults }
   }
@@ -99,6 +106,11 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     if (key.startsWith('sp_')) {
       const [, id, k] = key.split('_')
       if (!syncing && Number.isFinite(v) && id in SHADER_PARAMS) { syncing = true; try { setParam(id, k, v) } finally { syncing = false } }
+      return
+    }
+    if (key.startsWith('water_')) {
+      const k = key.slice(6) as keyof WaterParams
+      if (!syncing && Number.isFinite(v) && engine.water.get()[k] !== v) { syncing = true; try { engine.water.set({ [k]: v }) } finally { syncing = false } }
       return
     }
     if (key === 'camDrift' && Number.isFinite(v)) engine.cam.orbitSpeed = v
@@ -120,8 +132,18 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       else dc.configure(cfg)
       const sid = shaderOf()
       if (sid) { const vals = paramsOf(sid); for (const k of Object.keys(vals)) dc.set(`sp_${sid}_${k}`, vals[k]) }
+      mirrorWater()
     } finally { syncing = false }
   }
+  const mirrorWater = (): void => {
+    if (!dc || !inited) return
+    const wv = engine.water.get()
+    const was = syncing
+    syncing = true
+    try { for (const d of WATER_DEFS) dc.set(`water_${d.key}`, wv[d.key]) } finally { syncing = was }
+  }
+  // the lake changed from the API, a look or a reset: mirror it, unless the panel itself moved it
+  window.addEventListener(WATER_EVENT, () => { if (!syncing) mirrorWater() })
   window.addEventListener(SHADER_EVENT, () => show(currentLook))
   // a change from the API, the URL, a preset or Reset: mirror it, unless it came from the panel itself
   window.addEventListener(PARAMS_EVENT, () => { if (!syncing) show(currentLook) })

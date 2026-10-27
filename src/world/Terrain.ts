@@ -187,7 +187,9 @@ void main() {
   vec3 pebble = mix(vec3(0.22, 0.20, 0.17), vec3(0.30, 0.28, 0.24), mic);
   float beach = (1.0 - smoothstep(0.6, 2.2, y)) * (1.0 - cliff);
   alb = mix(alb, pebble, beach);
-  alb = mix(alb, vec3(0.085, 0.08, 0.06), 1.0 - smoothstep(-2.5, -0.2, y));
+  // the pebbles carry on under the water — a clear lake shows its bed for metres out — and give way
+  // to dark silt only past the wave base; the water's own absorption does the rest (Composite)
+  alb = mix(alb, vec3(0.085, 0.08, 0.06), 1.0 - smoothstep(-6.0, -1.4, y));
   alb *= 1.0 - wet * 0.45;
   alb *= 1.0 - smoothstep(0.55, 0.95, eco.r) * 0.25 * (1.0 - snowW);
   // cavities read darker in the material itself, as a painter would block them in
@@ -220,13 +222,7 @@ void main() {
   float high = smoothstep(380.0, 720.0, y);
   col += alb * skyUp * vec3(2.4, 1.05, 1.15) * after * high * (0.35 + 0.65 * snowW) * (0.5 + 0.5 * toward) * flat_;
 
-  // caustics on the shallow lake bed
-  if (y < 0.0 && uSunDir.y > 0.0) {
-    vec2 cp = vWorld.xz * 0.35 + uTime * vec2(0.06, 0.04);
-    vec3 w1 = slWorley2(cp, 1.0), w2 = slWorley2(cp * 1.3 + 4.0 - uTime * 0.05, 1.0);
-    float c = pow(1.0 - min(w1.y - w1.x, 1.0), 6.0) + pow(1.0 - min(w2.y - w2.x, 1.0), 6.0);
-    col += uSunColor * alb * c * 0.35 * exp(y * 0.35) * sunVis;
-  }
+  // (lake-bed caustics are drawn by the composite's lake, from the same waves as the surface)
   gl_FragColor = vec4(col, 1.0);
 }
 `

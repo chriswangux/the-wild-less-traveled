@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/lighting/foliage.ts v1.0.0 sha:894e170b1aa8 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/lighting/foliage.ts v1.2.0 sha:894e170b1aa8 — edit the source, then npm run sync:shaders
 /**
  * sl: lighting/foliage — thin-leaf lighting: wrapped diffuse, back-lit translucency and a
  * soft sheen, the three things that make a canopy glow instead of reading as green plastic.

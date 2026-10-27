@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/lighting/fog.ts v1.0.0 sha:1bb6cecd5ef9 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/lighting/fog.ts v1.2.0 sha:1bb6cecd5ef9 — edit the source, then npm run sync:shaders
 /**
  * sl: lighting/fog — exponential height fog with a closed-form optical depth, and the phase
  * functions that colour its in-scattering toward the light.

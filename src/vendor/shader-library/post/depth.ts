@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/depth.ts v1.0.0 sha:bb21e374a9bc — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/depth.ts v1.2.0 sha:bb21e374a9bc — edit the source, then npm run sync:shaders
 /**
  * sl: post/depth — depth buffer utilities: linearise, reconstruct view/world positions, and a
  * robust view normal from depth alone (no G-buffer needed).

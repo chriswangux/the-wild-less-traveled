@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/index.ts v1.0.0 sha:f5ec861744fe — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/index.ts v1.2.0 sha:a4c81de7356f — edit the source, then npm run sync:shaders
 /**
  * ChrisOS shader library — barrel. Import chunks from here or from their modules directly
  * (direct imports keep three.js out of bundles that only need GLSL).
@@ -24,6 +24,8 @@ export { slTerrain } from './terrain/surface'
 export { slHeightfield } from './terrain/heightfield'
 export { slWater } from './water/surface'
 export { slSSR } from './water/ssr'
+export { slWaveSpectrum, lakeSpectrum, SL_WAVE_MAX } from './water/spectrum'
+export type { LakeSpectrum, LakeSpectrumOptions } from './water/spectrum'
 export { slWind } from './vegetation/wind'
 export { slLod } from './vegetation/lod'
 

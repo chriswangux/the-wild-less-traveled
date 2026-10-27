@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/grade.ts v1.0.0 sha:58d5ec613568 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/grade.ts v1.2.0 sha:58d5ec613568 — edit the source, then npm run sync:shaders
 /**
  * sl: post/grade — the finishing grade: print-like contrast S, lift/gain toward coloured
  * blacks and whites, saturation, white balance, split toning, vignette and film grain.

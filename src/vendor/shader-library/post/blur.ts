@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/blur.ts v1.0.0 sha:0513501415e6 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/blur.ts v1.2.0 sha:0513501415e6 — edit the source, then npm run sync:shaders
 /**
  * sl: post/blur — small separable and dual-filter blurs for soft masks, wash bleeding and
  * cheap glows.

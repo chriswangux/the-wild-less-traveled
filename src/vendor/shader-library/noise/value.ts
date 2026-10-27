@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/value.ts v1.0.0 sha:7481562d0646 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/value.ts v1.2.0 sha:7481562d0646 — edit the source, then npm run sync:shaders
 /**
  * sl: noise/value — lattice value noise in 2D and 3D, with analytic derivatives in 2D.
  *

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/bloom.ts v1.0.0 sha:2bf95f912440 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/bloom.ts v1.2.0 sha:2bf95f912440 — edit the source, then npm run sync:shaders
 /**
  * sl: post/bloom — the physically based bloom mip chain: a 13-tap downsample with a Karis
  * average on the first level (no fireflies), and a 9-tap tent upsample.

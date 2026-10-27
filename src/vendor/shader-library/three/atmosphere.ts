@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/three/atmosphere.ts v1.0.0 sha:3492f9ec9b48 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/three/atmosphere.ts v1.2.0 sha:3492f9ec9b48 — edit the source, then npm run sync:shaders
 /**
  * sl: three/atmosphere — bakes the lighting/atmosphere LUTs on the GPU for three.js, and gives
  * JS the same sun colour the shaders see (no readback, no stall).

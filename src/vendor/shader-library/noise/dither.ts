@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/noise/dither.ts v1.0.0 sha:5c394798642d — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/noise/dither.ts v1.2.0 sha:5c394798642d — edit the source, then npm run sync:shaders
 /**
  * sl: noise/dither — per-pixel dither sources for ray-march jitter, LOD cross-fades and
  * removing 8-bit banding.

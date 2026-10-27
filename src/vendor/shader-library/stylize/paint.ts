@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/stylize/paint.ts v1.0.0 sha:9b311c54a2d4 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/stylize/paint.ts v1.2.0 sha:9b311c54a2d4 — edit the source, then npm run sync:shaders
 /**
  * sl: stylize/paint — paint and print media: watercolour (granulation, edge darkening, pooling,
  * wet bleed), gouache-style toon ramps, posterisation and palette mapping.

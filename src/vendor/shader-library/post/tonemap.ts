@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/post/tonemap.ts v1.0.0 sha:0e2f81060c9a — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/post/tonemap.ts v1.2.0 sha:0e2f81060c9a — edit the source, then npm run sync:shaders
 /**
  * sl: post/tonemap — scene-referred HDR to display: ACES (fitted), AgX, Khronos PBR Neutral,
  * and the sRGB transfer function for writing to a canvas yourself.

@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/lighting/atmosphere.ts v1.0.0 sha:8d783a218884 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/lighting/atmosphere.ts v1.2.0 sha:8d783a218884 — edit the source, then npm run sync:shaders
 /**
  * sl: lighting/atmosphere — a physically based sky: Hillaire's LUT pipeline (transmittance,
  * multiple scattering, sky-view) plus an analytic aerial perspective. One source of truth for

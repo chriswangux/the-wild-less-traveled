@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/stylize/edges.ts v1.0.0 sha:ecaf3022af1c — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/stylize/edges.ts v1.2.0 sha:ecaf3022af1c — edit the source, then npm run sync:shaders
 /**
  * sl: stylize/edges — screen-space line extraction from depth and normals, and a generalized
  * Kuwahara painterly filter.

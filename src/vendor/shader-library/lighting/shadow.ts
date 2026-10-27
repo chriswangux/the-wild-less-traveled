@@ -1,4 +1,4 @@
-// @vendored _OS/lib/shader-library/lighting/shadow.ts v1.0.0 sha:344e82176c88 — edit the source, then npm run sync:shaders
+// @vendored _OS/lib/shader-library/lighting/shadow.ts v1.2.0 sha:344e82176c88 — edit the source, then npm run sync:shaders
 /**
  * sl: lighting/shadow — soft shadow-map filtering: hardware-compared PCF over a rotated Vogel
  * disk, with a receiver-plane-free slope bias helper.

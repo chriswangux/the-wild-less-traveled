@@ -23,6 +23,7 @@ import { sunDirection, moonDirection, moonlight, exposureFor, phaseOf, type Moon
 import { DayNightCycle } from '../scene/DayNightCycle'
 import { lookById, type Look } from '../look/looks'
 import { ShaderLayer, type ShaderId, type ShaderMode } from './Shader'
+import { Water } from './water/Water'
 
 const ALT_M = 1500
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -120,6 +121,8 @@ export class Engine {
   private shadows: Shadows
   private readonly atmo: AtmosphereLUTs
   private readonly composite = new Composite()
+  /** the lake: parameters, spectrum, lake map and lit mirror (window.__twlt.water) */
+  readonly water = new Water()
   private readonly post = new Post()
   readonly gov = new Governor()
   private hdr: THREE.WebGLRenderTarget
@@ -195,6 +198,7 @@ export class Engine {
     this.lod = new LodController(() => this.tierKey, (g, fade) => this.applyGeom(g, fade))
     this.dayNight.timeOfDay = 0.705
     G.uRise.value = 0
+    this.water.setTier(this.tier)
     this.applyLook(1)
     this.resize()
   }
@@ -244,6 +248,7 @@ export class Engine {
     const old = this.world
     this.world = w
     old?.dispose()
+    this.water.bindWorld(w.hf)
     this.renderer.compile(w.scene, this.cam.camera)
     this.swapMs = performance.now() - t0
   }
@@ -361,6 +366,7 @@ export class Engine {
     PU.uBloomK.value = lerp(a.post.bloom, b.post.bloom, f)
     PU.uRaysK.value = lerp(a.post.rays, b.post.rays, f)
     this.post.bloomThreshold = lerp(a.post.threshold, b.post.threshold, f)
+    this.water.blendLook(a.water, b.water, f)
   }
 
   // ── quality ───────────────────────────────────────────────────────────────
@@ -388,6 +394,7 @@ export class Engine {
       this.lod.tierChanged()
     }
     CU.uCloudOct.value = this.tier.cloudOctaves
+    this.water.setTier(this.tier)
     this.resize()
   }
 
@@ -408,6 +415,7 @@ export class Engine {
     this.comp.setSize(this.inW, this.inH)
     const m = Math.max(this.tier.mirror, 0.25)
     this.mirror.setSize(Math.max(2, Math.round(this.inW * m)), Math.max(2, Math.round(this.inH * m)))
+    this.water.resize(this.mirror.width, this.mirror.height)
     this.prevRT.setSize(this.outW, this.outH)
     this.aaA.setSize(this.inW, this.inH)
     this.aaB.setSize(this.inW, this.inH)
@@ -574,6 +582,7 @@ export class Engine {
       CU.uMirProjInv.value.copy(mc.projectionMatrixInverse)
       CU.tMirror.value = this.mirror.texture
       CU.tMirrorDepth.value = this.mirror.depthTexture
+      this.water.renderMirror(r, this.mirror, camera.position)
     }
 
     // the opaque world (with its G attachment when a 3D shader is drawing)
@@ -590,6 +599,7 @@ export class Engine {
     CU.uProjInv.value.copy(camera.projectionMatrixInverse)
     CU.uCamWorld.value.copy(camera.matrixWorld)
     CU.uCamPos.value.copy(camera.position)
+    this.water.update(camera)
     this.composite.render(r, this.comp)
 
     const bloom = this.post.bloom(r, this.comp.texture, this.inW, this.inH, exposure)
@@ -684,7 +694,7 @@ export class Engine {
     this.stop()
     this.world?.dispose()
     this.final.dispose(); this.prevFinal?.dispose()
-    this.composite.dispose(); this.post.dispose(); this.atmo.dispose(); this.shadows.dispose()
+    this.composite.dispose(); this.water.dispose(); this.post.dispose(); this.atmo.dispose(); this.shadows.dispose()
     this.shader.dispose()
     for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.prevRT, this.aaA, this.aaB]) { t.depthTexture?.dispose(); t.dispose() }
     this.aa.fxaa.dispose(); this.aa.blit.dispose()
