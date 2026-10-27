@@ -535,3 +535,43 @@ html.is-booting .cam-yours-card { display: none; }
 .nav-pad--u { grid-area: u; } .nav-pad--d { grid-area: d; }
 .nav-pad:not(.is-fly) .is-fly { display: none; }
 @media (min-width: 721px) { .nav-pad { bottom: 28px; } }
+.nav-pad.is-fly .is-walk { display: none; }
+.nav-pad__btn.is-walk { position: relative; }
+.nav-pad__ring { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); rotate: -90deg; pointer-events: none; }
+.nav-pad__ring circle { fill: none; stroke: var(--twlt-accent); stroke-width: 2.5; stroke-linecap: round; }
+
+/* ── the walk ⇄ fly hints (NavHints.ts): bottom centre, above the time chip; the rail's paper and ink.
+   Opacity (and a 6px rise) is written per frame from the rig's eased hint state; no backdrop-filter
+   (a blur over the live canvas can show a stale frame) — the paper is simply more opaque instead ── */
+.nav-hints {
+  position: fixed; left: 50%; bottom: 84px; translate: -50% 0; z-index: 21;
+  display: grid; justify-items: center; pointer-events: none;
+}
+.nav-hint {
+  all: unset; box-sizing: border-box; grid-area: 1 / 1;
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 6px;
+  border-radius: 999px; border: 1px solid rgba(var(--ink), 0.16); background: rgba(var(--paper), 0.9);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.18);
+  color: var(--twlt-text); font-family: 'JetBrains Mono', monospace; font-weight: 400;
+  font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap;
+  opacity: 0; user-select: none; -webkit-user-select: none;
+}
+.nav-hint--launch { padding-left: 14px; }
+.nav-hint--land.is-on { pointer-events: auto; cursor: pointer; }
+.nav-hint--land:focus-visible { outline: 2px solid var(--twlt-accent); outline-offset: 2px; }
+.nav-hint__word--quiet { color: rgba(var(--ink), 0.78); }
+.nav-hint__keys { display: inline-flex; }
+.nav-hint__key { display: block; overflow: visible; }
+.nav-hint__cap { fill: rgba(var(--ink), 0.06); stroke: rgba(var(--ink), 0.42); stroke-width: 1.5; }
+.nav-hint__glyph { fill: none; stroke: var(--twlt-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.nav-hint__fill { fill: var(--twlt-accent); opacity: 0.38; }
+.nav-hint.is-holding .nav-hint__cap { stroke: var(--twlt-accent); }
+.nav-hint__keys--touch { display: none; }
+.nav-hints.is-touch .nav-hint__keys--key { display: none; }
+.nav-hints.is-touch .nav-hint__keys--touch { display: inline-flex; }
+.nav-hints__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a phone: between the look strip (top ≈ 148px) and the pad (bottom 232px) */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  /* a phone: above the look strip (its top at ~210px), between the rail's column and the pad's */
+  .nav-hints { left: 60px; translate: none; justify-items: start; bottom: calc(220px + env(safe-area-inset-bottom, 0px)); }
+}

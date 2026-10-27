@@ -99,7 +99,7 @@
       <h1>Camera v2: a visual controller, viewpoints you can keep, and a forest you can walk into</h1>
       <p class="lede">Chris asked for four things: a Look Dev–style camera controller with shortcuts, viewpoints as in-scene spots, a pan that also moves up and down, and a pivot high enough that tilting never puts a mountain or a tree in front of the lens. Two follow-ups came after the first review. He wanted to <b>click a point and save it as a viewpoint</b>, and avoiding obstruction <b>should still let you be in the forest if you want to</b>. All of it lives in <code>src/render/CameraRig.ts</code>, <code>src/ui/CameraRail.ts</code>, <code>ViewMarkers.ts</code>, <code>SavedViews.ts</code> and <code>ShortcutSheet.ts</code>, and is checked by <code>tools/camera-check.mjs</code>.</p>
       <nav class="toc">
-        <a href="#system">One system</a><a href="#keys">Keys</a><a href="#markers">Viewpoints</a><a href="#pivot">Pan &amp; pivot</a><a href="#saved">Saved views</a><a href="#forest">The forest</a><a href="#trails">Trails &amp; walking</a><a href="#mobile">Touch &amp; motion</a><a href="#results">Results</a><a href="#notes">Known weaknesses</a>
+        <a href="#system">One system</a><a href="#keys">Keys</a><a href="#markers">Viewpoints</a><a href="#pivot">Pan &amp; pivot</a><a href="#saved">Saved views</a><a href="#forest">The forest</a><a href="#trails">Trails &amp; walking</a><a href="#hints">Land &amp; lift-off</a><a href="#mobile">Touch &amp; motion</a><a href="#results">Results</a><a href="#notes">Known weaknesses</a>
       </nav>
     </div>
     <div class="seg theme" role="group" aria-label="Theme">
@@ -117,7 +117,7 @@
     <h2>Keys</h2>
     <p class="sub">Everything Chris listed is kept: F, C/⇧C, T, +/−, R/Esc, L, N. The number keys belong to the looks (1–8 now), so views take <b>⌥1–⌥8</b>. B, O and ⌥-click are new in this pass. The sheet reads the number of looks from the look list.</p>
     <div class="keys">
-      <dl><dt>Drag</dt><dd>Look around the pivot</dd><dt>Space</dt><dd>Tap: pause the day · hold + drag: pan</dd><dt>⇧ drag / right drag</dt><dd>Pan, in the picture plane (up and down too)</dd><dt>← → ↑ ↓</dt><dd>Orbit and tilt (⇧ pans)</dd><dt>Q / E · PgDn / PgUp</dt><dd>Down / up</dd><dt>+ / − · ⌘-scroll · pinch</dt><dd>Zoom; past a close-up it walks in</dd></dl>
+      <dl><dt>Drag</dt><dd>Look around the pivot</dd><dt>Space</dt><dd>Tap: pause the day · hold + drag: pan · walking, hold: lift off</dd><dt>⇧ drag / right drag</dt><dd>Pan, in the picture plane (up and down too)</dd><dt>← → ↑ ↓</dt><dd>Orbit and tilt (⇧ pans)</dd><dt>Q / E · PgDn / PgUp</dt><dd>Down / up</dd><dt>+ / − · ⌘-scroll · pinch</dt><dd>Zoom; past a close-up it walks in</dd></dl>
       <dl><dt>R · Esc · double-click</dt><dd>Glide home</dd><dt>F</dt><dd>Free / Director</dd><dt>⌥1 – ⌥8</dt><dd>Fly to a view</dd><dt>C / ⇧C</dt><dd>Next / previous view</dd><dt>T</dt><dd>Tour (a hand on the camera stops it)</dd><dt>V</dt><dd>Show / hide view markers</dd></dl>
       <dl><dt>B</dt><dd>Arm Save: click a point (long-press on touch)</dd><dt>⌥ click</dt><dd>Save a view of that point, no tool needed</dd><dt>O</dt><dd>Obstacles: soft → strict → off</dd><dt>L / ⇧L</dt><dd>Level of detail</dd><dt>N</dt><dd>Regenerate the valley</dd><dt>?</dt><dd>The shortcut sheet</dd></dl>
     </div>
@@ -168,6 +168,15 @@
     <div class="phones"><figure><img src="camera-v2/trails-touch-walk-pad.webp" alt="Phone: the walk pad" loading="lazy"><figcaption>Phone: the walk pad</figcaption></figure></div>
   </section>
 
+  <section id="hints">
+    <h2>Land and lift-off hints</h2>
+    <p class="sub">Chris asked for <b>an “X” hint to land as you fly toward the ground, and a hint once you are down that a brief hold of Space launches you back into the air</b>. Both are small chips in the rail’s material and type (paper at 90%, an ink hairline, JetBrains Mono caps, SVG keycaps), centred above the time. <b>Land</b> eases in from the clearance about 0.6 s ahead, the height above the land plus the climb or descent rate. It starts at 45 m and is full by 22 m, so a fast descent shows it early and a low hover keeps it up. Climbing away fades it out, and clicking the chip also lands. <b>Hold Space · Fly</b> comes up once a landing settles and fades after about four seconds of walking. Six seconds of standing still brings it back. Holding Space fills the keycap, and at 420 ms you lift off on the walk → fly spring. A tap under 220 ms still pauses the day, and a release between 220 and 420 ms cancels with nothing at all. <code>X</code> still toggles both ways. After three uses of a gesture (<code>localStorage twlt-hints</code>) its hint waits for 25 s of idling. On touch, the pad gets a Lift off button with a progress ring, and a long press launches. Under reduced motion the chips only fade, with no rise. <code>__twlt.camera.hints()</code> returns both chips’ state.</p>
+    <div class="g4"><figure><img src="camera-v2/hints-land-hint-naturalist-dark.webp" alt="X Land, Naturalist, dark (30 m up)" loading="lazy"><figcaption>X Land, Naturalist, dark (30 m up)</figcaption></figure><figure><img src="camera-v2/hints-land-hint-naturalist-light.webp" alt="X Land, Naturalist, light" loading="lazy"><figcaption>X Land, Naturalist, light</figcaption></figure><figure><img src="camera-v2/hints-land-hint-sumi-dark.webp" alt="X Land, Sumi, dark" loading="lazy"><figcaption>X Land, Sumi, dark</figcaption></figure><figure><img src="camera-v2/hints-land-hint-sumi-light.webp" alt="X Land, Sumi, light" loading="lazy"><figcaption>X Land, Sumi, light</figcaption></figure></div>
+    <div class="g4"><figure><img src="camera-v2/hints-walk-hint-naturalist-dark.webp" alt="Hold Space · Fly, Naturalist, dark" loading="lazy"><figcaption>Hold Space · Fly, Naturalist, dark</figcaption></figure><figure><img src="camera-v2/hints-walk-hint-naturalist-light.webp" alt="Hold Space · Fly, Naturalist, light" loading="lazy"><figcaption>Hold Space · Fly, Naturalist, light</figcaption></figure><figure><img src="camera-v2/hints-walk-hint-sumi-dark.webp" alt="Hold Space · Fly, Sumi, dark" loading="lazy"><figcaption>Hold Space · Fly, Sumi, dark</figcaption></figure><figure><img src="camera-v2/hints-walk-hint-sumi-light.webp" alt="Hold Space · Fly, Sumi, light" loading="lazy"><figcaption>Hold Space · Fly, Sumi, light</figcaption></figure></div>
+    <div class="g4"><figure><img src="camera-v2/hints-chip-hold-mid-light.webp" alt="Mid-hold, light: the keycap three-quarters full" loading="lazy"><figcaption>Mid-hold, light: the keycap three-quarters full</figcaption></figure><figure><img src="camera-v2/hints-chip-hold-mid-dark.webp" alt="Mid-hold, dark" loading="lazy"><figcaption>Mid-hold, dark</figcaption></figure><figure><img src="camera-v2/hints-chip-launch-naturalist-light.webp" alt="The walk chip, close" loading="lazy"><figcaption>The walk chip, close</figcaption></figure><figure><img src="camera-v2/hints-chip-land-sumi-dark.webp" alt="The land chip over Sumi, close" loading="lazy"><figcaption>The land chip over Sumi, close</figcaption></figure></div>
+    <div class="phones"><figure><img src="camera-v2/hints-touch-walk.webp" alt="Phone: the chip sits between the rail and the pad, the pad shows Lift off" loading="lazy"><figcaption>Phone: the chip sits between the rail and the pad, the pad shows Lift off</figcaption></figure></div>
+  </section>
+
   <section id="mobile">
     <h2>Touch and reduced motion</h2>
     <p class="sub">On a phone the rail is a narrow column that scrolls, and the beacons stay clear of the chrome. With reduced motion every glide becomes a cut, including the save-view glide. The press ring becomes a static ring.</p>
@@ -180,7 +189,7 @@
     <table>
       <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
       <tr><td><code>npx tsc --noEmit</code> · <code>npm run build</code></td><td class="ok">clean</td><td></td></tr>
-      <tr><td><code>tools/camera-check.mjs</code></td><td class="ok">PASS</td><td>137 checks: dark, light, mobile, reduced, saved, forest and nav (walk, fly, transitions, slope limit, collision, wading, trail follow, determinism); <code>--only</code> runs one</td></tr>
+      <tr><td><code>tools/camera-check.mjs</code></td><td class="ok">PASS</td><td>166 checks: dark, light, mobile, reduced, saved, forest, nav (walk, fly, transitions, slope limit, collision, wading, trail follow, determinism) and hints (hold → launch, tap ≠ launch, early release cancels, Land below the clearance threshold and gone above it, anti-nag, layout at 1440×900 / 2000×1050 / 390, contrast 10.6:1 dark and 11.0:1 light, touch long press, reduced motion); <code>--only</code> runs one</td></tr>
       <tr><td><code>tools/rail-check.mjs</code></td><td class="ok">PASS</td><td>no collisions at desktop or phone size, in either theme</td></tr>
       <tr><td><code>npm run verify</code></td><td class="ok">PASS</td><td>all 8 looks, about 60 fps, no leaks over 20 swaps</td></tr>
       <tr><td>Save → reload → goSaved</td><td class="ok">0.07 m</td><td>three views saved, restored verbatim; one deleted</td></tr>
@@ -200,6 +209,8 @@
       <li><b>Trails are uneven.</b> Meadow Trail is short (128 m), and Ridge Trail has steep pitches (up to 60% over 8 m) where switchbacks would cost too much.</li>
       <li><b>In Sumi the tread breaks into pale washes</b> where the look thresholds it, rather than a continuous line. Two Forks shows it as a flat band, and only because the tread is brightened in the scene; neither look samples the trail field itself.</li>
       <li><b>Walking into a fern or a low crown fills the lens with leaves</b>, because there is still no near-fade for foliage.</li>
+      <li><b>The Land chip is only partly opaque on a typical hover.</b> Hovering about 30 m up it sits at about 70%, because its opacity follows the clearance and is full only below 22 m. A threshold any higher would show it straight after a lift-off.</li>
+      <li><b>The shortcut-sheet stills above predate the hold-Space row.</b> The sheet itself has the row.</li>
       <li><b>Headless frame rates</b> are capped at 60 and don’t represent an M-series laptop.</li>
       <li><b>Mobile</b>: the rail scrolls and tooltips are desktop-only.</li>
     </ul>

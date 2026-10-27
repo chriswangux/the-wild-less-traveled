@@ -37,6 +37,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
     title: 'Walk & fly',
     rows: [
       [['X'], 'Walk on the ground / fly (lands or lifts)'],
+      [['Space', 'hold'], 'Walk: lift off into Fly (a tap still pauses)'],
       [['W', 'S'], 'Forward / back (or ↑ ↓)'],
       [['A', 'D'], 'Step left / right'],
       [['←', '→'], 'Turn'],

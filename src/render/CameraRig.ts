@@ -77,6 +77,14 @@ const canopyW = (dist: number): number => { const u = clamp((dist - 25) / 95, 0,
 const pivotClear = (dist: number): number => clamp(0.05 * dist, 0.6, 50)
 /** hold Space shorter than this without panning and it is a tap (pause / play time) */
 const SPACE_TAP_MS = 450
+/** walking, a tap is shorter (it still pauses the day); held this long, Space lifts off into Fly */
+const WALK_TAP_MS = 220
+const LAUNCH_MS = 420
+/** the hold ring shows only after this, so a tap never flashes it */
+const LAUNCH_SHOW_MS = 120
+/** how many times a gesture is used before its hint waits for a long idle (persisted per gesture) */
+const HINTS_KEY = 'twlt-hints'
+const HINT_LEARNED = 3
 /** seconds a tour holds on a view after arriving */
 const DWELL = 3.4
 /** walk: eye height over the ground, walking and running speed (m/s), the deepest water a walker wades */
@@ -193,7 +201,18 @@ export class CameraRig {
   private readonly lift: Spring = { x: 0, v: 0 }
   /** the orbit distance the current view was framed at (100 % zoom) */
   private refDist = 650
-  private space: { at: number; panned: boolean } | null = null
+  private space: { at: number; panned: boolean; launched: boolean; walk: boolean; pad: boolean } | null = null
+  /**
+   * the contextual hints: Land in Fly (near the ground), Hold Space in Walk (after a landing). Opacity
+   * is eased from continuous terms (clearance, descent, time walked, idle) — nothing pops on a threshold
+   */
+  private readonly hint = { land: 0, launch: 0, landT: 0, launchT: 0, walkedFor: 0, settledFor: 0, idleFor: 0, clearance: Infinity, agl: Infinity, lastY: NaN }
+  private hintCounts: { land: number; launch: number } = (() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(HINTS_KEY) ?? '{}')
+      return { land: Math.max(0, +v.land || 0), launch: Math.max(0, +v.launch || 0) }
+    } catch { return { land: 0, launch: 0 } }
+  })()
   private heldWas = false
   private travel: Travel | null = null
   private blend: { t0: number; dur: number; e0: THREE.Vector3; l0: THREE.Vector3 } | null = null
@@ -594,16 +613,52 @@ export class CameraRig {
    * Space, Look Dev's way: hold it and a drag pans; let go quickly without panning and it was a tap.
    * Returns true on a tap release (the caller plays / pauses time).
    */
-  holdSpace(down: boolean): boolean {
+  holdSpace(down: boolean, from: 'key' | 'pad' = 'key'): boolean {
     if (down) {
-      if (!this.space) this.space = { at: performance.now(), panned: false }
+      if (!this.space) this.space = { at: performance.now(), panned: false, launched: false, walk: this.mode === 'walk', pad: from === 'pad' }
       this.emit()
       return false
     }
     const s = this.space
     this.space = null
     this.emit()
-    return !!s && !s.panned && performance.now() - s.at < SPACE_TAP_MS
+    // walking, a hold that did not reach lift-off is a cancelled launch: nothing at all (not a pause)
+    if (!s || s.panned || s.launched || s.pad) return false
+    return performance.now() - s.at < (s.walk ? WALK_TAP_MS : SPACE_TAP_MS)
+  }
+
+  /** a walk ⇄ fly gesture the visitor made (X, a held Space, the pad): its hint waits once it is learned */
+  noteGesture(g: 'land' | 'launch'): void {
+    this.hintCounts[g]++
+    try { localStorage.setItem(HINTS_KEY, JSON.stringify(this.hintCounts)) } catch { /* private mode */ }
+  }
+
+  /** forget the learned gestures (the hints come back as on a first visit) */
+  resetHints(): void {
+    this.hintCounts = { land: 0, launch: 0 }
+    try { localStorage.removeItem(HINTS_KEY) } catch { /* private mode */ }
+  }
+
+  /** the hints as shown: opacity (eased), whether each is up, the hold's progress and the learned counts */
+  hints(): {
+    land: { visible: boolean; opacity: number; clearance: number | null; height: number | null }
+    launch: { visible: boolean; opacity: number; holding: boolean; progress: number }
+    counts: { land: number; launch: number }
+  } {
+    const k = (n: number): number => Math.round(n * 1000) / 1000
+    const s = this.space
+    return {
+      land: { visible: this.hint.land > 0.5, opacity: k(this.hint.land), clearance: Number.isFinite(this.hint.clearance) ? Math.round(this.hint.clearance * 10) / 10 : null, height: Number.isFinite(this.hint.agl) ? Math.round(this.hint.agl * 10) / 10 : null },
+      launch: { visible: this.hint.launch > 0.5, opacity: k(this.hint.launch), holding: !!s?.walk && !s.launched, progress: k(this.launchProgress()) },
+      counts: { ...this.hintCounts },
+    }
+  }
+
+  /** how far a held Space (or the pad's launch button) is toward lift-off, 0 … 1; 0 when nothing is held */
+  launchProgress(): number {
+    const s = this.space
+    if (!s || !s.walk || s.launched || this.mode !== 'walk') return 0
+    return clamp((performance.now() - s.at) / LAUNCH_MS, 0, 1)
   }
 
   /** whether a plain drag would pan right now (the Pan tool or a held Space) */
@@ -673,10 +728,58 @@ export class CameraRig {
     const d = Math.min(dtS, 0.1)
     spring(this.autoK, this.avoid === 'strict' || (this.avoid === 'soft' && !this.handFlown) ? 1 : 0, 6, d)
     spring(this.strictK, this.avoid === 'strict' ? 1 : 0, 6, d)
+    // a Space held long enough while walking lifts off (the walk → fly spring); its release is no tap
+    const sp = this.space
+    if (sp?.walk && !sp.launched && !sp.panned && this.mode === 'walk' && performance.now() - sp.at >= LAUNCH_MS) {
+      sp.launched = true
+      this.noteGesture('launch')
+      this.setMode('fly')
+    }
     if (this.mode === 'director') this.directorFrame(dtS)
     else if (nav) this.navFrame(dtS)
     else this.freeFrame(dtS)
+    this.hintFrame(d)
     this.placed = true
+  }
+
+  /**
+   * Land: in Fly, from the clearance a little ahead (height over the land, plus 0.6 s of the climb or
+   * descent rate) — it eases in from 45 m down to 22 m, so a low hover shows it too, and out again
+   * when you climb away.
+   * Hold Space: in Walk, once a landing has settled; it fades after a few seconds of walking and comes
+   * back after an idle spell. A learned gesture's hint waits for a long idle.
+   */
+  private hintFrame(dt: number): void {
+    const h = this.hint, n = this.nav, p = this.camera.position
+    const moving = this.handActive || (isNavMode(this.mode) && n.speed > 0.3) || this.auto !== null
+    h.idleFor = moving ? 0 : h.idleFor + dt
+    let land = 0, launch = 0
+    if (this.mode === 'fly' && dt > 0) {
+      const agl = p.y - Math.max(this.heightAt(p.x, p.z), 0)
+      const vy = Number.isFinite(h.lastY) ? (p.y - h.lastY) / dt : 0
+      h.lastY = p.y
+      // the rate on a short damp, so a bump in the land under the eye does not flicker the hint
+      h.clearance = Number.isFinite(h.clearance) ? damp(h.clearance, agl + clamp(vy, -60, 60) * 0.6, 0.2, dt) : agl
+      h.agl = agl
+      const learned = this.hintCounts.land >= HINT_LEARNED && h.idleFor < 25
+      land = this.navBlend || learned ? 0 : sst(45, 22, h.clearance)
+    } else { h.clearance = Infinity; h.agl = Infinity; h.lastY = NaN }
+    if (this.mode === 'walk' && !this.navBlend) {
+      h.settledFor += dt
+      if (n.speed > 0.3) h.walkedFor += dt
+      const learned = this.hintCounts.launch >= HINT_LEARNED
+      const fresh = (1 - sst(3, 5, h.walkedFor)) * sst(0.6, 1.1, h.settledFor)
+      const idle = sst(learned ? 25 : 6, learned ? 27 : 7.5, h.idleFor)
+      launch = Math.max(learned ? 0 : fresh, idle)
+    } else { h.settledFor = 0; h.walkedFor = 0 }
+    // a hold under way always shows its ring
+    if (this.launchProgress() > 0 && performance.now() - this.space!.at > LAUNCH_SHOW_MS) launch = 1
+    h.landT = land; h.launchT = launch
+    const r = 1 - Math.exp(-dt / 0.18)
+    h.land += (land - h.land) * r
+    h.launch += (launch - h.launch) * r
+    if (h.land < 1e-3) h.land = 0
+    if (h.launch < 1e-3) h.launch = 0
   }
 
   /** the authored drift at film time t (seconds) into dEye / dLook */

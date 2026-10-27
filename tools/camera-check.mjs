@@ -8,7 +8,7 @@
 // (deterministic trails; landing, lift-off and an interrupt; the slope limit, trunks, water; follow a trail;
 // walkTo; saved walk views and ?view= / ?cam= links; reduced motion; the touch pad). Trail stills → .scratch/trails/.
 // Screenshots → .scratch/camera-v2/.
-// Usage: BASE=http://127.0.0.1:5299/ node tools/camera-check.mjs [--looks naturalist,sumi] [--only dark,light,mobile,reduced,saved,forest,nav]
+// Usage: BASE=http://127.0.0.1:5299/ node tools/camera-check.mjs [--looks naturalist,sumi] [--only dark,light,mobile,reduced,saved,forest,nav,hints]
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { launch, BASE, opt, site } from './lib.mjs'
@@ -1023,6 +1023,174 @@ try {
       const c = await page.evaluate(() => window.__twlt.shader())
       check(a !== c, `keys: S still cycles the shader in Free (${a} → ${c})`)
       await page.evaluate((s) => window.__twlt.setShader(s), a)
+      await ctx.close()
+    }
+  }
+  // ── walk ⇄ fly hints: a held Space lifts off, a tap does not; Land shows near the ground in Fly ──
+  if (run('hints')) {
+    const hintOut = join(site, '.scratch/hints')
+    mkdirSync(hintOut, { recursive: true })
+    const hs = (pg) => pg.evaluate(() => window.__twlt.camera.hints())
+    const waitMode = (pg, m, ms = 9000) => pg.waitForFunction((m) => { const s = window.__twlt.camera.state(); return s.mode === m && !s.nav?.transitioning }, m, { timeout: ms }).then(() => true, () => false)
+    const until = (pg, fn, arg, ms) => pg.waitForFunction(fn, arg, { timeout: ms }).then(() => true, () => false)
+    // the chip against everything else at the bottom of the picture (and the rail, the picker, the pad)
+    const clear = async (pg) => (await until(pg, () => [...document.querySelectorAll('.nav-hint')].some((c) => +c.style.opacity > 0.5), null, 2000), pg.evaluate(() => {
+      const chip = [...document.querySelectorAll('.nav-hint')].find((c) => +c.style.opacity > 0.5)
+      if (!chip) return null
+      const r = chip.getBoundingClientRect(), hits = []
+      for (const el of document.querySelectorAll('.camera-rail, .look-picker, .nav-pad, .time-label, .time-scrubber, .site-footer, .controls-toggle, .brand-title, .chrome-top, .cam-status.on')) {
+        const q = el.getBoundingClientRect(), cs = getComputedStyle(el)
+        if (el.hidden || !q.width || !q.height || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue
+        if (!(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(el.className.split(' ')[0])
+      }
+      return { r: [r.left, r.top, r.width, r.height].map(Math.round), hits, inside: r.left >= 0 && r.right <= innerWidth }
+    }))
+    for (const theme of ['dark', 'light']) {
+      const { ctx, page, errs } = await open(b, { theme })
+      await page.evaluate(() => { window.__twlt.camera.resetHints(); window.__twlt.camera.setMode('walk') })
+      await waitMode(page, 'walk')
+      const up = await until(page, () => window.__twlt.camera.hints().launch.visible, null, 4000)
+      check(up, `hints ${theme}: "Hold Space · Fly" shows once a landing settles`)
+      const fg = await page.evaluate(() => {
+        const el = document.querySelector('.nav-hint--launch .nav-hint__word:not(.nav-hint__word--quiet)')
+        return getComputedStyle(el).color
+      })
+      if (theme === 'dark') {
+        // a tap pauses (or plays) the day and never launches
+        const p0 = await page.evaluate(() => window.__twlt.paused())
+        await page.keyboard.down('Space'); await page.waitForTimeout(80); await page.keyboard.up('Space')
+        await page.waitForTimeout(700)
+        const p1 = await page.evaluate(() => window.__twlt.paused())
+        check((await st(page)).mode === 'walk' && p1 !== p0, `launch: a Space tap stays walking and toggles the day (${(await st(page)).mode}, paused ${p0} → ${p1})`)
+        await page.evaluate(() => window.__twlt.setPaused(true))
+        // a hold let go early: the ring filled part way, then nothing — no launch and no pause
+        await page.keyboard.down('Space')
+        await page.waitForTimeout(260)
+        const mid = await hs(page)
+        await page.keyboard.up('Space')
+        await page.waitForTimeout(700)
+        const after = await hs(page)
+        check(mid.launch.holding && mid.launch.progress > 0.35 && mid.launch.progress < 1 && mid.launch.visible, `launch: a held Space fills the ring (${mid.launch.progress} at 260 ms)`)
+        check((await st(page)).mode === 'walk' && after.launch.progress === 0 && (await page.evaluate(() => window.__twlt.paused())) === true, 'launch: let go early, it cancels cleanly (still walking, the day still paused)')
+        // held through: lift-off on the walk → fly spring
+        await page.keyboard.down('Space')
+        const lifted = await until(page, () => window.__twlt.camera.state().mode === 'fly', null, 1500)
+        await page.keyboard.up('Space')
+        const hk = await hs(page)
+        check(lifted && hk.counts.launch === 1 && (await page.evaluate(() => window.__twlt.paused())) === true, `launch: holding Space lifts off into Fly (launches counted ${hk.counts.launch}; the release is no tap)`)
+        await waitMode(page, 'fly')
+        // climb away: no Land; sink: Land eases in under ~40 m of clearance; climb again: it goes
+        await page.keyboard.down('e'); await page.waitForTimeout(1500); await page.keyboard.up('e')
+        await page.waitForTimeout(900)
+        const high = await hs(page)
+        check(!high.land.visible && high.land.clearance > 40, `land: hidden high above the ground (clearance ${high.land.clearance} m)`)
+        await page.keyboard.down('q')
+        const low = await until(page, () => window.__twlt.camera.hints().land.visible, null, 12000)
+        await page.keyboard.up('q')
+        const lh = await hs(page)
+        check(low && lh.land.clearance < 36, `land: "X Land" shows as the ground comes up (clearance ${lh.land.clearance} m, ${lh.land.height} m up)`)
+        await page.waitForTimeout(600)
+        await page.screenshot({ path: join(hintOut, 'check-land.png') })
+        const hover = await hs(page)
+        check(hover.land.visible, `land: it stays up hovering low (${hover.land.height} m up)`)
+        const lb = await clear(page)
+        check(lb && lb.hits.length === 0 && lb.inside, `layout 1440×900: the Land chip clears the chrome (${lb ? `${lb.r} hits ${lb.hits.join(',') || 'none'}` : 'missing'})`)
+        await page.keyboard.down('e')
+        const gone = await until(page, () => !window.__twlt.camera.hints().land.visible, null, 8000)
+        await page.waitForTimeout(400)
+        await page.keyboard.up('e')
+        check(gone && (await hs(page)).land.clearance > 26, `land: it hides again climbing away (clearance ${(await hs(page)).land.clearance} m)`)
+        // sink back and land with X: the landing counts, and the walk hint returns once settled
+        await page.keyboard.down('q'); await until(page, () => window.__twlt.camera.hints().land.visible, null, 12000); await page.keyboard.up('q')
+        await page.keyboard.press('x')
+        const landed = await waitMode(page, 'walk')
+        check(landed && (await hs(page)).counts.land === 1, 'land: X lands from the hint and the landing counts')
+        // walking a few seconds lets it fade; standing still a while brings it back
+        await until(page, () => window.__twlt.camera.hints().launch.visible, null, 4000)
+        await page.keyboard.down('w'); await page.waitForTimeout(6000)
+        const walking = await hs(page)
+        await page.keyboard.up('w')
+        check(walking.launch.opacity < 0.15, `launch hint: fades after a few seconds of walking (opacity ${walking.launch.opacity})`)
+        const back = await until(page, () => window.__twlt.camera.hints().launch.visible, null, 11000)
+        check(back, 'launch hint: comes back after an idle spell')
+        const wb = await clear(page)
+        check(wb && wb.hits.length === 0 && wb.inside, `layout 1440×900: the Space chip clears the chrome (${wb ? `${wb.r} hits ${wb.hits.join(',') || 'none'}` : 'missing'})`)
+        // learned: three launches and it waits for a long idle
+        await page.evaluate(() => { localStorage.setItem('twlt-hints', JSON.stringify({ launch: 3, land: 3 })) })
+        await page.reload({ waitUntil: 'load' })
+        await page.waitForFunction(() => window.__twlt?.ready?.() && !document.documentElement.classList.contains('is-booting'), null, { timeout: 90000 })
+        await page.evaluate(() => { window.__twlt.setPaused(true); window.__twlt.camera.setMode('walk') })
+        await waitMode(page, 'walk')
+        await page.waitForTimeout(3000)
+        const learned = await hs(page)
+        check(!learned.launch.visible && learned.counts.launch === 3, `anti-nag: a learned launch shows no hint after landing (opacity ${learned.launch.opacity})`)
+      }
+      // contrast of the chip's word against its own paper (opaque enough to ignore the sky behind)
+      const ratio = await page.evaluate(() => {
+        const chip = document.querySelector('.nav-hint--launch'), word = chip.querySelector('.nav-hint__word:not(.nav-hint__word--quiet)')
+        const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number)
+        const L = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b) }
+        const bg = rgb(getComputedStyle(chip).backgroundColor), fg = rgb(getComputedStyle(word).color)
+        // the paper at its alpha over the worst case beneath it: white under dark paper, black under light
+        const a = bg[3] ?? 1, under = document.documentElement.dataset.mode === 'light' ? [0, 0, 0] : [255, 255, 255]
+        const mix = bg.slice(0, 3).map((c, i) => c * a + under[i] * (1 - a))
+        const [x, y] = [L(fg), L(mix)].sort((p, q) => q - p)
+        return (x + 0.05) / (y + 0.05)
+      })
+      check(ratio >= 4.5, `contrast ${theme}: chip text ${fg} at ${ratio.toFixed(2)}:1 over its paper, worst case beneath`)
+      check(errs.length === 0, `hints ${theme}: console errors ${errs.slice(0, 3).join(' | ')}`)
+      await ctx.close()
+    }
+    // the wide window: the chip still sits clear
+    {
+      const { ctx, page, errs } = await open(b, { viewport: { width: 2000, height: 1050 } })
+      await page.evaluate(() => { window.__twlt.camera.resetHints(); window.__twlt.camera.setMode('walk') })
+      await waitMode(page, 'walk')
+      await until(page, () => window.__twlt.camera.hints().launch.visible, null, 4000)
+      await page.waitForTimeout(500)
+      const w = await clear(page)
+      check(w && w.hits.length === 0 && w.inside, `layout 2000×1050: the Space chip clears the chrome (${w ? `${w.r} hits ${w.hits.join(',') || 'none'}` : 'missing'})`)
+      check(errs.length === 0, `hints wide: console errors ${errs.slice(0, 3).join(' | ')}`)
+      await ctx.close()
+    }
+    // a phone: the chip sits between the look strip and the pad; a long press on Lift off launches, a short one does not
+    {
+      const { ctx, page, errs } = await open(b, { viewport: { width: 390, height: 844 }, touch: true })
+      await page.evaluate(() => { window.__twlt.camera.resetHints(); window.__twlt.camera.setMode('walk') })
+      await waitMode(page, 'walk')
+      await until(page, () => window.__twlt.camera.hints().launch.visible, null, 4000)
+      await page.waitForTimeout(500)
+      const m = await clear(page)
+      check(m && m.hits.length === 0 && m.inside, `layout 390: the chip clears the strip, the pad and the time (${m ? `${m.r} hits ${m.hits.join(',') || 'none'}` : 'missing'})`)
+      await page.screenshot({ path: join(hintOut, 'check-touch-walk.png') })
+      const lb = await page.evaluate(() => { const r = document.querySelector('.nav-pad--u.is-walk')?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null })
+      check(!!lb, 'touch: the pad shows a Lift off button while walking')
+      if (lb) {
+        const cdp = await ctx.newCDPSession(page)
+        const press = async (ms) => {
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lb[0], y: lb[1], id: 1 }] })
+          await page.waitForTimeout(ms)
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        }
+        await press(150)
+        await page.waitForTimeout(600)
+        check((await st(page)).mode === 'walk', `touch: a short press on Lift off does not launch (${(await st(page)).mode})`)
+        await press(700)
+        const f = await waitMode(page, 'fly')
+        check(f, 'touch: a long press on Lift off launches into Fly')
+      }
+      check(errs.length === 0, `hints touch: console errors ${errs.slice(0, 3).join(' | ')}`)
+      await ctx.close()
+    }
+    // reduced motion: the chip fades in place (no rise)
+    {
+      const { ctx, page, errs } = await open(b, { reduced: true })
+      await page.evaluate(() => { window.__twlt.camera.resetHints(); window.__twlt.camera.setMode('walk') })
+      await waitMode(page, 'walk')
+      await until(page, () => window.__twlt.camera.hints().launch.visible, null, 4000)
+      const tr = await page.evaluate(() => document.querySelector('.nav-hint--launch').style.translate)
+      check(tr === '' || tr === 'none', `reduced: the hint fades without moving (translate "${tr}")`)
+      check(errs.length === 0, `hints reduced: console errors ${errs.slice(0, 3).join(' | ')}`)
       await ctx.close()
     }
   }

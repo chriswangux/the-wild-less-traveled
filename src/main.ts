@@ -13,6 +13,7 @@ import { SHADERS, type ShaderId, type ShaderMode } from './render/Shader'
 import { allParams, setParam as setShaderParam, resetParams as resetShaderParams, SHADER_PARAMS } from './render/shaderParams'
 import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
+import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
 import { SavedViews } from './ui/SavedViews'
@@ -193,6 +194,8 @@ function boot(): void {
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
   saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
+  // walk ⇄ fly: "X Land" near the ground in Fly, "Hold Space Fly" once walking (the chip lands on touch)
+  const navHints = new NavHints(engine.cam, () => { engine.cam.noteGesture('land'); engine.cam.setMode('walk') })
   // trunks and boulders hold the camera out (every obstacle mode); rebuilt for each new valley
   let obstaclesFor: unknown = null
   markers.onToggle = () => rail.update()
@@ -208,6 +211,7 @@ function boot(): void {
     rail.update()
     markers.update()
     savedViews.update()
+    navHints.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
   }
   chrome()
@@ -265,6 +269,10 @@ function boot(): void {
       stopWalking: () => engine.cam.stopAuto(),
       /** the nearest trunk or boulder to (x, z): { x, z, r, top } — what Walk steps round */
       obstacleNear: (x: number, z: number) => engine.cam.obstacleNear(x, z),
+      /** the walk ⇄ fly hints as shown: { land: { visible, opacity, clearance, height }, launch: { visible, opacity, holding, progress }, counts } */
+      hints: () => engine.cam.hints(),
+      /** forget the learned gestures (`twlt-hints`): the hints show as on a first visit */
+      resetHints: () => engine.cam.resetHints(),
       /** the first-person eye in Walk / Fly ({ eye, yaw, pitch }), null otherwise */
       navPose: () => { const n = engine.cam.navPose(); return n ? { eye: n.eye.toArray(), yaw: n.yaw, pitch: n.pitch } : null },
       views: () => engine.cam.views(),

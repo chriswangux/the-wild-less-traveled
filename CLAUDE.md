@@ -235,19 +235,28 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   so `S` means back here, not shader), `⇧` run/boost, `Q/E` (PgDn/PgUp) sink/climb in fly, drag to look,
   `R` back to Free. Touch gets `NavPad.ts`, a four-way pad. Saved views and `?view=` carry a 7th token,
   `w|f`, so walk and fly poses restore as such.
-- QA: `node tools/camera-check.mjs [--only dark,light,mobile,reduced,saved,forest,nav]` (`BASE=` to point at a
+- **Land and lift-off hints** (`NavHints.ts`, state in `CameraRig.hintFrame`). Flying, an "X Land" chip eases in
+  from the clearance ~0.6 s ahead (height over the land plus the climb/descent rate): from 45 m, full by
+  22 m, gone again climbing away; clicking it lands. Walking, "Hold Space · Fly" shows once a landing settles,
+  fades after ~4 s of walking and returns after 6 s idle. **Hold Space in Walk launches**: the keycap fills
+  and at 420 ms (`LAUNCH_MS`) it lifts off on the walk → fly spring; a tap under 220 ms (`WALK_TAP_MS`)
+  still pauses, and 220–420 ms cancels with nothing. Touch: the pad's Lift off button (long press, ring).
+  Gestures the visitor makes count in `localStorage twlt-hints`; after 3 a hint waits for 25 s idle.
+  Opacity only under reduced motion. Agent path: `__twlt.camera.hints()` / `resetHints()`.
+- QA: `node tools/camera-check.mjs [--only dark,light,mobile,reduced,saved,forest,nav,hints]` (`BASE=` to point at a
   preview build): drag, pan up/down, low-pivot tilt, collisions, marker click, shortcuts, touch, themes,
   reduced motion, save/reload/goSaved/rename/delete, drag-never-saves, and the forest dolly in soft vs
   strict, with fps under the canopy, and nav (walk/fly transitions, slope limit, trunk collision, wading,
   trail follow, trail determinism). Output goes to `.scratch/camera-v2/`; `node tools/trail-shots.mjs
-  [--looks a,b,c]` shoots trail walks, a fly overview and a mid-landing frame into `.scratch/trails/`.
+  [--looks a,b,c]` shoots trail walks, a fly overview and a mid-landing frame into `.scratch/trails/`;
+  `node tools/hint-shots.mjs [--looks a,b]` shoots both hints and a mid-hold chip into `.scratch/hints/`.
 - QA: `node tools/rail-check.mjs` (layout and overlap in dark/light/mobile, every button, keys,
   regenerate) and `node tools/camera-shots.mjs [--regens 5] [--skip-views]` (every view by day and night
   → `.scratch/camera/view-<id>-<day|night>.webp`; regenerate stress: seeds applied, GPU resources and
   JS heap flat, worst frame).
 
 **Keyboard** (all listed in the `?` sheet): `1`–`8` look · `[` `]` prev/next look · `Shift+1`–`6` time presets ·
-`P` controls panel · `Space` tap: pause time, hold + drag: pan · `Shift+V` 2D/3D · `V` view markers ·
+`P` controls panel · `Space` tap: pause time, hold + drag: pan, hold in walk: lift off · `Shift+V` 2D/3D · `V` view markers ·
 `M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
 `⌥1`–`⌥8` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
 `Q`/`E` or PgDn/PgUp down/up · `R`/`Esc`/double-click home · `=`/`-` zoom · `B` save a view (click a

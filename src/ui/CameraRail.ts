@@ -210,6 +210,8 @@ export class CameraRail {
     this.wireWake()
     requestAnimationFrame(() => el.classList.add('is-in'))
     this.pad = new NavPad((code, down) => {
+      // the pad's launch button is a held Space (a long press lifts off; a short one does nothing)
+      if (code === 'Launch') { this.host.rig.holdSpace(down, 'pad'); this.wake(); return }
       if (down) this.pressed.add(code); else this.pressed.delete(code)
       this.steer(false)
       this.wake()
@@ -219,7 +221,9 @@ export class CameraRail {
   /** X: walk ⇄ fly; from Free or Director it lands and walks */
   private toggleNav(): void {
     const rig = this.host.rig
-    rig.setMode(rig.mode === 'walk' ? 'fly' : 'walk')
+    const to = rig.mode === 'walk' ? 'fly' : 'walk'
+    if (isNavMode(rig.mode)) rig.noteGesture(to === 'fly' ? 'launch' : 'land')
+    rig.setMode(to)
   }
 
   /** J: the nearest trail; ⇧J (or J again while following) the next one */
@@ -386,6 +390,7 @@ export class CameraRail {
     this.sleepTick()
     const z = rig.mode !== 'director' ? `${rig.zoomPercent()}%` : '—'
     if (z !== this.zoomShown) { this.zoomShown = z; this.zoomOut.textContent = z }
+    this.pad.progress(rig.launchProgress())
     if (k === this.key) return
     const modeChanged = this.key.split('|')[0] !== rig.mode || this.key.split('|')[1] !== String(rig.view)
     if (this.key.split('|')[0] !== rig.mode) this.steer(false)
