@@ -53,7 +53,8 @@ re-interpreted by one of eight **looks** that swap live with a dissolve.
   peak ≈ (180, −1300); hydraulic erosion + eco maps baked off-thread in `bake/terrain.worker.ts`),
   `Terrain` (layered rock strata / scree / meadow / forest litter / snow / shore, `setPass` for
   depth & shadow passes), `Ground` (grass), `Forest` + `TreeGen` (generated conifers and birches,
-  impostors beyond `treeNear`), `Life` (a flock, deer, fireflies, the campfire whose light reaches every material), `rng.ts`.
+  impostors beyond `treeNear`), `Life` (a flock, deer, fireflies), `Campfire` and `Canoe` (see
+  **Campfire and canoe** below), `rng.ts`.
   `FarRanges` — three receding polar silhouette bands (2.9–17 km) so the horizon is aerial
   perspective, not a table edge.
 - **Terrain quality (2026-10-27, old version archived in `_iterations/2026-10-27-terrain-v1/`).**
@@ -73,7 +74,7 @@ re-interpreted by one of eight **looks** that swap live with a dissolve.
   stars and moon, cloud deck, the lake as an analytic plane with a planar mirror, aerial perspective,
   valley fog) → `Post` (the look) → canvas; dissolve between looks via `prevFinal`
   → `prevRT`), `sky.ts` (sun/moon, physically based sky, `exposureFor` auto-exposure with partial
-  night adaptation), `Shadows`, `CameraRig` + `views.ts` (Free / Director camera and the eight
+  night adaptation), `Shadows`, `CameraRig` + `views.ts` (Free / Director camera and the nine
   views, see Camera below), `Lod.ts` (the detail ladder), `tiers.ts` (Low/Medium/High/Ultra + `Governor`, which only
   ever steps down), `World`, `globals.ts`.
 - `src/look/` — `looks.ts` (the 8 looks: GLSL post body, per-look params, air/fog multipliers, pass
@@ -100,7 +101,7 @@ re-interpreted by one of eight **looks** that swap live with a dissolve.
 | 5 | `benday` | Ben-Day | Four-plate halftone, slipped register, keyline |
 | 6 | `fieldguide` | Field Guide | Watercolour plate, pooled pigment, graphite underdrawing |
 | 7 | `topo` | Survey | Moonlit contour sheet, 10 m isolines, lake soundings |
-| 8 | `twoforks` | Two Forks | Firewatch grammar (Olly Moss key art, Jane Ng's stylised fog): colour by log distance from ink to horizon, valley mist so ranges stack as layers, two tones of light (lit/shade + cast shadow, warm rim on crests), a few big snow shapes, a hot gradient sky with a big soft sun and shafts, and a mirror lake with level glints. Five 13-colour palettes (night/twilight/morning/evening/day) are blended by sun height. It is drawn entirely in its own `lookShade`/`lookWorld` (`TF_SKY`/`TF_LAND`), FXAA'd (`aa: true`), with every cut `fwidth`-smoothed. Review: `_design-reviews/2026-10-27-twlt-two-forks-v2.html` (v1: `…-firewatch-look.html`) |
+| 8 | `twoforks` | Two Forks | Firewatch grammar (Olly Moss key art, Jane Ng's stylised fog): colour by log distance from ink to horizon, valley mist so ranges stack as layers, two tones of light (lit/shade + cast shadow, warm rim on crests), a few big snow shapes, a hot gradient sky with a big soft sun and shafts, and a mirror lake with level glints. Five 13-colour palettes (night/twilight/morning/evening/day) are blended by sun height. It is drawn entirely in its own `lookShade`/`lookWorld` (`TF_SKY`/`TF_LAND`), FXAA'd (`aa: true`), with every cut `fwidth`-smoothed. It redraws the campfire as cut-paper tongues (`tfFire`) and the canoe as flat red cedar (`tfCanoe`). Review: `_design-reviews/2026-10-27-twlt-two-forks-v2.html` (v1: `…-firewatch-look.html`) |
 
 Add a look by adding an entry to `LOOKS` in `looks.ts` (Post auto-declares its param uniforms and
 the design controller picks them up), then `npm run posters`.
@@ -148,6 +149,8 @@ composite. There is no water mesh, so depth, fog, aerial perspective and the sty
   into Terrain's wet band, so there is no hard seam.
 - **Params** (`params.ts`: `wind height swell chop ripple calm gust blur clarity foam glitter
   lapping quality`) resolve as defaults ⊕ the look's `water` (cross-faded with the look) ⊕ the user's.
+  - Two Forks sets `water: { calm: 1, height: 0.15, swell: 0.3, blur: 0.3, glitter: 0.3 }`, a glassy
+    mirror that suits its flat grammar.
   - The user's values persist in `localStorage` `twlt-water`.
   - ⌘⇧D has a **Water** section. The agent path is `__twlt.water.get()`, `.set({...})`,
     `.reset(keys?)`, `.overrides()`, `.defs()` and `.info()` (Hs, peak wavelength, mss, fetch,
@@ -226,6 +229,47 @@ QA: `node tools/loading-shots.mjs [--looks a,b] [--modes dark,light] [--reduced]
 50 ms, fails unless every frame is the look's sky). Nothing in `<head>` may block that paint: the fonts
 load as a non-blocking preload and `design-controller.js` is `defer` (it still runs before `main.ts`).
 
+**Campfire and canoe** (2026-10-27, review `_design-reviews/2026-10-27-twlt-campfire-canoe.html`).
+- **Campfire** (`src/world/Campfire.ts`, built by `World`). The old fire in `Life.ts` faded in only from
+  17:17 (`uFireOn = max(1 − smooth(.24,.29,t), smooth(.72,.77,t))`). At sunset it was 0, which left a brown
+  ash disc, and at night the bloom blew its crossed sheets out into a white blob. **The fire now always
+  burns.**
+  - Its light `G.uFireI` (on · flicker · 0.5) is a constant physical source that the exposure reveals, and
+    it reaches every material through the shared firelight path.
+  - The emission is partly compensated for exposure, so the flame reads at every hour: `uFxK = 1/√(28e)`,
+    `uDark = smooth(5, 26, e)`, plus a soft highlight shoulder.
+  - `on = smooth(0.82, 1, uRise)` keeps it out during the boot haze.
+  - All motion comes from absolute time, so `__twlt.freeze(t)` freezes the flame too. Use `freeze(null)`
+    for clips.
+  - **World scene:** a charred teepee of logs on a domed bed of coals, opaque and lit like everything
+    else.
+  - **FX scene (`campfire.fx`):** a raymarched flame volume (blackbody ramp), rising sparks, a wisp of
+    smoke and a halo in the lit air. `Engine` renders it after the composite into `fxRT`, with a hand-made
+    soft depth test against `main.depthTexture`, then blends it premultiplied over `comp` before bloom.
+    `Post` exposes it as `tFx`, so a look that redraws the world can draw its own fire.
+  - **Two Forks** redraws the fire as flat cut-paper tongues (`tfFire` in `looks.ts`), which reads
+    `tFx.a` as smoke. **Never write alpha into `fxRT` for anything else.**
+  - **Cost:** march steps fall from 24 to 8 between 4 m and 80 m. `visible()` skips the whole pass when
+    the fire is out of the frustum or beyond 2.5 km.
+  - **Agent path:** `__twlt.campfire()` returns `{ at, lit, light }`.
+- **Canoe** (`src/world/Canoe.ts`). A 16-ft cedar-strip tandem, lofted from real lines: a sheer, a
+  rockered keel, recurved stems and superelliptic sections. It has ash gunwales, walnut decks, a carved
+  yoke, two cane seats, ribs and brass stem bands, plus two beavertail paddles: one stowed over the yoke and
+  one propped against the hull.
+  - **Shading:** strips that run out at the stems, grain, a varnish (sun specular plus sky reflection),
+    wear at the keel, and a wet band where the lapping line reaches it. A contact-shadow decal sits on the
+    sand.
+  - **Geometry:** everything is baked into world space once, giving one draw and one shadow draw.
+  - **Site:** chosen deterministically from the bake. It is a gentle sandy slope into open water, 25–90 m
+    from the fire, near a trail and clear of trees, rocks and the tread. The forefoot touches the lapping
+    line, and the hull is pitched and rolled to the beach. A seed with no such beach has no canoe
+    (`site` null).
+  - **Collision:** `circles` feed `CameraRig.setObstacles` for Walk and the camera.
+  - **Two Forks:** `CANOE_U` (`uCanoeA` = centre + length, `uCanoeB` = dir.xz, beam, on) lets the look
+    find the hull from depth and paint it in its grammar (`tfCanoe`): flat red cedar with a honey
+    interior. The propped paddle falls outside that footprint and reads as land.
+  - **Agent path:** `__twlt.canoe()` returns `{ center, dir, side, stern, bow, circles }`, or null.
+
 **Camera** (`src/render/CameraRig.ts`, `views.ts`; rail `src/ui/CameraRail.ts`; ported from
 chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camera is archived in
 `_iterations/2026-10-27-camera-v1/`).
@@ -234,9 +278,11 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   (plus a margin, never below the water) and inside the world bounds. **Director** (`F`) is the
   authored south-slope drift with pointer parallax. Mode persists in `twlt-camera-mode`;
   `?cam=free|director|walk|fly` overrides it for one load.
-- **Eight views** (`views.ts`), each resolved against the live heightfield so it stands on the ground
+- **Nine views** (`views.ts`), each resolved against the live heightfield so it stands on the ground
   of any seed: `valley` (home) · `lakeshore` · `peak` · `ridgeline` · `fog` · `forest` · `campfire` ·
-  `overview`. Choosing one flies there on an eased arc above the terrain; `C`/`Shift+C` cycles, `T` tours,
+  `canoe` · `overview` (`⌥1`–`⌥9` in that order, so overview is `⌥9`). `canoe` frames the canoe in the lower
+  third with the lake and the far range beyond. It resolves from `World.canoe.site`, and on a seed with no
+  beach it falls back to looking out over the lake from below the fire. Choosing one flies there on an eased arc above the terrain; `C`/`Shift+C` cycles, `T` tours,
   a hand on the camera stops the tour.
 - **Rail**: left edge (the look Picker owns the right), 40 px collapsed, 176 px with labels on hover or
   focus. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
@@ -256,7 +302,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   `pivotClear(dist)` (5% of dist, 0.6–50 m) above the land, plus the canopy when orbiting out. Every
   frame the pivot→eye ray is marched (`clearReach`), and the eye is pushed in or lifted on springs, never
   snapped.
-- **Viewpoint markers** (`src/ui/ViewMarkers.ts`): the eight views as 3D-anchored beacons. Each is
+- **Viewpoint markers** (`src/ui/ViewMarkers.ts`): the nine views as 3D-anchored beacons. Each is
   projected per frame and hidden behind land, fades with distance, is labelled on hover and flies there
   on click. It takes the look's accent and the theme. Markers hide in Director, on tour and in flight. `V`
   toggles them (`twlt-poi`).
@@ -271,7 +317,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   default) glides, named views, saved-view framing and tours keep clear of land and canopy (`autoK`). A
   deliberate hand (drag, pan, Q/E, arrows, zoom, dolly; `handTook()`) springs the canopy rule off, so the
   camera can go among the trunks to eye height. The floor over land and water always holds, and trees and
-  rocks push the eye aside (`setObstacles(world.trees, world.rocks)`). Moves slow near the ground
+  rocks (and the canoe's circles) push the eye aside (`setObstacles(world.trees, world.rocks, world.canoe.circles)`). Moves slow near the ground
   (`groundK`, down to 15%). A dolly spends a long orbit distance before moving the pivot. **Strict** is the
   old wall (switching while inside lifts out on a spring); **off** drops the canopy cushion.
 - **Trails** (`src/world/bake/trails.ts`, run inside the terrain bake worker, deterministic from the seed):
@@ -340,7 +386,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 **Keyboard** (all listed in the `?` sheet): `1`–`8` look · `[` `]` prev/next look · `Shift+1`–`6` time presets ·
 `P` controls panel · `Space` tap: pause time, hold + drag: pan, hold in walk: lift off · `Shift+V` 2D/3D · `V` view markers ·
 `M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
-`⌥1`–`⌥8` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
+`⌥1`–`⌥9` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
 `Q`/`E` or PgDn/PgUp down/up · `R`/`Esc`/double-click home · `=`/`-` zoom · `B` save a view (click a
 point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X` walk⇄fly · `J`/`Shift+J` follow a trail ·
 `WASD` move in walk/fly · `N` regenerate ·

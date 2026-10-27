@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWLT · Campfire and canoe — review · 2026-10-27</title>
+<script>
+  (function () {
+    var k = 'twlt-campfire-canoe-review-theme', v = 'system'
+    try { v = localStorage.getItem(k) || 'system' } catch (e) {}
+    var dark = v === 'dark' || (v === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.documentElement.dataset.pref = v
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --surface-2: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #BDB5AA; --muted: #9A9188; --accent: #C8A064; --mark: #FFD166;
+    --good: #8FC08A; --warn: #E0A85C;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --surface-2: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --mark: #C89B30;
+    --good: #2F6B2A; --warn: #8A5410;
+  }
+  * { box-sizing: border-box }
+  html { background: var(--bg); color: var(--text); transition: background .3s, color .3s }
+  body { margin: 0; font: 15px/1.6 -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif }
+  main { max-width: 1320px; margin: 0 auto; padding: 40px 32px 96px }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--mark); font-size: 15px; letter-spacing: .02em }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 56px 0 14px; padding-top: 18px; border-top: 1px solid var(--border) }
+  h3 { font-size: 15px; margin: 0; font-weight: 600 }
+  p, li { color: var(--text-2); max-width: 80ch }
+  a { color: var(--accent) }
+  code { font: 13px/1.4 'SF Mono', ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; color: var(--text) }
+  .lede { font-size: 17px; color: var(--text-2); max-width: 82ch }
+  .toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--surface) }
+  .toggle button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: var(--text-2); transition: background .2s, color .2s }
+  .toggle button[aria-pressed='true'] { background: var(--accent); color: var(--bg) }
+  .toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .pair, .block { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden }
+  .head { display: flex; gap: 14px; align-items: baseline; padding: 14px 18px 4px }
+  .num { font-family: Georgia, serif; font-style: italic; color: var(--accent); font-size: 22px; min-width: 2ch }
+  .note { padding: 0 18px 12px 54px; margin: 0; font-size: 14px }
+  .imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--border) }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; background: var(--border) }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--border) }
+  figure { margin: 0; position: relative; background: var(--bg) }
+  figure img, figure video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover }
+  figcaption { position: absolute; left: 10px; top: 10px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: rgba(20, 18, 16, .72); color: #F2ECE4 }
+  .rowlabel { padding: 8px 18px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--surface) }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0 }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .05em; text-transform: uppercase }
+  td { color: var(--text-2) }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px }
+  .card p { margin: 6px 0 0; font-size: 14px }
+  .pass { color: var(--good); font-weight: 600 }
+  @media (max-width: 900px) { .imgs, .g3, .g4, .grid3 { grid-template-columns: 1fr } .note { padding-left: 18px } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand">The Wild Less Traveled · design review</div>
+    <h1>The campfire is lit, and there is a canoe on the shore</h1>
+    <p class="lede">The brief, verbatim: “camp fire is not working. Also add a wooden canoe on shore and give it a view point.” All stills are from the dev server at 1440×900 on the GPU, seed 1337. The before shots were taken from the same build earlier today, before the fix.</p>
+  </div>
+  <div class="toggle" role="group" aria-label="Theme">
+    <button data-v="light">Light</button><button data-v="dark">Dark</button><button data-v="system">System</button>
+  </div>
+</header>
+
+<h2>Why the fire was a brown disc</h2>
+<div class="grid3">
+  <div class="card"><h3>It was switched off at sunset</h3><p>The old fire in <code>Life.ts</code> faded in between 17:17 and 18:29: <code>uFireOn = max(1 − smooth(0.24, 0.29, t), smooth(0.72, 0.77, t))</code>. At 16:55 (t = 0.705) it was 0. The flames, coals and smoke were all multiplied by that 0, which left the ash colour of the coal bed under ambient light. That is the flat orange-brown disc in your screenshot.</p></div>
+  <div class="card"><h3>When it did burn, it was a blob</h3><p>At night the old fire was two crossed flat sheets plus a light, and the bloom blew it out into a white disc. It had no flame shape and no spark motion. Up close the sheets read as cards.</p></div>
+  <div class="card"><h3>The fix: it always burns</h3><p>A new <code>Campfire.ts</code> replaces it. The light is a constant physical source (<code>G.uFireI</code>) that the exposure reveals: a warm touch at noon, a glow at sunset, the whole camp at night. The flame emission is partly compensated for exposure, so it reads at every hour.</p></div>
+</div>
+<div class="grid3" style="margin-top:16px">
+  <div class="card"><h3>A raymarched flame</h3><p>The flame is a noise-shaped volume of temperature, marched in a separate FX scene after the composite, so the sky and lake passes can't erase it. It has a blackbody ramp and a soft highlight shoulder, and it fades softly against the ground, logs and stones using the scene depth. Sparks rise and a wisp of smoke drifts. All motion comes from absolute time.</p></div>
+  <div class="card"><h3>Light that reaches everything</h3><p>A charred teepee of logs sits on a domed bed of glowing coals inside the stone ring. The flickering firelight reaches the stones, log, grass and ground through the existing shared lighting path. A small halo glows in the lit air.</p></div>
+  <div class="card"><h3>Every look's grammar</h3><p>The fire draws into its own target (<code>tFx</code>). Two Forks redraws it as flat cut-paper tongues (<code>tfFire</code>), and Sumi shows it as white ink. The march steps drop from 24 to 8 with distance, and the FX are skipped when out of view or beyond 2.5 km.</p></div>
+</div>
+
+<h2>Campfire view — before / after</h2>
+<div id="pairs"></div>
+
+<h2>Close up, in Walk</h2>
+<div class="block">
+  <div class="head"><span class="num">07</span><h3>Walk, 6 m from the fire · sunset 16:55 / dusk 18:14 / night</h3></div>
+  <p class="note">This is the distance where the old fire failed. Rows top to bottom: Naturalist, Lookout, Two Forks, Sumi.</p>
+  <div class="g3" id="walk"></div>
+</div>
+<div class="block">
+  <div class="head"><span class="num">08</span><h3>The fire moving · Naturalist, dusk, Walk</h3></div>
+  <p class="note">A 6-second real-time screencast at 60 fps. Watch the flicker, the rising sparks and the smoke.</p>
+  <figure><video src="2026-10-27-twlt-campfire-canoe/fire-naturalist.mp4" poster="2026-10-27-twlt-campfire-canoe/fire-clip-poster.webp" controls loop muted playsinline autoplay></video></figure>
+</div>
+<div class="block">
+  <div class="head"><span class="num">09</span><h3>The campfire view in all eight looks · dusk 18:14</h3></div>
+  <div class="g4" id="cf8"></div>
+</div>
+
+<h2>The canoe</h2>
+<p>The canoe is a procedural cedar-strip hull lofted from real sections along a sheer curve. It has gunwales, thwarts, cane seats, ribs, brass stem bands, and two paddles: one stowed inside over the yoke and one propped against the hull. The wood is shaded with strips, grain and a varnish sheen, with wear at the keel and a wet, darker band where the lapping water reaches it.</p>
+<p>The bow is pulled up onto a shallow beach and just touches the water's edge. The site is chosen deterministically from the bake: the gentlest beach slope near a trail end. The hull sits on the heightfield, has a contact shadow, and reflects in the lake. It has collision circles for Walk and the camera. The new <code>canoe</code> view frames it in the lower third, with the lake and the far range beyond.</p>
+<div class="block">
+  <div class="head"><span class="num">10</span><h3>The <code>canoe</code> view · light theme · day / sunset / night</h3></div>
+  <p class="note">Rows: Naturalist, Lookout, Two Forks. The UI is included so you can see the view in context.</p>
+  <div class="g3" id="canoe-light"></div>
+</div>
+<div class="block">
+  <div class="head"><span class="num">11</span><h3>The <code>canoe</code> view · dark theme</h3></div>
+  <div class="g3" id="canoe-dark"></div>
+</div>
+<div class="block">
+  <div class="head"><span class="num">12</span><h3>The canoe in all eight looks · midday</h3></div>
+  <p class="note">Two Forks finds the hull by its footprint and its height off the heightfield (<code>tfCanoe</code>), then paints it as flat red cedar with a honey interior, cut into lit and shade by the look's light.</p>
+  <div class="g4" id="cv8"></div>
+</div>
+
+<h2>Also</h2>
+<ul>
+  <li><strong>Nine views.</strong> <code>canoe</code> is in C cycling, the tour, the camera rail, the viewpoint markers, <code>?view=canoe</code>, and <code>__twlt.views()</code>, <code>__twlt.canoe()</code> and <code>__twlt.campfire()</code>. Overview moves to ⌥9.</li>
+  <li><strong>Two Forks water</strong> now uses the calm, glassy override: <code>calm 1 · height 0.15 · swell 0.3 · blur 0.3 · glitter 0.3</code>.</li>
+</ul>
+
+<h2>Verification</h2>
+<table>
+  <tr><th>Check</th><th>Result</th></tr>
+  <tr><td><code>npx tsc --noEmit</code> · <code>npm run build</code></td><td class="pass">clean</td></tr>
+  <tr><td><code>tools/verify.mjs</code> — 8 looks, perf, leaks</td><td class="pass">VERDICT PASS · every look ≈ 60 fps (high tier)</td></tr>
+  <tr><td><code>tools/camera-check.mjs</code> (167 checks)</td><td class="pass">VERDICT PASS</td></tr>
+  <tr><td><code>tools/rail-check.mjs</code> (9 views, dark / light / mobile)</td><td class="pass">VERDICT PASS</td></tr>
+  <tr><td><code>tools/first-paint.mjs</code> · <code>tools/boot-probe.mjs</code></td><td class="pass">PASS · ready in 4.3 s · 0 console errors</td></tr>
+  <tr><td>Stills in this page (36 page loads)</td><td class="pass">0 console errors · 58.6–60 fps</td></tr>
+</table>
+
+<h2>Known gaps</h2>
+<ul>
+  <li>The shoreline foam is still slightly polygonal. It belongs to the water and terrain mesh, not the canoe.</li>
+  <li>In Two Forks, the propped paddle is outside the hull's footprint, so it reads as land. The fire's stones and log read as land and shadow there too.</li>
+  <li>Under dusk sky light the ring stones read slightly cool and blue next to the fire.</li>
+  <li>Pyrograph draws the canoe only faintly at night.</li>
+</ul>
+
+<h2>Try it</h2>
+<ol>
+  <li><a href="http://localhost:5242/?view=campfire">localhost:5242/?view=campfire</a>: drag the time to 16:55; the fire should be lit and moving. Press <strong>X</strong> to walk up to it.</li>
+  <li><a href="http://localhost:5242/?view=campfire&amp;look=twoforks">?view=campfire&amp;look=twoforks</a>: flat cut-paper flames.</li>
+  <li><a href="http://localhost:5242/?view=canoe">?view=canoe</a>: the canoe on the beach. Press <strong>C</strong> to cycle the views and land on the canoe again.</li>
+  <li><a href="http://localhost:5242/?view=canoe&amp;look=twoforks">?view=canoe&amp;look=twoforks</a>: the glassy Two Forks lake and the graphic canoe.</li>
+</ol>
+</main>
+<script>
+  var D = '2026-10-27-twlt-campfire-canoe/'
+  var PAIRS = [
+    ['naturalist-0705', 'Naturalist · sunset 16:55', 'Your screenshot\'s hour. Before: the fire was off and only a brown ash disc remained. After: the fire is lit, with sparks, smoke, and warm light on the stones and log.'],
+    ['naturalist-076', 'Naturalist · dusk 18:14', 'Before: the old fire had just faded in, and the bloom blew it out into a white blob with a pink smear of smoke. After: a shaped flame with sparks and a thin wisp, the warm centre of the frame.'],
+    ['naturalist-09', 'Naturalist · night', 'Before: the bloom blew out to a white blob. After: a shaped flame with tongues, coals and sparks, and its light reaching the grass.'],
+    ['firewatch-0705', 'Lookout · sunset', 'Lookout\'s posterised light: a lit fire and a warm pool on the trail.'],
+    ['twoforks-0705', 'Two Forks · sunset', 'Before: nothing was visible. After: flat cut-paper tongues of flame and a smoke column in Two Forks\' grammar.'],
+    ['sumi-076', 'Sumi · dusk', 'Sumi draws the fire as white ink and its light as a wash on the paper.'],
+  ]
+  document.getElementById('pairs').innerHTML = PAIRS.map(function (s, i) {
+    return '<div class="pair"><div class="head"><span class="num">' + String(i + 1).padStart(2, '0') + '</span><h3>' + s[1] + '</h3></div><p class="note">' + s[2] + '</p>' +
+      '<div class="imgs"><figure><img loading="lazy" src="' + D + 'before-' + s[0] + '.webp" alt="Before: ' + s[1] + '"><figcaption>Before</figcaption></figure>' +
+      '<figure><img loading="lazy" src="' + D + 'after-' + s[0] + '.webp" alt="After: ' + s[1] + '"><figcaption>After</figcaption></figure></div></div>'
+  }).join('')
+  function fig(src, cap) { return '<figure><img loading="lazy" src="' + D + src + '.webp" alt="' + cap + '"><figcaption>' + cap + '</figcaption></figure>' }
+  var NAMES = { naturalist: 'Naturalist', firewatch: 'Lookout', pyrograph: 'Pyrograph', sumi: 'Sumi', benday: 'Ben-Day', fieldguide: 'Field Guide', topo: 'Survey', twoforks: 'Two Forks' }
+  var ALL = ['naturalist', 'firewatch', 'pyrograph', 'sumi', 'benday', 'fieldguide', 'topo', 'twoforks']
+  var html = ''
+  ;['naturalist', 'firewatch', 'twoforks', 'sumi'].forEach(function (l) { ['sunset', 'dusk', 'night'].forEach(function (t) { html += fig('fire-walk-' + l + '-' + t, NAMES[l] + ' · ' + t) }) })
+  document.getElementById('walk').innerHTML = html
+  document.getElementById('cf8').innerHTML = ALL.map(function (l) { return fig('cf8-' + l + '-076', NAMES[l]) }).join('')
+  document.getElementById('cv8').innerHTML = ALL.map(function (l) { return fig('cv8-' + l, NAMES[l]) }).join('')
+  ;['light', 'dark'].forEach(function (m) {
+    var h = ''
+    ;['naturalist', 'firewatch', 'twoforks'].forEach(function (l) { ['day', 'sunset', 'night'].forEach(function (t) { h += fig('canoe-' + l + '-' + t + '-' + m, NAMES[l] + ' · ' + t) }) })
+    document.getElementById('canoe-' + m).innerHTML = h
+  })
+  var k = 'twlt-campfire-canoe-review-theme'
+  function apply(v) {
+    var dark = v === 'dark' || (v === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.documentElement.dataset.pref = v
+    document.querySelectorAll('.toggle button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.v === v)) })
+  }
+  document.querySelectorAll('.toggle button').forEach(function (b) {
+    b.addEventListener('click', function () { try { localStorage.setItem(k, b.dataset.v) } catch (e) {} apply(b.dataset.v) })
+  })
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (document.documentElement.dataset.pref === 'system') apply('system') })
+  apply(document.documentElement.dataset.pref || 'system')
+</script>
+</body>
+</html>
