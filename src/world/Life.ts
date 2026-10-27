@@ -8,7 +8,7 @@ import { compose } from '../vendor/shader-library/core'
 import { slValue } from '../vendor/shader-library/noise/value'
 import { slHash } from '../vendor/shader-library/noise/hash'
 import { rng, smooth } from './rng'
-import { G, twUniforms, twLighting, twClouds, TW_VERT } from '../render/globals'
+import { G, twUniforms, twLighting, twClouds, TW_VERT, twClip } from '../render/globals'
 import type { Heightfield } from './Heightfield'
 
 const lib = compose(twUniforms, twLighting, twClouds, slValue, slHash)
@@ -38,6 +38,7 @@ void main() {
 const BIRD_FRAG = /* glsl */ `
 varying vec3 vWorld; varying vec3 vN;
 void main() {
+  ${twClip}
   vec3 v = normalize(cameraPosition - vWorld);
   vec3 col = twShade(vec3(0.03, 0.028, 0.026), normalize(vN), v, vWorld, 0.8, 1.0, 0.0, 0.3, 0.0, 1.0);
   gl_FragColor = vec4(col, 1.0);
@@ -79,7 +80,7 @@ void main() {
 const DEER_FRAG = /* glsl */ `
 varying vec3 vWorld; varying vec3 vN; varying float vPart; varying vec3 vLocal;
 void main() {
-  ${'if (uClipWater > 0.5 && vWorld.y < -0.05) discard;'}
+  ${twClip}
   vec3 n = normalize(vN);
   vec3 v = normalize(cameraPosition - vWorld);
   vec3 coat = vec3(0.20, 0.11, 0.055);
@@ -110,11 +111,13 @@ void main() {
 }
 `
 const FLY_FRAG = /* glsl */ `
+layout(location = 1) out highp vec4 twGB;
 varying float vGlow;
 void main() {
   vec2 d = gl_PointCoord - 0.5;
   float a = exp(-dot(d, d) * 18.0);
   gl_FragColor = vec4(vec3(1.0, 0.85, 0.3) * a * vGlow * 3.0, 1.0);
+  twGB = vec4(0.0); // zero alpha: blended, so the G-buffer under it is left as it was
 }
 `
 
@@ -141,6 +144,7 @@ void main() {
   float f = smoothstep(0.15, 0.8, shape * 1.4 + n * 0.8 - 0.6 - uv.y * 0.6);
   vec3 c = mix(vec3(1.0, 0.18, 0.02), vec3(1.0, 0.75, 0.3), smoothstep(0.3, 0.9, f));
   gl_FragColor = vec4(c * f * 9.0 * uFireOn, 1.0);
+  twGB = vec4(0.0);
 }
 `
 
@@ -173,6 +177,7 @@ void main() {
   vec3 lit = twAmbient(vec3(0.0, 1.0, 0.0)) * 0.55 + uSunColor * 0.06 * max(uSunDir.y, 0.0);
   lit += vec3(1.0, 0.4, 0.12) * uFireI * 0.012 * (1.0 - vAge) * (1.0 - vAge);
   gl_FragColor = vec4(lit * 0.7, a);
+  twGB = vec4(0.0);
 }
 `
 
@@ -219,7 +224,7 @@ export class Life {
     const mat = new THREE.ShaderMaterial({
       name: 'tw-birds',
       uniforms: Object.assign({}, G, { uFlock: { value: new THREE.Vector3(-60, 30, -420) } }),
-      vertexShader: TW_VERT + lib + BIRD_VERT, fragmentShader: lib + BIRD_FRAG, side: THREE.DoubleSide,
+      vertexShader: TW_VERT + lib + BIRD_VERT, fragmentShader: '#define TW_ID 80.0\n' + lib + BIRD_FRAG, side: THREE.DoubleSide,
     })
     this.add(g, mat, 'birds')
   }
@@ -270,7 +275,7 @@ export class Life {
     g.setAttribute('iDeer', new THREE.InstancedBufferAttribute(D, 4))
     g.setAttribute('iPhase', new THREE.InstancedBufferAttribute(ph, 1))
     g.instanceCount = herd
-    const mat = new THREE.ShaderMaterial({ name: 'tw-deer', uniforms: Object.assign({}, G), vertexShader: TW_VERT + lib + DEER_VERT, fragmentShader: lib + DEER_FRAG })
+    const mat = new THREE.ShaderMaterial({ name: 'tw-deer', uniforms: Object.assign({}, G), vertexShader: TW_VERT + lib + DEER_VERT, fragmentShader: '#define TW_ID 80.0\n' + lib + DEER_FRAG })
     this.add(g, mat, 'deer')
   }
 
@@ -340,6 +345,7 @@ export class Life {
           float glow = smoothstep(0.5, 0.9, n) * (1.0 - r) * (0.6 + 0.4 * sin(uTime * 3.0 + n * 12.0));
           vec3 lit = ash * (twAmbient(vec3(0.0, 1.0, 0.0)) + uSunColor * max(uSunDir.y, 0.0) * 0.3);
           gl_FragColor = vec4(lit + vec3(1.0, 0.3, 0.05) * glow * 4.0 * uFireOn, 1.0);
+          twGB = vec4(0.5, 1.0, 0.0, 60.0 / 255.0);
         }`,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     })
@@ -349,11 +355,13 @@ export class Life {
   /** fire and fireflies follow the light: lit from dusk until morning */
   update(timeOfDay: number, camera: THREE.PerspectiveCamera, pxHeight: number): void {
     // absolute in time of day: lit from dusk until morning, no accumulated easing
-    this.fireU.uFireOn.value = Math.max(1 - smooth(0.24, 0.29, timeOfDay), smooth(0.72, 0.77, timeOfDay))
+    // and held out while the valley is still rising out of its haze at boot (the camp clears last)
+    const risen = smooth(0.82, 1, G.uRise.value)
+    this.fireU.uFireOn.value = Math.max(1 - smooth(0.24, 0.29, timeOfDay), smooth(0.72, 0.77, timeOfDay)) * risen
     const t = G.uTime.value
     const flicker = 0.75 + 0.15 * Math.sin(t * 13.1) + 0.1 * Math.sin(t * 23.7 + 1.3) + 0.08 * Math.sin(t * 7.3)
     G.uFireI.value = this.fireU.uFireOn.value * flicker * 9
-    this.flyU.uFlyOn.value = Math.max(1 - smooth(0.19, 0.24, timeOfDay), smooth(0.75, 0.8, timeOfDay))
+    this.flyU.uFlyOn.value = Math.max(1 - smooth(0.19, 0.24, timeOfDay), smooth(0.75, 0.8, timeOfDay)) * risen
     this.flyU.uPx.value = pxHeight / Math.tan((camera.fov * Math.PI) / 360)
   }
 

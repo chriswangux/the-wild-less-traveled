@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wild Less Traveled — five shaders over seven looks · review 2026-10-27</title>
+<script>
+  (function () {
+    var m = localStorage.getItem('twlt-review-theme') || 'dark'
+    var t = m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m
+    document.documentElement.dataset.theme = t
+    document.documentElement.dataset.mode = m
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --raised: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #B8B0A6; --muted: #8E867C; --accent: #C8A064; --brand: #FFD166;
+    --good: #8FBF7F; --warn: #E0A458;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --raised: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --brand: #C89B30;
+    --good: #3F6E32; --warn: #8A5214;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); transition: background .3s ease, color .3s ease; }
+  body { margin: 0; font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 40px 32px 96px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--brand); font-size: 15px; letter-spacing: .02em; }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px; }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 64px 0 6px; }
+  h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+  p.lede { color: var(--text-2); max-width: 820px; margin: 0; }
+  .sub { color: var(--text-2); margin: 0 0 20px; max-width: 900px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+  .seg button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease; }
+  .seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  nav.toc a { color: var(--text-2); text-decoration: none; font-size: 13px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; transition: border-color .2s, color .2s; }
+  nav.toc a:hover { color: var(--text); border-color: var(--accent); }
+  figure { margin: 0; }
+  img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--surface); cursor: zoom-in; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card p { color: var(--text-2); margin: 0; font-size: 13.5px; }
+  .card .k { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  .ui { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ui .mobile { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 520px; }
+  .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+  .bar .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+  .matrix { display: grid; grid-template-columns: 96px repeat(9, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .matrix .colhd { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); text-align: center; }
+  .matrix .colhd small { display: block; color: var(--muted); letter-spacing: .04em; }
+  .matrix .rowlbl { font-size: 13px; color: var(--text-2); font-family: Georgia, serif; font-style: italic; }
+  .matrix img { border-radius: 4px; }
+  .focus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--text-2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; }
+  td.ok { color: var(--good); }
+  ul.notes { padding-left: 20px; color: var(--text-2); max-width: 980px; }
+  ul.notes li { margin: 6px 0; }
+  ul.notes b { color: var(--text); font-weight: 600; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); padding: 1px 6px; border-radius: 4px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(10, 9, 8, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
+  .lightbox.on { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 100%; max-height: calc(100% - 40px); width: auto; cursor: zoom-out; transform: scale(.98); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .lightbox.on img { transform: none; }
+  .lightbox p { color: #E8E2DA; font-size: 13px; margin: 0; }
+  @media (max-width: 1100px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .matrix { grid-template-columns: 70px repeat(9, minmax(0, 1fr)); gap: 3px; }
+  }
+  @media (max-width: 860px) {
+    .ui, .focus { grid-template-columns: 1fr; }
+    header { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">The Wild Less Traveled</div>
+      <h1>Five shaders over seven looks, drawn from the scene or the frame</h1>
+      <p class="lede">A global shader layer (<code>src/render/Shader.ts</code>) sits over every look as the last pass before the canvas. It is a self-contained port of chriswang.design’s shader layer: read, not imported. <b>3D</b> is the default: edges and tone bands come from a G-buffer (view depth, view normals and object ids) written by TWLT’s own terrain, forest, water and sky in the same pass as the colour. <b>2D</b> works from the finished frame alone. <b>Original</b> bypasses the layer entirely, so the look renders exactly as it did before. Captures are from <code>tools/shot.mjs</code> at 1200×750 with tier high, frozen at day (0.36) and night (0.95).</p>
+      <nav class="toc">
+        <a href="#shaders">The five shaders</a><a href="#ui">Picker</a><a href="#matrix">Matrix</a><a href="#focus">3D vs 2D</a><a href="#perf">Performance</a><a href="#fixes">What changed in review</a><a href="#notes">Known weaknesses</a>
+      </nav>
+    </div>
+    <div class="seg theme" role="group" aria-label="Theme">
+      <button data-mode="light">Light</button><button data-mode="dark">Dark</button><button data-mode="system">System</button>
+    </div>
+  </header>
+
+  <section id="shaders">
+    <h2>The five shaders</h2>
+    <p class="sub">There is a picker in the top chrome row, beside the moon and 2D/3D view switches. <code>S</code> / <code>Shift+S</code> cycles the shader and <code>G</code> toggles 3D and 2D. The URL params are <code>?shader=original|cel|pop|print|wash</code> and <code>?shaderMode=3d|2d</code>, and the choice persists in <code>twlt-shader</code> / <code>twlt-shader-mode</code>. Agents use <code>__twlt.shader()</code>, <code>setShader()</code>, <code>shaderMode()</code> and <code>setShaderMode()</code>; <code>info().shaderRoute</code> reports what is actually drawing (<code>bypass</code>, <code>3d</code>, <code>2d</code>, or <code>2d-fallback</code> without float MRT). Changing the shader crossfades over 250 ms.</p>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section id="ui">
+    <h2>Picker</h2>
+    <p class="sub">The picker is the version menu’s panel with a labelled button: a brush-nib glyph, the shader’s name, and a 3D/2D chip when it is not Original. Its rows are <code>menuitemradio</code>, and it supports arrows, Home/End and Esc back to the button; page shortcuts are swallowed while it is open. The open panel is an opaque card (not 60% glass), because it drops over the look picker, whose bright posters used to read through it.</p>
+    <div class="ui" id="uigrid"></div>
+  </section>
+
+  <section id="matrix">
+    <h2>Matrix</h2>
+    <p class="sub">Seven looks × Original plus four shaders × two modes. Click any frame for full size.</p>
+    <div class="bar">
+      <span class="lbl">Time</span>
+      <div class="seg" id="timeSeg" role="group" aria-label="Time"><button data-t="036">Day · 0.36</button><button data-t="095">Night · 0.95</button></div>
+    </div>
+    <div class="matrix" id="mgrid"></div>
+  </section>
+
+  <section id="focus">
+    <h2>3D vs 2D, one look at a time</h2>
+    <p class="sub">Original, then the same shader drawn from the scene and from the frame. In 3D the ink line follows real silhouettes and creases (ridges and the treeline against the lake), and the tone bands come from the scene’s normals, so they do not swim with texture. In 2D the bands and line come from luminance and colour edges, which is cheaper and looks more like a painting.</p>
+    <div class="bar">
+      <span class="lbl">Look</span><div class="seg" id="fLook" role="group" aria-label="Look"></div>
+    </div>
+    <div class="bar">
+      <span class="lbl">Shader</span><div class="seg" id="fShader" role="group" aria-label="Shader"></div>
+      <span class="lbl">Time</span><div class="seg" id="fTime" role="group" aria-label="Time"><button data-t="036">Day</button><button data-t="095">Night</button></div>
+    </div>
+    <div class="focus" id="fgrid"></div>
+  </section>
+
+  <section id="perf">
+    <h2>Performance</h2>
+    <p class="sub">All 126 captures held vsync in headless Chrome on this Mac: 59.9–60.3 fps, p50 frame time 16.2–17.6 ms, tier high at 1200×750. 3D adds about 5 draw calls (48–59 → 53–64), because the G-buffer is written by the existing world draws as an extra MRT attachment rather than by a second scene pass. Under adaptive quality the layer’s work passes (the wide blur and the edge pass) drop to 0.6× of the output resolution on the medium and low tiers, or once the governor scales the frame below 0.85. Pop and Off-Register hold each drawn frame at 12 and 30 fps, which also caps their cost.</p>
+    <table>
+      <thead><tr><th>Route</th><th>What it reads</th><th>Passes</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>bypass</td><td>—</td><td>0</td><td class="ok">Original: the look’s own output, unchanged. Round-tripping Original → Cel → Original is byte-identical to Original in the same state (SHA-1 of the canvas).</td></tr>
+        <tr><td>3d</td><td>colour + G-buffer (depth, normal, id)</td><td>wide blur + shader</td><td>Needs WebGL2 MRT + <code>EXT_color_buffer_float</code>; otherwise it falls back to 2D and reports <code>2d-fallback</code>.</td></tr>
+        <tr><td>2d</td><td>colour</td><td>wide blur + edge + shader</td><td>Ported from the stable v2 layer, retuned to read the look’s flattened frame.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="fixes">
+    <h2>What changed in review</h2>
+    <ul class="notes">
+      <li><b>The picker did not open on click.</b> The picker root stores the current shader and mode as <code>data-shader</code> / <code>data-mode</code>, and the menu’s delegated click handler matched <code>closest('[data-shader],[data-mode]')</code>. That matched the root for a click on the button, so it re-applied the current shader and closed the menu it had just opened. The handler is now scoped to the menu’s own rows and mode buttons. A real-mouse probe now drives all nine shader × mode combinations with zero console errors.</li>
+      <li><b>Monochrome looks went lavender.</b> The violet terminator in Cel, Pop’s shade and dots, and Ink &amp; Wash’s night body are tints. They now pass through <code>tintK()</code>, scaled by the look’s saturation (<code>grade.sat</code>), so Sumi and Pyrograph stay neutral and sepia.</li>
+      <li><b>Paper looks were treated as dark stock at night.</b> Sumi and Pyrograph are marked <code>stock: 'paper'</code>; the layer’s darkness term is scaled down by it, so the paper stays light after dark and Wash 2D no longer drags horizontal streaks across it.</li>
+      <li><b>The moon bled into a banded plate in Cel/Pop 2D.</b> The dark-region flattening mixed each pixel toward a wide neighbourhood, and next to the cinematic moon that neighbourhood is bright. The mix is now gated by <code>kin(L, mid)</code>, which measures how alike the pixel and its neighbourhood are.</li>
+      <li><b>Original drifted between frozen captures.</b> The grain and dither seed kept advancing while the time was frozen. It is now pinned along with the clock and camera.</li>
+    </ul>
+  </section>
+
+  <section id="notes">
+    <h2>Known weaknesses</h2>
+    <ul class="notes">
+      <li><b>Survey (Topo) Cel/Pop 2D at night still band the moon’s corona</b> into a soft lighter field around the disc; much smaller than before, but visible.</li>
+      <li><b>Ink &amp; Wash 2D at night drags streaks</b> across the sky on the dark looks (Naturalist, Lookout, Field Guide). This is the v2 layer’s dry brush, inherited; 3D Wash has none. By day 2D Wash is subtle.</li>
+      <li><b>Sumi Pop 2D is pale</b>: the dots and hatching thin out on rice paper and the valley floor goes to a flat light field.</li>
+      <li><b>Pyrograph Cel/Pop 2D at night flatten</b> to a large brown field; the burned-in look has little tonal range left to band.</li>
+      <li><b>Pyrograph’s title is hard to read over its pale sky</b>, even in Original. This was already true before the shader layer, which does not add contrast.</li>
+      <li><b>GPU headroom is unknown.</b> Everything is vsync-bound at 16.7 ms here; the adaptive tier never needed to step down.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="lightbox" id="lb"><img alt=""><p></p></div>
+
+<script>
+  var LOOKS = [['naturalist', 'Naturalist'], ['firewatch', 'Lookout'], ['pyrograph', 'Pyrograph'], ['sumi', 'Sumi'], ['benday', 'Ben-Day'], ['fieldguide', 'Field Guide'], ['topo', 'Survey']]
+  var SHADERS = [
+    ['original', 'Original', 'the look as it was painted', 'bypass: no pass at all'],
+    ['cel', 'Cel', 'flat tone steps, a violet terminator, a crisp ink line', '3D: bands from N·L against the look’s own tone'],
+    ['pop', 'Pop', 'Ben-Day dots, hand hatching, a boiling line on twos', 'held at 12 fps, like hand-drawn animation'],
+    ['print', 'Off-Register', 'four-colour process, each plate laid a little off', 'held at 30 fps; CMYK inks are never tinted'],
+    ['wash', 'Ink & Wash', 'transparent glazes on paper; gouache after dark', '3D: pigment pools along creases from the normals'],
+  ]
+  var TAGS = [['original', 'Original', '']]
+  SHADERS.slice(1).forEach(function (s) { TAGS.push([s[0] + '3d', s[1], '3D'], [s[0] + '2d', s[1], '2D']) })
+  var UI = [['light-closed', 'Light · closed'], ['dark-closed', 'Dark · closed'], ['light-hover', 'Light · hover'], ['dark-hover', 'Dark · hover'], ['light-open', 'Light · open'], ['dark-open', 'Dark · open']]
+  var src = function (l, t, k) { return 'shaders/' + l + '-' + t + '-' + k + '.webp' }
+  var fig = function (s, cap) { return '<figure><img loading="lazy" src="' + s + '" alt="' + cap + '"><figcaption>' + cap + '</figcaption></figure>' }
+
+  document.getElementById('cards').innerHTML = SHADERS.map(function (s) {
+    return '<div class="card"><h3>' + s[1] + '</h3><p>' + s[2] + '</p><p class="k">' + s[3] + '</p></div>'
+  }).join('')
+  document.getElementById('uigrid').innerHTML = UI.map(function (u) { return fig('shaders/ui-' + u[0] + '.webp', u[1]) }).join('') +
+    '<div class="mobile">' + fig('shaders/ui-mobile-closed.webp', 'Mobile 390×844 · closed') + fig('shaders/ui-mobile-open.webp', 'Mobile · open') + '</div>'
+
+  var state = { t: '036', look: 'naturalist', shader: 'cel', ft: '036' }
+  function press(id, attr, v) { document.querySelectorAll('#' + id + ' button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset[attr] === v)) }) }
+  function drawMatrix() {
+    press('timeSeg', 't', state.t)
+    document.getElementById('mgrid').innerHTML = '<span></span>' + TAGS.map(function (k) { return '<span class="colhd">' + k[1] + '<small>' + (k[2] || '&nbsp;') + '</small></span>' }).join('') +
+      LOOKS.map(function (l) {
+        return '<span class="rowlbl">' + l[1] + '</span>' + TAGS.map(function (k) {
+          return '<img loading="lazy" src="' + src(l[0], state.t, k[0]) + '" alt="' + l[1] + ' — ' + k[1] + ' ' + k[2] + (state.t === '036' ? ', day' : ', night') + '">'
+        }).join('')
+      }).join('')
+  }
+  function drawFocus() {
+    press('fLook', 'l', state.look); press('fShader', 's', state.shader); press('fTime', 't', state.ft)
+    var L = LOOKS.find(function (l) { return l[0] === state.look })[1], S = SHADERS.find(function (s) { return s[0] === state.shader })[1]
+    document.getElementById('fgrid').innerHTML = fig(src(state.look, state.ft, 'original'), L + ' — Original') +
+      fig(src(state.look, state.ft, state.shader + '3d'), L + ' — ' + S + ' · 3D (scene)') + fig(src(state.look, state.ft, state.shader + '2d'), L + ' — ' + S + ' · 2D (frame)')
+  }
+  document.getElementById('fLook').innerHTML = LOOKS.map(function (l) { return '<button data-l="' + l[0] + '">' + l[1] + '</button>' }).join('')
+  document.getElementById('fShader').innerHTML = SHADERS.slice(1).map(function (s) { return '<button data-s="' + s[0] + '">' + s[1] + '</button>' }).join('')
+  document.getElementById('timeSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.t = b.dataset.t; drawMatrix() } })
+  document.getElementById('fLook').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.look = b.dataset.l; drawFocus() } })
+  document.getElementById('fShader').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.shader = b.dataset.s; drawFocus() } })
+  document.getElementById('fTime').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { state.ft = b.dataset.t; drawFocus() } })
+  drawMatrix(); drawFocus()
+
+  var lb = document.getElementById('lb'), lbImg = lb.querySelector('img'), lbCap = lb.querySelector('p')
+  document.addEventListener('click', function (e) {
+    if (e.target.tagName === 'IMG' && !lb.contains(e.target)) { lbImg.src = e.target.src; lbImg.alt = e.target.alt; lbCap.textContent = e.target.alt; lb.classList.add('on') }
+    else if (lb.contains(e.target)) lb.classList.remove('on')
+  })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on') })
+
+  var root = document.documentElement, mq = matchMedia('(prefers-color-scheme: light)')
+  function apply(mode) {
+    root.dataset.mode = mode
+    root.dataset.theme = mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode
+    document.querySelectorAll('.theme button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)) })
+  }
+  document.querySelectorAll('.theme button').forEach(function (b) {
+    b.addEventListener('click', function () { localStorage.setItem('twlt-review-theme', b.dataset.mode); apply(b.dataset.mode) })
+  })
+  mq.addEventListener('change', function () { if (root.dataset.mode === 'system') apply('system') })
+  apply(root.dataset.mode)
+</script>
+</body>
+</html>

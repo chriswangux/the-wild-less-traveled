@@ -5,7 +5,8 @@
  * Three scenes share the same objects through visibility, never copies:
  *   - main: terrain + forest + ground + life
  *   - mirror (the lake's planar reflection): terrain + the cheap reflect groups
- *   - shadow: terrain + forest + ground depth-only meshes
+ *   - shadow: forest + ground depth-only meshes (the land shadows itself through `TerrainShadow`,
+ *     a horizon map marched in the field, so grazing light never stair-steps across the slopes)
  */
 import * as THREE from 'three'
 import { G } from './globals'
@@ -14,9 +15,12 @@ import { Terrain } from '../world/Terrain'
 import { Forest } from '../world/Forest'
 import { Ground } from '../world/Ground'
 import { Life } from '../world/Life'
+import { TerrainShadow } from './TerrainShadow'
+import { FarRanges } from '../world/FarRanges'
 import { buildSpecies } from '../world/TreeGen'
-import type { BakeRequest, BakeResult } from '../world/bake/terrain.worker'
-import type { Tier } from './tiers'
+import type { BakeRequest, BakeResult, Trail } from '../world/bake/terrain.worker'
+import { TIERS, type Tier } from './tiers'
+import type { LodGeom } from './Lod'
 
 export interface BakeSpec { res: number; eRes: number; droplets: number; treeSpacing: number }
 
@@ -38,26 +42,48 @@ export class World {
   readonly forest: Forest
   readonly ground: Ground
   readonly life: Life
+  readonly landShadow: TerrainShadow
+  readonly far: FarRanges
   readonly fire: THREE.Vector3
   readonly meadow: [number, number, number]
   readonly bakeMs: BakeResult['ms']
+  /** the baked trees and rocks (8 floats each), for the camera's trunk and boulder collision */
+  readonly trees: Float32Array
+  readonly rocks: Float32Array
+  /** the hiking trails (trails.ts): named centrelines on the carved ground */
+  readonly trails: Trail[]
+  private readonly trailTex: THREE.DataTexture
 
-  constructor(renderer: THREE.WebGLRenderer, b: BakeResult, readonly seed: number, tier: Tier) {
+  constructor(renderer: THREE.WebGLRenderer, b: BakeResult, readonly seed: number, tier: Tier, geom: LodGeom) {
     this.bakeMs = b.ms
+    this.trees = b.trees
+    this.rocks = b.rocks
     this.hf = new Heightfield(b)
     G.tHeight.value = this.hf.texture
     G.tEco.value = this.hf.ecoTexture
     G.uWorld.value = this.hf.world
-    this.terrain = new Terrain(this.hf, tier.lod)
-    this.forest = new Forest(renderer, buildSpecies(seed), b.trees, { nearRadius: tier.treeNear, band: 14, msaa: false })
-    this.ground = new Ground(this.hf, b.rocks, b.logs, b.ferns, { grassGrid: tier.grassGrid, grassCell: 0.25, msaa: false, propRadius: tier.propRadius })
+    G.tAO.value = this.hf.aoTexture
+    this.trails = b.trails
+    const [tw, th] = b.trailMaskSize
+    this.trailTex = new THREE.DataTexture(b.trailMask as Uint8Array<ArrayBuffer>, tw, th, THREE.RedFormat, THREE.UnsignedByteType)
+    this.trailTex.minFilter = this.trailTex.magFilter = THREE.LinearFilter
+    this.trailTex.needsUpdate = true
+    G.tTrail.value = this.trailTex
+    G.uTrailRect.value.set(...b.trailRect)
+    this.landShadow = new TerrainShadow(renderer, this.hf, tier.shadow >= 2048 ? 1024 : 512)
+    this.far = new FarRanges(seed)
+    this.terrain = new Terrain(this.hf, geom.lod)
+    this.forest = new Forest(renderer, buildSpecies(seed), b.trees, { nearRadius: geom.treeNear, band: 14, msaa: false })
+    // grass and props are allocated at the richest tier, so a level change only redraws less of them
+    this.ground = new Ground(this.hf, b.rocks, b.logs, b.ferns, { grassGrid: TIERS.ultra.grassGrid, grassCell: 0.25, msaa: false, propRadius: TIERS.ultra.propRadius })
+    this.ground.setDetail(geom.grassGrid, geom.propRadius)
     this.life = new Life(this.hf, b.meadow, b.fire, seed)
     this.fire = new THREE.Vector3(...b.fire)
     this.meadow = b.meadow
     G.uFirePos.value.copy(this.fire)
 
-    this.scene.add(this.terrain.mesh, this.forest.group, this.forest.reflectGroup, this.ground.group, this.ground.reflectGroup, this.life.group)
-    this.shadowScene.add(this.terrain.shadowMesh, this.forest.shadowGroup, this.ground.shadowGroup)
+    this.scene.add(this.terrain.mesh, this.forest.group, this.forest.reflectGroup, this.ground.group, this.ground.reflectGroup, this.life.group, this.far.mesh)
+    this.shadowScene.add(this.forest.shadowGroup, this.ground.shadowGroup)
     this.scene.matrixWorldAutoUpdate = true
     this.setPass('main')
   }
@@ -77,6 +103,11 @@ export class World {
     this.terrain.setPass(main)
   }
 
+  /** march the land's own shadow toward whichever light is up (cheap no-op while it holds still) */
+  updateLight(renderer: THREE.WebGLRenderer, light: THREE.Vector3): void {
+    this.landShadow.update(renderer, light)
+  }
+
   update(camera: THREE.PerspectiveCamera, timeOfDay: number, pxHeight: number): void {
     this.terrain.update(camera)
     this.forest.update(camera)
@@ -84,8 +115,11 @@ export class World {
     this.life.update(timeOfDay, camera, pxHeight)
   }
 
-  setTier(tier: Tier): void {
-    this.forest.setNearRadius(tier.treeNear)
+  /** a level of detail (Lod.ts): terrain reach, real-tree radius, grass patch and prop reach */
+  applyLod(geom: LodGeom): void {
+    this.terrain.setLodScale(geom.lod)
+    this.forest.setNearRadius(geom.treeNear)
+    this.ground.setDetail(geom.grassGrid, geom.propRadius)
   }
 
   dispose(): void {
@@ -93,7 +127,10 @@ export class World {
     this.forest.dispose()
     this.ground.dispose()
     this.life.dispose()
+    this.landShadow.dispose()
+    this.far.dispose()
     this.hf.dispose()
+    this.trailTex.dispose()
     this.scene.clear()
     this.shadowScene.clear()
   }

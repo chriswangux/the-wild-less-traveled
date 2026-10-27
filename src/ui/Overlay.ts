@@ -1,4 +1,5 @@
 import { DayNightCycle } from '../scene/DayNightCycle'
+import { mountVersionMenu } from './VersionMenu'
 
 export class Overlay {
   private container: HTMLElement
@@ -16,9 +17,12 @@ export class Overlay {
     this.container.innerHTML = `
       <div class="brand-title">The Wild Less Traveled</div>
 
-      <div class="view-toggle" id="view-toggle">
-        <button class="view-toggle__btn view-toggle__btn--active" data-view="3d">3D</button>
-        <button class="view-toggle__btn" data-view="2d">2D</button>
+      <div class="chrome-top" id="chrome-top">
+        <div id="version-menu"></div>
+        <div class="view-toggle" id="view-toggle">
+          <button class="view-toggle__btn view-toggle__btn--active" data-view="3d">3D</button>
+          <button class="view-toggle__btn" data-view="2d">2D</button>
+        </div>
       </div>
 
       <div class="time-scrubber" id="time-scrubber">
@@ -34,6 +38,8 @@ export class Overlay {
         <p class="site-footer__credit">Directed by Chris Wang<br>Made by Claude Code</p>
       </footer>
     `
+
+    mountVersionMenu(this.container.querySelector<HTMLElement>('#version-menu')!, 'v2', './')
 
     // View toggle
     const viewToggle = this.container.querySelector('#view-toggle')!
@@ -99,6 +105,12 @@ export class Overlay {
       this.onTimeOverride(null)
       this.timeLabel.classList.remove('visible')
     })
+  }
+
+  /** a control for the top chrome row, placed just left of the 2D/3D switch */
+  addTopControl(el: HTMLElement): void {
+    const view = this.container.querySelector('#view-toggle')!
+    view.parentElement!.insertBefore(el, view)
   }
 
   update(cycle: DayNightCycle) {

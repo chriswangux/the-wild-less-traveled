@@ -36,9 +36,12 @@ void main() {
   float clump = slValueNoise2(xz * 0.13 + 3.0);
   float meadow = (1.0 - smoothstep(0.25, 0.75, eco.a) * 0.85) * smoothstep(0.7, 1.6, y0) * (1.0 - smoothstep(0.3, 0.55, slope)) * (1.0 - smoothstep(220.0, 360.0, y0));
   float keep = step(slHash12(cell + 7.7), meadow * (0.45 + 0.75 * clump));
+  // trails: bare on the tread, short and sparse on the trampled edge
+  float trD = twTrail(xz);
+  keep *= step(slHash12(cell + 3.1), smoothstep(0.55, 1.7, trD));
   float dist = distance(cameraPosition.xz, xz);
   float edge = 1.0 - smoothstep(uRadius * 0.55, uRadius, dist);
-  float hgt = (0.22 + 0.5 * h.y) * (0.55 + 0.9 * clump) * (0.7 + 0.6 * eco.b) * keep * edge;
+  float hgt = (0.22 + 0.5 * h.y) * (0.55 + 0.9 * clump) * (0.7 + 0.6 * eco.b) * keep * edge * mix(0.45, 1.0, smoothstep(0.6, 2.8, trD));
   // blades
   float ang = h.x * 6.2831853 + clump * 3.0;
   vec3 facing = vec3(cos(ang), 0.0, sin(ang));
@@ -253,6 +256,9 @@ export class Ground {
   private readonly disposables: { dispose(): void }[] = []
   private readonly grassU = { uCenter: { value: new THREE.Vector2() }, uCell: { value: 0.25 }, uGrid: { value: 384 }, uRadius: { value: 48 } }
   readonly grassBlades: number
+  private grass!: THREE.Mesh
+  private readonly grassCell: number
+  private readonly props: { fadeR: { value: number }; k: number; meshes: THREE.Mesh[] }[] = []
 
   constructor(hf: Heightfield, rocks: Float32Array, logs: Float32Array, ferns: Float32Array, opts: GroundOptions) {
     // ── grass ──
@@ -283,7 +289,9 @@ export class Ground {
       side: THREE.DoubleSide,
       defines: { TW_TAPS: 4 },
     })
+    this.grassCell = opts.grassCell
     const grass = new THREE.Mesh(blade, grassMat)
+    this.grass = grass
     grass.frustumCulled = false
     grass.name = 'grass'
     this.group.add(grass)
@@ -310,7 +318,7 @@ export class Ground {
         name: `tw-${name}`,
         uniforms: Object.assign({}, G, own),
         vertexShader: TW_VERT + plib + PROP_VERT,
-        fragmentShader: plib + PROP_FRAG,
+        fragmentShader: '#define TW_ID 60.0\n' + plib + PROP_FRAG,
         side: kind === 1 ? THREE.DoubleSide : THREE.FrontSide,
         alphaToCoverage: kind === 1 && opts.msaa,
       })
@@ -318,17 +326,21 @@ export class Ground {
       m.frustumCulled = false
       m.name = name
       this.group.add(m)
+      const rec = { fadeR: own.uFadeR, k: fadeR / opts.propRadius, meshes: [m] }
+      this.props.push(rec)
       this.disposables.push(g, mat, geo)
       if (castShadow) {
         const dm = new THREE.ShaderMaterial({ uniforms: Object.assign({}, G, own), vertexShader: TW_VERT + plib + PROP_VERT, fragmentShader: PROP_DEPTH_FRAG, colorWrite: false })
         const sm = new THREE.Mesh(g, dm)
         sm.frustumCulled = false
+        rec.meshes.push(sm)
         this.shadowGroup.add(sm)
         this.disposables.push(dm)
       }
       if (reflect) {
         const rm = new THREE.Mesh(g, mat)
         rm.frustumCulled = false
+        rec.meshes.push(rm)
         this.reflectGroup.add(rm)
       }
     }
@@ -346,6 +358,24 @@ export class Ground {
       (o) => [[logs[o], logs[o + 1] + logs[o + 5] * 0.5, logs[o + 2], 1], [logs[o + 4], logs[o + 3], logs[o + 5], (o * 0.618) % 1]],
       opts.propRadius * 1.5, true, false, 'logs')
     void hf
+  }
+
+  /**
+   * Draw a smaller grass patch and a shorter prop reach without rebuilding anything: the blades are
+   * placed from gl_InstanceID on a uGrid × uGrid lattice and their seeds are a fixed prefix, so any
+   * grid up to the allocated one draws the same grass a world built at that grid would.
+   */
+  setDetail(grassGrid: number, propRadius: number): void {
+    const g = Math.min(Math.max(0, Math.round(grassGrid)), Math.round(Math.sqrt(this.grassBlades)))
+    const geo = this.grass.geometry as THREE.InstancedBufferGeometry
+    geo.instanceCount = g * g
+    this.grass.visible = g > 0
+    this.grassU.uGrid.value = Math.max(g, 1)
+    this.grassU.uRadius.value = g * this.grassCell * 0.5
+    for (const p of this.props) {
+      p.fadeR.value = Math.max(1, p.k * propRadius)
+      for (const m of p.meshes) m.visible = propRadius > 0
+    }
   }
 
   update(camera: THREE.Camera): void {

@@ -28,7 +28,8 @@ html, body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  /* the look's own air at boot time (set inline in index.html), so the first paint is the sky, not black */
+  background: var(--twlt-first, #000);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
@@ -46,6 +47,10 @@ html, body {
   opacity: 0;
   pointer-events: none;
 }
+
+/* held back until the engine has drawn its first sky frame; until then the page is the look's sky colour */
+html.is-first-paint #canvas { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #canvas { transition: none; } }
 
 #overlay {
   position: fixed;
@@ -187,8 +192,9 @@ html, body {
 
 /* Fade in */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  /* the individual translate property, so the title's boot transform (is-booting) still applies */
+  from { opacity: 0; translate: 0 8px; }
+  to { opacity: 1; translate: 0 0; }
 }
 
 .brand-title,
@@ -535,13 +541,26 @@ html, body {
   letter-spacing: 0.05em;
 }
 
-/* ─── View Toggle (2D / 3D) ─── */
-.view-toggle {
+/* ─── Top chrome row: version menu · moon · 2D/3D, right-aligned, 8px apart, one height ─── */
+.chrome-top {
+  --chrome-h: 28px;
   position: fixed;
   top: 32px;
   right: 32px;
-  z-index: 20;
+  z-index: 22;
   display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  animation: fadeIn 2s ease 1.5s both;
+}
+
+/* ─── Segmented switches (2D / 3D, Moon) ─── */
+.view-toggle,
+.seg-toggle {
+  height: var(--chrome-h);
+  display: flex;
+  align-items: stretch;
   gap: 0;
   border-radius: 8px;
   border: 1px solid rgba(var(--ink), 0.12);
@@ -549,29 +568,35 @@ html, body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   overflow: hidden;
-  opacity: 0;
-  animation: fadeIn 2s ease 1.5s both;
   pointer-events: all;
 }
-
+.seg-toggle__glyph {
+  display: grid; place-items: center; padding: 0 2px 0 9px;
+  color: var(--twlt-accent); cursor: pointer;
+}
+.seg-toggle__btn,
 .view-toggle__btn {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 300;
   font-size: 10px;
   letter-spacing: 0.08em;
-  padding: 6px 12px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
   border: none;
   background: transparent;
-  color: rgba(var(--ink), 0.35);
+  color: rgba(var(--ink), 0.6);
   cursor: pointer;
   transition: all 0.25s ease;
   user-select: none;
 }
 
+.seg-toggle__btn:hover,
 .view-toggle__btn:hover {
-  color: rgba(var(--ink), 0.6);
+  color: rgba(var(--ink), 0.85);
 }
 
+.seg-toggle__btn.is-active,
 .view-toggle__btn--active {
   background: rgba(var(--ink), 0.1);
   color: rgba(var(--ink), 0.85);
@@ -588,9 +613,12 @@ html, body {
 :root[data-mode='light'] .cp-btn--wide,
 :root[data-mode='light'] .cp-hint,
 :root[data-mode='light'] .controls-toggle,
-:root[data-mode='light'] .view-toggle__btn { color: #4A4A4A; }
+:root[data-mode='light'] .view-toggle__btn,
+:root[data-mode='light'] .seg-toggle__btn { color: #4A4A4A; }
+:root[data-mode='light'] .seg-toggle__glyph { color: #8A6820; }
 :root[data-mode='light'] .cp-pill--active,
-:root[data-mode='light'] .view-toggle__btn--active { color: #2A2420; }
+:root[data-mode='light'] .view-toggle__btn--active,
+:root[data-mode='light'] .seg-toggle__btn.is-active { color: #2A2420; }
 :root[data-mode='light'] .cp-clock text { fill: #4A4A4A; }
 
 /* ─── Look picker: a column of poster windows onto the same valley ─── */
@@ -697,27 +725,49 @@ html, body {
 html.is-regenerating .look-picker { opacity: 0.4; }
 html[data-view='2d'] .look-picker { opacity: 0; pointer-events: none; }
 
-/* ─── Boot veil: holds a finished poster until the first clean frame, then dissolves ─── */
-.boot-veil {
+/* ─── Boot: the valley rises out of its own haze in the scene (Engine uRise). On the scene, no scrim:
+   the wordmark starts centred over the bank and glides home; a hairline and one line track the bake ─── */
+.brand-title { transition: color 1.5s ease, transform 1.8s cubic-bezier(0.22, 0.8, 0.2, 1); transform-origin: 50% 50%; }
+html.is-booting .brand-title {
+  transform: translate(var(--boot-dx, 0), var(--boot-dy, 0)) scale(var(--boot-s, 1));
+  /* over a pale haze the gold needs its own shade: a soft dusk around the letters, not a scrim */
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 22px rgba(18, 14, 10, 0.55), 0 0 60px rgba(18, 14, 10, 0.3);
+}
+.brand-title { transition: color 1.5s ease, transform 1.8s cubic-bezier(0.22, 0.8, 0.2, 1), text-shadow 1.8s ease; }
+.brand-subtitle { transition: opacity 0.9s ease 0.9s; }
+html.is-booting .brand-subtitle { opacity: 0; transition: none; }
+.boot-cue {
+  position: absolute; left: 50%; top: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 9px;
+  pointer-events: none; user-select: none; transition: opacity 0.8s ease;
+}
+.boot-cue__line { position: relative; width: 132px; height: 1px; background: rgba(232, 220, 200, 0.22); overflow: hidden; }
+.boot-cue__fill { position: absolute; inset: 0; background: #C8A064; transform: scaleX(0); transform-origin: left center; transition: transform 0.3s linear; }
+.boot-cue__label {
+  font-family: 'JetBrains Mono', monospace; font-weight: 400; font-size: 10px;
+  letter-spacing: 0.18em; text-transform: uppercase; color: rgba(240, 232, 218, 0.86);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 14px rgba(0, 0, 0, 0.45);
+}
+html:not(.is-booting) .boot-cue { opacity: 0; }
+.boot-cue--done { opacity: 0; }
+
+/* ─── Fallbacks only (no WebGL 2, a lost context, a failed build): the last poster and a reason ─── */
+.twlt-fallback {
   position: fixed; inset: 0; z-index: 50;
   display: grid; place-items: center;
   background: #0E0D0C var(--poster) center / cover no-repeat;
-  transition: opacity 1.1s ease, visibility 0s linear 1.1s;
 }
-.boot-veil::before { content: ''; position: absolute; inset: 0; background: rgba(10, 9, 8, 0.38); }
-.boot-veil__inner { position: relative; text-align: center; user-select: none; }
-.boot-veil__title { font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 30px; color: #C8A064; text-shadow: 0 2px 24px rgba(0,0,0,0.6); }
-.boot-veil__status {
+.twlt-fallback::before { content: ''; position: absolute; inset: 0; background: rgba(10, 9, 8, 0.38); }
+.twlt-fallback__inner { position: relative; text-align: center; user-select: none; padding: 0 24px; }
+.twlt-fallback__title { font-family: 'Playfair Display', Georgia, serif; font-style: italic; font-size: 30px; color: #C8A064; text-shadow: 0 2px 24px rgba(0,0,0,0.6); }
+.twlt-fallback__status {
   margin-top: 10px; font-family: 'JetBrains Mono', monospace; font-weight: 300; font-size: 10px;
-  letter-spacing: 0.16em; text-transform: uppercase; color: rgba(232, 220, 200, 0.72);
+  letter-spacing: 0.16em; text-transform: uppercase; color: rgba(232, 220, 200, 0.82);
 }
-.boot-veil:not(.boot-veil--fallback) .boot-veil__status::after { content: '…'; animation: veilPulse 1.6s ease-in-out infinite; }
-@keyframes veilPulse { 50% { opacity: 0.2; } }
-.boot-veil--gone { opacity: 0; visibility: hidden; pointer-events: none; }
 
 @media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
   .look-picker {
-    top: auto; bottom: 70px; right: 50%; transform: translateX(50%); margin: 0; max-height: none; animation: none;
+    top: auto; bottom: 84px; right: 50%; transform: translateX(50%); margin: 0; max-height: none; animation: none;
     width: min(92vw, 560px); padding: 8px;
   }
   .look-picker__tiles { flex-direction: row; overflow-x: auto; scrollbar-width: none; }
@@ -726,7 +776,129 @@ html[data-view='2d'] .look-picker { opacity: 0; pointer-events: none; }
   .look-tile__name { left: 6px; bottom: 4px; font-size: 11px; }
   .look-tile__num { display: none; }
   .look-picker__caption { min-height: 0; }
+  /* the top chrome row takes the first line; the brand drops beneath it */
+  .chrome-top { top: 16px; right: 16px; }
+  .chrome-top .vm-menu { right: auto; left: 0; transform-origin: top left; }
+  .brand-title { top: 62px; left: 20px; font-size: 26px; }
+  .brand-subtitle { top: 98px; left: 22px; }
+  /* the centred time label ran into the credit line on a phone; park it beside the controls button */
+  .site-footer { left: 20px; bottom: 22px; }
+  .time-label { left: auto; right: 76px; transform: none; bottom: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .look-tile, .look-tile__poster, .boot-veil { transition: none; }
+  .look-tile, .look-tile__poster, .brand-title, .brand-subtitle, .boot-cue, .boot-cue__fill { transition: none; }
+}
+
+/* ─── Camera rail (src/ui/CameraRail.ts): the left edge, mirroring the look picker on the right.
+   It owns the band between the title block (ends ~100px) and the footer (starts ~bottom 100px), so
+   it never sits on text; a window too short for the band scrolls it. It sleeps to a hairline after
+   2.6 s idle (Look Dev's rule). No backdrop-filter — a blur over the live canvas can show stale
+   frames — so the card is a denser paper instead. Controller, tooltip, markers, sheet:
+   src/ui/camera-v2.css. ─── */
+.camera-rail {
+  position: fixed;
+  left: 20px;
+  top: 128px;
+  bottom: 112px;
+  height: fit-content;
+  max-height: calc(100vh - 240px);
+  margin: auto 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  width: 40px;
+  overflow: hidden;
+  border-radius: calc(var(--twlt-radius) + 4px);
+  border: 1px solid rgba(var(--ink), 0.12);
+  background: rgba(var(--paper), 0.84);
+  color: var(--twlt-text);
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 300;
+  font-size: var(--twlt-ui-size);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  opacity: 0;
+  translate: -8px 0;
+  transition: width 0.28s cubic-bezier(0.22, 0.8, 0.2, 1), opacity 0.6s ease, translate 0.6s cubic-bezier(0.22, 0.8, 0.2, 1);
+  box-sizing: border-box;
+}
+.camera-rail.is-in { opacity: 1; translate: 0 0; }
+.camera-rail:hover, .camera-rail:focus-within { width: 196px; }
+.camera-rail.is-asleep { opacity: 0; translate: -56px 0; pointer-events: none; }
+html.is-booting .camera-rail { opacity: 0; pointer-events: none; }
+html[data-view='2d'] .camera-rail .cam-group:not(:last-child),
+html[data-view='2d'] .camera-rail .cam-sep { display: none; }
+.cam-group { display: flex; flex-direction: column; gap: 2px; }
+.cam-sep { height: 1px; margin: 3px 4px; background: rgba(var(--ink), 0.12); flex: none; }
+.cam-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--cam-row, 26px);
+  width: 100%;
+  padding: 0 0 0 5px;
+  border-radius: var(--twlt-radius);
+  cursor: pointer;
+  color: rgba(var(--ink), 0.78);
+  white-space: nowrap;
+  transition: background var(--twlt-speed) ease, color var(--twlt-speed) ease;
+  flex: none;
+}
+.cam-btn:hover { background: rgba(var(--ink), 0.08); color: var(--twlt-text); }
+.cam-btn:focus-visible { outline: 1px solid var(--twlt-accent); outline-offset: -1px; }
+.cam-btn[aria-checked='true'], .cam-btn[aria-pressed='true'] { background: rgba(var(--ink), 0.12); color: var(--twlt-accent); }
+.cam-btn:disabled { cursor: default; color: rgba(var(--ink), 0.38); background: none; }
+.cam-ico { display: grid; place-items: center; width: 18px; height: 18px; flex: none; }
+.cam-glyph { display: grid; place-items: center; }
+.cam-label { flex: 1; min-width: 0; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0; transition: opacity 0.2s ease; }
+.cam-label b { font-weight: 400; color: var(--twlt-accent); }
+/* Detail carries its value on a second, smaller line so the label never outgrows the rail */
+.cam-lod .cam-label { display: flex; flex-direction: column; line-height: 1.15; }
+.cam-lod .cam-label b { font-size: 8.5px; letter-spacing: 0.06em; overflow: hidden; text-overflow: ellipsis; }
+.cam-btn kbd {
+  font: inherit; font-size: 9px; margin-right: 6px; padding: 1px 4px; border-radius: 3px;
+  border: 1px solid rgba(var(--ink), 0.18); color: rgba(var(--ink), 0.7); opacity: 0; transition: opacity 0.2s ease;
+}
+.camera-rail:hover .cam-label, .camera-rail:focus-within .cam-label,
+.camera-rail:hover kbd, .camera-rail:focus-within kbd { opacity: 1; }
+.cam-pips { display: grid; grid-template-columns: repeat(2, 6px); gap: 3px; }
+.cam-pips i { width: 6px; height: 6px; border-radius: 1.5px; background: rgba(var(--ink), 0.2); transition: background var(--twlt-speed) ease; }
+.cam-pips i.on { background: var(--twlt-accent); }
+.camera-rail.is-generating .cam-regen .cam-ico { animation: cam-spin 1.4s linear infinite; }
+@keyframes cam-spin { to { rotate: 360deg; } }
+.cam-handle {
+  position: fixed; left: 0; top: 50%; width: 3px; height: 72px; margin-top: -36px; z-index: 21;
+  border-radius: 0 3px 3px 0; background: rgba(var(--ink), 0.35); opacity: 0; pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+.cam-handle.on { opacity: 1; }
+.cam-status {
+  position: fixed; top: 36px; left: 50%; translate: -50% -6px; z-index: 22; margin: 0;
+  padding: 5px 12px; border-radius: 999px;
+  border: 1px solid rgba(var(--ink), 0.12); background: rgba(var(--paper), 0.62);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  color: var(--twlt-text); font-family: 'JetBrains Mono', monospace; font-weight: 300;
+  font-size: var(--twlt-ui-size); letter-spacing: 0.12em; text-transform: uppercase;
+  opacity: 0; pointer-events: none; transition: opacity 0.4s ease, translate 0.4s ease;
+}
+.cam-status.on { opacity: 1; translate: -50% 0; }
+/* the first boot is narrated in the scene (the boot cue); the pill speaks for regenerations */
+html.is-booting .cam-status { opacity: 0; }
+@media (max-height: 860px) { .camera-rail { --cam-row: 24px; } }
+@media (max-height: 780px) {
+  .camera-rail { --cam-row: 22px; gap: 1px; padding: 4px; }
+}
+@media (max-width: 720px) {
+  /* below the brand, above the look strip that docks at the bottom on phones (bottom 84 + ~128) */
+  .camera-rail { --cam-row: 24px; left: 10px; top: 116px; bottom: 224px; max-height: calc(100vh - 340px); }
+  .cam-status { top: 56px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-rail, .cam-label, .cam-btn kbd, .cam-status { transition: none; }
+  .camera-rail.is-generating .cam-regen .cam-ico { animation: none; }
 }

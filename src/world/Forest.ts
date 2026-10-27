@@ -241,7 +241,7 @@ export class Forest {
         name: `tw-tree-${i}`,
         uniforms: Object.assign({}, G, this.common, own),
         vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
-        fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
+        fragmentShader: '#define TW_ID 30.0\n' + lib + TREE_COMMON + NEAR_FRAG,
         side: THREE.DoubleSide,
         alphaToCoverage: opts.msaa,
       })
@@ -249,7 +249,7 @@ export class Forest {
         name: `tw-tree-depth-${i}`,
         uniforms: Object.assign({}, G, this.common, own),
         vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
-        fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
+        fragmentShader: '#define TW_ID 30.0\n' + lib + TREE_COMMON + NEAR_FRAG,
         defines: { DEPTH: 1 },
         side: THREE.DoubleSide,
         colorWrite: false,
@@ -293,7 +293,7 @@ export class Forest {
       name: 'tw-impostor',
       uniforms: Object.assign({}, G, this.common, impU),
       vertexShader: TW_VERT + impLib + IMP_VERT,
-      fragmentShader: impLib + IMP_FRAG,
+      fragmentShader: '#define TW_ID 30.0\n' + impLib + IMP_FRAG,
       side: THREE.DoubleSide,
       alphaToCoverage: opts.msaa,
     })
@@ -301,7 +301,7 @@ export class Forest {
       name: 'tw-impostor-depth',
       uniforms: Object.assign({}, G, this.common, impU, { uAlphaCut: { value: 0.5 } }),
       vertexShader: TW_VERT + impLib + IMP_VERT,
-      fragmentShader: impLib + IMP_FRAG,
+      fragmentShader: '#define TW_ID 30.0\n' + impLib + IMP_FRAG,
       defines: { DEPTH: 1 },
       side: THREE.DoubleSide,
       colorWrite: false,
@@ -318,7 +318,7 @@ export class Forest {
       name: 'tw-impostor-mirror',
       uniforms: Object.assign({}, G, impU, { uLodCam: { value: new THREE.Vector3(1e9, 0, 0) }, uNearR: { value: 0 }, uBand: { value: 1 }, uAlphaCut: { value: 0.4 }, uFaceDir: this.common.uFaceDir }),
       vertexShader: TW_VERT + impLib + IMP_VERT,
-      fragmentShader: impLib + IMP_FRAG,
+      fragmentShader: '#define TW_ID 30.0\n' + impLib + IMP_FRAG,
       side: THREE.DoubleSide,
     }))
     imr.frustumCulled = false
@@ -336,7 +336,7 @@ export class Forest {
     const mats = [false, true].map((normal) => new THREE.ShaderMaterial({
       uniforms: Object.assign({}, G, this.common, { uLeaf: { value: new THREE.Color() }, uBark: { value: new THREE.Color() }, uTreeH: { value: 10 } }, { uAlphaCut: { value: 0.5 } }),
       vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
-      fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
+      fragmentShader: '#define TW_ID 30.0\n' + lib + TREE_COMMON + NEAR_FRAG,
       defines: normal ? { BAKE: 1, BAKE_NORMAL: 1 } : { BAKE: 1 },
       side: THREE.DoubleSide,
     }))

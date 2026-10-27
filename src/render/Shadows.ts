@@ -38,6 +38,15 @@ export class Shadows {
     G.tShadow1.value = this.targets[1].depthTexture
   }
 
+  /** clear both maps once, so their depth textures exist on the GPU before anything has cast into
+   *  them: an unallocated depth texture bound to a sampler2DShadow is an invalid draw, and the sky
+   *  is drawn (with the lighting chunk) before the first world lands */
+  prime(r: THREE.WebGLRenderer): void {
+    const prev = r.getRenderTarget()
+    for (const t of this.targets) { r.setRenderTarget(t); r.clear(true, true, false) }
+    r.setRenderTarget(prev)
+  }
+
   private fit(i: number, centre: THREE.Vector3, light: THREE.Vector3): void {
     const cam = this.cams[i]
     const r = this.radii[i]

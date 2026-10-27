@@ -54,12 +54,27 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
   `Terrain` (layered rock strata / scree / meadow / forest litter / snow / shore, `setPass` for
   depth & shadow passes), `Ground` (grass), `Forest` + `TreeGen` (generated conifers and birches,
   impostors beyond `treeNear`), `Life` (a flock, deer, fireflies, the campfire whose light reaches every material), `rng.ts`.
+  `FarRanges` — three receding polar silhouette bands (2.9–17 km) so the horizon is aerial
+  perspective, not a table edge.
+- **Terrain quality (2026-10-27, old version archived in `_iterations/2026-10-27-terrain-v1/`).**
+  The bake carves a ridged horn peak (`horn()`), hardness-aware thermal erosion, couloirs, and an
+  R8 horizon AO (`Heightfield.aoTexture`). Terrain is CDLOD (`LOD_BASE` 480 m × tier `lod`,
+  `MAX_NODES` 4096; the lake mirror uses `MIRROR_LOD` 0.35). Its shader is triplanar (`triN`),
+  with warped, anti-aliased strata that fade to tone past ~1 km, surface-gradient micro-normals
+  faded with distance, lee/flat snow with wind-stretched edges, cavity darkening, cool sky bounce,
+  and a low-sun alpenglow rim. **Terrain does not draw into the shadow map.** Land self-shadow is
+  `render/TerrainShadow.ts`: a GPU horizon march over the float heightfield, re-run only when the
+  light moves, read by `twTerrainShadow()`/`twShadowAt()` in `globals.ts`. Shadow-map acne on
+  coarse terrain was the "horizontal banding" — never put terrain back into `shadowScene`.
+  `Composite` compresses aerial perspective past 3.5 km, veils far land toward the horizon sky,
+  and pools layered valley fog (ground layer + 60–150 m slab, torn by noise) at dawn, dusk and
+  night. The final pass dithers with a triangular IGN before 8-bit output.
 - `src/render/` — `Engine` (frame orchestrator: internal-res HDR target → `Composite` (Hillaire sky LUT,
   stars and moon, cloud deck, the lake as an analytic plane with a planar mirror, aerial perspective,
   valley fog) → `Post` (the look) → canvas; dissolve between looks via `prevFinal`
   → `prevRT`), `sky.ts` (sun/moon, physically based sky, `exposureFor` auto-exposure with partial
-  night adaptation), `Shadows`, `CinematicCamera` (authored drift over the south slope + pointer
-  parallax; `free` mode = OrbitControls), `tiers.ts` (Low/Medium/High/Ultra + `Governor`, which only
+  night adaptation), `Shadows`, `CameraRig` + `views.ts` (Free / Director camera and the eight
+  views, see Camera below), `Lod.ts` (the detail ladder), `tiers.ts` (Low/Medium/High/Ultra + `Governor`, which only
   ever steps down), `World`, `globals.ts`.
 - `src/look/` — `looks.ts` (the 7 looks: GLSL post body, per-look params, air/fog multipliers, pass
   flags, cost), `Picker.ts` (right-edge look picker with posters + theme), `design.ts` (Cmd+Shift+D
@@ -70,8 +85,9 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
   and hash; see `VENDORED.md`.
 - `src/scene/DayNightCycle.ts` (time of day, 0 = midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset),
   `src/scene2d/Scene2D.ts` (the 2D view, `V`), `src/ui/` (`Overlay`, `Controls` panel), `src/utils/`.
-- Fallbacks: WebGL context loss is handled in `main.ts`; without WebGL2 the poster veil
-  (`public/looks/<id>.webp`) stays up. `prefers-reduced-motion` freezes the camera drift.
+- Fallbacks: WebGL context loss, no WebGL2 and a rejected `engine.build()` show `.twlt-fallback`
+  (`fallback()` in `main.ts`) — the only boot overlay left. `prefers-reduced-motion` freezes the
+  Director drift, makes the boot rise instant and skips the LOD ladder.
 
 **The seven looks** (keys `1`–`7`, `[`/`]` to step, `?look=<id>`):
 
@@ -88,13 +104,172 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
 Add a look by adding an entry to `LOOKS` in `looks.ts` (Post auto-declares its param uniforms and
 the design controller picks them up), then `npm run posters`.
 
-**Keyboard:** `1`–`7` look · `[` `]` prev/next look · `Shift+1`–`6` time presets · `C` controls ·
-`Space` pause time · `R` regenerate · `V` 2D/3D · `Cmd+Shift+D` design controller.
+**Moon: Natural | Cinematic** (segmented control in the top chrome row, `M`, `?moon=natural|cinematic`
+for one load, persisted in `localStorage` `twlt-moon`; **Cinematic is the default**). Natural is the
+physically scaled 0.5° disc. Cinematic (`moonCine` / `moonGlow` in `src/render/Composite.ts`, the
+raised arc in `sky.ts moonDirection`) is a ~6.5× long-lens moon: procedural maria and craters,
+Lommel–Seeliger limb darkening, an AA'd terminator at tonight's real calendar phase (`engine.moonAge`, days since new moon; lit limb faces the scene's sun, `uMoonLight`), earthshine, horizon squash and airmass
+reddening, a soft corona plus a faint 22° halo on clear nights, cloud silver lining, cool moonlight
+and a lake glitter path. It is drawn only on true sky pixels, so peaks and far ranges occlude it;
+it fades with `smooth01((sun.y+0.08)/0.4)` into daylight. Sumi draws it as bare paper in a pale
+wash ringed by one dry stroke (`uMoonUv`, set in `Engine.ts`, available to every look's `lookShade`).
+
+**Site versions** (`src/ui/VersionMenu.ts` + `version-menu.css`, ported from chriswang.design's
+`js/core/version-menu.js`, not imported): the fanned-cards icon at the left of the top chrome row
+(`.chrome-top`, `Overlay.ts`) opens "Site versions" — `v2 · Opus 5.5` (this page) and `v1 · Opus 4.6`
+at `/v1/`. Arrows/Home/End move, Esc closes and refocuses the icon, page shortcuts are swallowed
+while it is open. **`v1/`** is a served *copy* of `_iterations/2026-10-26-legacy-landing/` (its
+`src/` plus the `scene2d/` and `utils/` it imported, unchanged) with `v1/version-menu.ts` parking
+the mirror menu 8px left of v1's own 3D/2D toggle. It is a fourth Vite input (`vite.config.ts`), so
+`npm run build` emits `dist/v1/index.html`; Vercel serves it at `/v1/` with no `vercel.json`. Never
+edit the archive; edit `v1/` only if v1 itself must change. QA: `node tools/version-shots.mjs`
+(`BASE=http://localhost:<preview>/` to run it against `vite preview`) → `.scratch/version/`.
+
+**Shader layer** (`src/render/Shader.ts`, picker `src/ui/ShaderPicker.ts` + `shader-menu.css`; a
+self-contained port of chriswang.design's `js/core/shader.js` / `gbuffer.js` and its 2D v2 layer —
+read, never imported). Five shaders over every look: `original` (default) · `cel` · `pop` ·
+`print` (Off-Register) · `wash` (Ink & Wash). **Mode `3d` is the default**: the world draws a second
+MRT attachment (view normal, key light, object id) in the same pass, and edges and tone bands come
+from depth/normals/ids. **`2d`** reads the finished frame only. Without WebGL2 float MRT, 3D falls
+back to 2D and `info().shaderRoute` says `2d-fallback` (otherwise `bypass` | `3d` | `2d`).
+- `?shader=<id>` / `?shaderMode=3d|2d` for one load; persisted in `twlt-shader` / `twlt-shader-mode`.
+- `original` takes **no pass at all** (`active()` false → `final.render(r, null)`), so it is
+  byte-identical to before; switching crossfades over 250 ms (`fadeMs`).
+- Pop and Off-Register hold frames at 12/30 fps (`STYLES[*].fps`, `hold()`); work passes drop to
+  0.6× resolution on medium/low or when the governor scales below 0.85 (`Engine.resize`).
+- Looks feed it `shader.chroma` (= `grade.sat`, so tints go through `tintK()` and mono looks stay
+  neutral) and `shader.paper` (looks marked `stock: 'paper'` in `looks.ts` — Sumi, Pyrograph — keep
+  light paper after dark). `kin(L, m)` gates the dark-region flattening so bright neighbours (the
+  cinematic moon) do not bleed into a banded plate. While `freeze()`d, the grain/dither seed is
+  pinned too, so frozen captures are deterministic.
+- **Picker gotcha:** the root `.shader-menu` carries `data-shader`/`data-mode`, so delegated click
+  handlers must match only `.sm-item[data-shader]` / `.sm-modes [data-mode]` inside the menu — an
+  unscoped `closest('[data-shader],[data-mode]')` matches the root and closes the menu on open. The
+  theme toggle also uses `[data-mode]`; always scope.
+- Menus (version and shader) share `version-menu.css`; the open panel is near-opaque `--vm-panel`
+  because it drops over the look picker's posters.
+- QA: `.scratch/shaders/run-matrix.sh` (7 looks × 9 = Original + 4 shaders × 2 modes, day/night).
+  Review page: `_design-reviews/2026-10-27-twlt-shaders.html`.
+
+**Boot: the valley rises in the scene, no overlay** (the old dimmed boot veil is archived in
+`_iterations/2026-10-27-boot-veil-v1/`). `engine.start()` runs before the bake, so the first frame is
+already the look's own sky and haze. When the world lands, `G.uRise` (0→1 over `riseMs`, `Engine.updateRise`)
+lowers a cloud-sea line (`twRiseLine`/`twVeilKey` in `globals.ts`): geometry under it is discarded in
+the material (`twClip`), `Composite` mixes the look's air (`veilColor`) into it, and `Post`'s final pass
+treats veiled pixels as sky (`twSky`, `veilAt`) so ink/contour looks never draw lines on the fog. Peaks
+emerge first, then ranges, forest and lake. The wordmark starts centred on the scene and glides home
+at 72 % (`startBootCue` in `main.ts`, `html.is-booting`), over a hairline progress cue. Before the
+engine's first frame, `index.html` paints the page in the look's boot-sky colour (`--twlt-first`, a
+per-look table in the inline head script — update it if a look's sky at t = 0.705 changes) and holds
+the canvas at `opacity: 0` (`html.is-first-paint`), so there is no black flash. Reduced motion: instant rise.
+QA: `node tools/loading-shots.mjs [--looks a,b] [--modes dark,light] [--reduced] [--time 0.705] --tag x`
+→ filmstrips in `.scratch/loading/`; `node tools/boot-probe.mjs` (fresh load + hard reload, no errors);
+`node tools/first-paint.mjs` (saved look + theme, no `?look=`; CDP screencast of the document's first
+50 ms, fails unless every frame is the look's sky). Nothing in `<head>` may block that paint: the fonts
+load as a non-blocking preload and `design-controller.js` is `defer` (it still runs before `main.ts`).
+
+**Camera** (`src/render/CameraRig.ts`, `views.ts`; rail `src/ui/CameraRail.ts`; ported from
+chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camera is archived in
+`_iterations/2026-10-27-camera-v1/`).
+- **Free is the default**: drag orbits, Shift/right-drag pans, ⌘-scroll or pinch zooms, touch works,
+  with fling inertia. Double-click, `R` or `Esc` glide home. The eye is clamped above the heightfield
+  (plus a margin, never below the water) and inside the world bounds. **Director** (`F`) is the
+  authored south-slope drift with pointer parallax. Mode persists in `twlt-camera-mode`;
+  `?cam=free|director|walk|fly` overrides it for one load.
+- **Eight views** (`views.ts`), each resolved against the live heightfield so it stands on the ground
+  of any seed: `valley` (home) · `lakeshore` · `peak` · `ridgeline` · `fog` · `forest` · `campfire` ·
+  `overview`. Choosing one flies there on an eased arc above the terrain; `C`/`Shift+C` cycles, `T` tours,
+  a hand on the camera stops the tour.
+- **Rail**: left edge (the look Picker owns the right), 40 px collapsed, 176 px with labels on hover or
+  focus. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
+  The status pill ("Generating · Draft") sits top centre.
+- **Detail (LOD)** (`Lod.ts`): prefs `auto` · `high` · `medium` · `low`; levels High/Medium/Low/Draft
+  (Auto follows the tier/Governor). On boot and on Regenerate the ladder runs Draft (coarse CDLOD,
+  impostor-only forest) → … → target, every rung crossfaded. `L`/`Shift+L` cycles, `?lod=`, persisted in
+  `twlt-lod`. **Regenerate** (`N`) re-bakes off-thread with a new seed and crossfades; `Engine.build()`
+  chains bakes, so a regenerate requested mid-boot or mid-bake runs next instead of being dropped.
+- **Camera v2: one system on the left.** The Look Dev–style controller (Look · Pan · Save · Zoom ± with % ·
+  Reset) is the rail's top block, not a second toolbar, because the right edge belongs to the Picker. It
+  wakes on pointer movement, sleeps after ~2.6 s (not while dragging, focused or on touch), has delayed
+  tooltips with shortcut hints, and no `backdrop-filter`. `?` opens `ShortcutSheet.ts`, a modal that
+  swallows page keys while open.
+- **Pan and pivot.** Pan slides in the picture plane, so it moves up and down as well as across (Space-drag,
+  Shift/right-drag, Shift+arrows). `Q`/`E` (or PgDn/PgUp) move straight down/up. The pivot sits
+  `pivotClear(dist)` (5% of dist, 0.6–50 m) above the land, plus the canopy when orbiting out. Every
+  frame the pivot→eye ray is marched (`clearReach`), and the eye is pushed in or lifted on springs, never
+  snapped.
+- **Viewpoint markers** (`src/ui/ViewMarkers.ts`): the eight views as 3D-anchored beacons. Each is
+  projected per frame and hidden behind land, fades with distance, is labelled on hover and flies there
+  on click. It takes the look's accent and the theme. Markers hide in Director, on tour and in flight. `V`
+  toggles them (`twlt-poi`).
+- **Saved views** (`src/ui/SavedViews.ts`): `B` (or the rail pin) arms Save, with a crosshair and a
+  reticle on the land, water or treetops. A click saves, a sky click is refused with a shake, and a drag
+  never saves. `⌥`-click saves with no tool armed; on touch, arm and long-press (520 ms). The camera glides
+  to a framed pose on the point (`CameraRig.composeAt`: keeps distance, 12–32° down, collision-safe), then
+  keeps it under the nearest landmark's name. Views appear in the rail's Your views card (rename, delete)
+  and as hollow `.poi--mine` beacons. They persist in `twlt-saved-views` (exact pose), and
+  `?view=@x,y,z,yaw,pitch,dist` (or `?view=<view id>`) shares one.
+- **Obstacles: soft, strict or off** (`O`, the rail, `twlt-camera-avoid`, `?avoid=`). In **soft** (the
+  default) glides, named views, saved-view framing and tours keep clear of land and canopy (`autoK`). A
+  deliberate hand (drag, pan, Q/E, arrows, zoom, dolly; `handTook()`) springs the canopy rule off, so the
+  camera can go among the trunks to eye height. The floor over land and water always holds, and trees and
+  rocks push the eye aside (`setObstacles(world.trees, world.rocks)`). Moves slow near the ground
+  (`groundK`, down to 15%). A dolly spends a long orbit distance before moving the pivot. **Strict** is the
+  old wall (switching while inside lifts out on a spring); **off** drops the canopy cushion.
+- **Trails** (`src/world/bake/trails.ts`, run inside the terrain bake worker, deterministic from the seed):
+  five named footpaths (Meadow Trail, Shore Path, Ridge Trail, Horn Approach, Forest Walk). Each is an A*
+  least-cost path whose cost climbs steeply past a hiker's grade, so it switchbacks, keeps to contours, and
+  crosses water at its narrowest, ending at a destination. The bake emits a trail-distance texture
+  (`tTrail` + `uTrailRect`, read via `twTrail(xz)` in the `twField` chunk of `globals.ts`). `Terrain.ts`
+  draws a compacted tread, a worn edge and a flattened normal from it, and graphic looks (`uFlatten` > 0.5)
+  add a trodden edge line and a pale tread. `Ground.ts` clears grass on the tread. `__twlt.trails()` returns
+  `{name, to, length, points:[[x,y,z]…]}` (every 2 m).
+- **Walk and Fly** (`CameraRig.ts` nav modes; `X` toggles, the rail's walker/glider buttons,
+  `?cam=walk|fly`). **Walk**: the eye is 1.7 m up on a height spring, with a ~2.5 cm head bob (off under
+  reduced motion). It can't step onto faces steeper than 1:1, trunks and rocks push it aside at body height
+  whatever the Obstacles setting, and it stops at wading depth (−0.5 m). `J` follows the nearest trail and
+  `⇧J` the next one. **Fly**: momentum with a soft 6 m cushion over land and canopy. Fly → walk is a landing
+  (it descends to the ground under the view and eases the pitch level), and walk → fly lifts up and back.
+  Both are continuous blends that any input interrupts. Keys in nav: `WASD`/arrows move (`←/→` turn in walk,
+  so `S` means back here, not shader), `⇧` run/boost, `Q/E` (PgDn/PgUp) sink/climb in fly, drag to look,
+  `R` back to Free. Touch gets `NavPad.ts`, a four-way pad. Saved views and `?view=` carry a 7th token,
+  `w|f`, so walk and fly poses restore as such.
+- QA: `node tools/camera-check.mjs [--only dark,light,mobile,reduced,saved,forest,nav]` (`BASE=` to point at a
+  preview build): drag, pan up/down, low-pivot tilt, collisions, marker click, shortcuts, touch, themes,
+  reduced motion, save/reload/goSaved/rename/delete, drag-never-saves, and the forest dolly in soft vs
+  strict, with fps under the canopy, and nav (walk/fly transitions, slope limit, trunk collision, wading,
+  trail follow, trail determinism). Output goes to `.scratch/camera-v2/`; `node tools/trail-shots.mjs
+  [--looks a,b,c]` shoots trail walks, a fly overview and a mid-landing frame into `.scratch/trails/`.
+- QA: `node tools/rail-check.mjs` (layout and overlap in dark/light/mobile, every button, keys,
+  regenerate) and `node tools/camera-shots.mjs [--regens 5] [--skip-views]` (every view by day and night
+  → `.scratch/camera/view-<id>-<day|night>.webp`; regenerate stress: seeds applied, GPU resources and
+  JS heap flat, worst frame).
+
+**Keyboard** (all listed in the `?` sheet): `1`–`8` look · `[` `]` prev/next look · `Shift+1`–`6` time presets ·
+`P` controls panel · `Space` tap: pause time, hold + drag: pan · `Shift+V` 2D/3D · `V` view markers ·
+`M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
+`⌥1`–`⌥8` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
+`Q`/`E` or PgDn/PgUp down/up · `R`/`Esc`/double-click home · `=`/`-` zoom · `B` save a view (click a
+point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X` walk⇄fly · `J`/`Shift+J` follow a trail ·
+`WASD` move in walk/fly · `N` regenerate ·
+`L`/`Shift+L` detail level · `?` shortcut sheet · `Cmd+Shift+D` design controller.
+
+**URL params** (one load, never persisted by themselves): `?look=<id>` · `?moon=natural|cinematic` ·
+`?shader=<id>` · `?shaderMode=3d|2d` · `?cam=free|director|walk|fly` · `?lod=auto|high|medium|low` ·
+`?view=<view id>|@x,y,z,yaw,pitch,dist[,w|f]` · `?avoid=soft|strict|off`.
+Persisted choices: `twlt-theme`, `twlt-look`, `twlt-moon`, `twlt-shader`, `twlt-shader-mode`,
+`twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`.
 
 **Agent API — `window.__twlt`:** `looks()`, `look`, `setLook(id, instant?)`, `time`, `setTime(t)`,
-`setPaused(b)`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
-fps, p50, calls, triangles, geometries/textures/programs, bakeMs…), `regenerate()`, `setView()`,
-`ready()`, `engine`.
+`setPaused(b)`, `moon()`, `setMoon('natural'|'cinematic')`, `shader()`, `setShader(id)`, `shaderMode()`, `setShaderMode('3d'|'2d')`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
+fps, p50, calls, triangles, geometries/textures/programs, bakeMs, seed, lod, generating…), `setView()`,
+`ready()`, `engine`, `lod()`, `setLod('auto'|'high'|'medium'|'low')`, `regenerate(seed?)` (a promise), and
+`trails()`, `camera.{mode(), setMode('free'|'director'|'walk'|'fly'), walkTo(x, z), followTrail(name),
+navPose(), views(), view(), goToView(id, instant?), cycleView(step?),
+tour(), zoomBy(f), dollyBy(m), resetView(), state(), markers(), avoid(), setAvoid('soft'|'strict'|'off'),
+saveViewAt(x, y, z, {name?, instant?}), saveView(name?), saveViewAtScreen(px, py), savedViews(),
+goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, py), project(x, y, z)}`.
+Invalid ids throw an error naming the valid values.
 
 **QA tools** (`tools/`, all via one headless Chrome from `_OS/lib/headless-chrome/`, dev server on 5242):
 
@@ -105,7 +280,8 @@ fps, p50, calls, triangles, geometries/textures/programs, bakeMs…), `regenerat
 | `node tools/closeups.mjs` | terrain / trees / water / sky close-ups per look → `_design-reviews/closeups/` |
 | `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
 
-Review page: `_design-reviews/2026-10-27-twlt-looks.html`.
+Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
+`2026-10-27-twlt-camera-v2.html`.
 
 ### Pyrography Gallery (`src/wood/`)
 - `main.ts` — orchestrator, renders HTML, init modules

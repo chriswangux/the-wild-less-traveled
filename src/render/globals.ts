@@ -18,6 +18,8 @@ import { slHeightfield } from '../vendor/shader-library/terrain/heightfield'
 
 const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1)
 blank.needsUpdate = true
+const blankW = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1)
+blankW.needsUpdate = true
 const blankF = new THREE.DataTexture(new Float32Array([0, 0, 1, 0]), 1, 1, THREE.RGBAFormat, THREE.FloatType)
 blankF.needsUpdate = true
 
@@ -44,6 +46,15 @@ export const G = {
   uShadowOn: { value: 1 },
   tHeight: { value: blankF as THREE.Texture },
   tEco: { value: blank as THREE.Texture },
+  /** baked horizon AO (R8) */
+  tAO: { value: blankW as THREE.Texture },
+  /** hiking trails (R8): distance past the tread edge ×40 over uTrailRect (minX, minZ, sizeX, sizeZ) */
+  tTrail: { value: blankW as THREE.Texture },
+  uTrailRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** the land's own shadow, marched through the heightfield toward the key light:
+   *  .r = the height a point must clear to see the light, .g = distance to the occluder */
+  tTerrainSh: { value: blankF as THREE.Texture },
+  uTerrainShOn: { value: 0 },
   uWorld: { value: 4096 },
   uWindDir: { value: new THREE.Vector2(0.8, -0.6).normalize() },
   uWind: { value: 1 },
@@ -59,6 +70,10 @@ export const G = {
   /** look: flattens albedo variation toward the mean (graphic looks) */
   uFlatten: { value: 0 },
   uDetail: { value: 1 },
+  /** boot: 0 = the valley still sunk in its own haze … 1 = fully risen (twRiseCut / Composite veil) */
+  uRise: { value: 1 },
+  /** the main camera, so the mirror pass cuts the same veil line as the frame it reflects into */
+  uRiseEye: { value: new THREE.Vector3() },
 }
 export type Globals = typeof G
 
@@ -70,10 +85,23 @@ uniform sampler2D tAmbient; uniform sampler2D tSkyView; uniform sampler2D tTrans
 uniform sampler2DShadow tShadow0; uniform sampler2DShadow tShadow1;
 uniform mat4 uShadowM0; uniform mat4 uShadowM1; uniform vec2 uShadowTexel; uniform float uShadowOn;
 uniform sampler2D tHeight; uniform sampler2D tEco; uniform float uWorld;
+uniform sampler2D tAO; uniform sampler2D tTerrainSh; uniform float uTerrainShOn;
+uniform sampler2D tTrail; uniform vec4 uTrailRect;
 uniform vec2 uWindDir; uniform float uWind; uniform float uClipWater;
 uniform vec3 uFirePos; uniform float uFireI;
 uniform float uCloudCover; uniform float uCloudShadow;
 uniform float uToon; uniform float uToonBands; uniform float uFlatten; uniform float uDetail;
+uniform float uRise; uniform vec3 uRiseEye;
+// the boot veil: a point's height plus a quarter of its distance (so the far ranges and the summits
+// clear first and the valley floor last), torn by slow noise, with the lake and its bed held back
+float twVeilKey(vec3 p) {
+  float d = length(p.xz - uRiseEye.xz);
+  float n = sin(p.x * 0.0041 + p.z * 0.0029) * sin(p.z * 0.0052 - p.x * 0.0021 + uTime * 0.12) * 70.0
+          + sin(p.x * 0.013 + p.z * 0.011 + uTime * 0.2) * 22.0;
+  return p.y + d * 0.25 + n - 420.0 * step(p.y, 0.05);
+}
+// the veil line sweeps down fast past the far ranges and slows over the valley floor
+float twRiseLine() { float r = 1.0 - uRise; return -800.0 + 6200.0 * r * r; }
 `)
 
 /** the cloud deck: coverage on a plane ~1.8 km up, shared by the sky and the cloud shadows */
@@ -104,6 +132,23 @@ export const twLighting = chunk('tw/lighting', /* glsl */ `
 #ifndef TW_TAPS
 #define TW_TAPS 10
 #endif
+#ifndef TW_ID
+#define TW_ID 10.0
+#endif
+#ifndef TW_VERTEX
+// the shader layer's G-buffer (Shader.ts): written by twShade into a second colour attachment.
+// Only the 3D shader mode binds one; otherwise the write has no buffer and is dropped.
+// rg: world normal, octahedral · b: key light (N·L × shadow, sun by day, moon by night) · a: object id
+layout(location = 1) out highp vec4 twGB;
+// a surface may set its macro normal here before twShade: the layer cuts tone steps from it, so
+// bump detail (rock micro-normals) does not shatter a shadow shape into speckle
+vec3 twGeoN = vec3(0.0);
+vec2 twOct(vec3 n) {
+  n /= abs(n.x) + abs(n.y) + abs(n.z);
+  vec2 o = n.z >= 0.0 ? n.xy : (1.0 - abs(n.yx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.y >= 0.0 ? 1.0 : -1.0);
+  return o * 0.5 + 0.5;
+}
+#endif
 vec3 twAmbient(vec3 n) {
   vec3 up = texelFetch(tAmbient, ivec2(0, 0), 0).rgb;
   vec3 hzTo = texelFetch(tAmbient, ivec2(1, 0), 0).rgb;
@@ -119,8 +164,19 @@ vec3 twAmbient(vec3 n) {
   vec3 moonAmb = uMoonColor * (0.09 + 0.06 * n.y);
   return max(a, vec3(0.0)) + uNightAmbient * (0.6 + 0.4 * n.y) + moonAmb;
 }
+/** the land shadowing itself and everything on it: no shadow-map texels, so no acne or stair
+ *  steps on grazing slopes; the penumbra widens with distance to the occluding ridge */
+float twTerrainShadow(vec3 wp) {
+  if (uTerrainShOn < 0.5) return 1.0;
+  vec2 uv = wp.xz / uWorld + 0.5;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
+  vec2 t = texture(tTerrainSh, uv).rg;
+  float pen = 0.6 + t.y * 0.0075;
+  return smoothstep(-pen, pen, wp.y - t.x + 0.6);
+}
 float twShadowAt(vec3 wp, vec3 n) {
-  if (uShadowOn < 0.5) return 1.0;
+  float land = twTerrainShadow(wp);
+  if (uShadowOn < 0.5 || land <= 0.0) return land;
   float nl = dot(n, uSunDir);
   vec3 c0p = wp + n * (0.05 + 0.25 * (1.0 - abs(nl)));
   vec4 c0 = uShadowM0 * vec4(c0p, 1.0);
@@ -140,7 +196,7 @@ float twShadowAt(vec3 wp, vec3 n) {
   }
   float sh0 = 1.0;
   if (w0 > 0.0) sh0 = slShadowPCF(tShadow0, vec3(s0.xy, s0.z - 0.0004), 1.8, TW_TAPS, rot);
-  return mix(sh1, sh0, w0);
+  return mix(sh1, sh0, w0) * land;
 }
 float twToon(float x) {
   if (uToon <= 0.0) return x;
@@ -169,6 +225,11 @@ vec3 twShade(vec3 albedo, vec3 n, vec3 v, vec3 wp, float rough, float ao, float 
     float fl = max(dot(n, fd * inversesqrt(d2)), 0.0) * 0.8 + 0.2 * trans;
     col += albedo * vec3(1.0, 0.42, 0.13) * uFireI * fl / (d2 + 1.0);
   }
+#ifndef TW_VERTEX
+  vec3 gn = dot(twGeoN, twGeoN) > 0.25 ? twGeoN : n;
+  float keyMoon = max(dot(gn, uMoonDir), 0.0) * (0.5 + 0.5 * sunVis) * smoothstep(-0.03, 0.06, uMoonDir.y);
+  twGB = vec4(twOct(gn), mix(keyMoon, max(dot(gn, l), 0.0) * sunVis, smoothstep(-0.06, 0.04, uSunDir.y)), TW_ID / 255.0);
+#endif
   return col;
 }
 `, [twUniforms, slDither, slShadow, slFoliage, slBrdf, slHeightfield])
@@ -176,6 +237,13 @@ vec3 twShade(vec3 albedo, vec3 n, vec3 v, vec3 wp, float rough, float ao, float 
 /** sampling helpers for the baked field (height in .r, normal in .gba) */
 export const twField = chunk('tw/field', /* glsl */ `
 vec4 twField(vec2 xz) { return slFieldBilinear(tHeight, xz, uWorld); }
+/** metres past the nearest trail's tread edge plus 0.6 (so < 0.6 is the tread); 99 far from any */
+float twTrail(vec2 xz) {
+  vec2 uv = (xz - uTrailRect.xy) / uTrailRect.zw;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 99.0;
+  float r = texture(tTrail, uv).r;
+  return r * 6.375 + step(0.999, r) * 92.0;
+}
 vec4 twEco(vec2 xz) { return texture(tEco, xz / uWorld + 0.5); }
 `, [twUniforms, slHeightfield])
 
@@ -183,7 +251,8 @@ vec4 twEco(vec2 xz) { return texture(tEco, xz / uWorld + 0.5); }
 /** prefix for vertex shaders that share a fragment-side chunk library */
 export const TW_VERT = '#define TW_VERTEX\n'
 
-export const twClip = /* glsl */ `if (uClipWater > 0.5 && vWorld.y < -0.05) discard;`
+export const twClip = /* glsl */ `if (uClipWater > 0.5 && vWorld.y < -0.05) discard;
+  if (uRise < 1.0 && twVeilKey(vWorld) < twRiseLine()) discard;`
 
 /** shares the G uniform objects (not copies) with a material's own uniforms */
 export function withGlobals<T extends Record<string, THREE.IUniform>>(own: T): T & Globals {

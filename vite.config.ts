@@ -22,11 +22,15 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: false,
     rollupOptions: {
+      // three is shared by v2 and the v1 archive; name its chunk for what it is
+      output: { manualChunks: (id) => (id.includes('node_modules/three/') ? 'three' : undefined) },
       input: {
         main: resolve(__dirname, 'index.html'),
         wood: resolve(__dirname, 'wood/index.html'),
         app: resolve(__dirname, 'app/index.html'),
         privacy: resolve(__dirname, 'app/privacy/index.html'),
+        // v1 · Opus 4.6: the archived spring-2026 landing, served at /v1/ (copy of _iterations/2026-10-26-legacy-landing/)
+        v1: resolve(__dirname, 'v1/index.html'),
       },
     },
   },

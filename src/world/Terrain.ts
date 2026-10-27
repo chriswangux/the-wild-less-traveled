@@ -4,8 +4,10 @@
  * One 32×32 patch mesh is instanced across a distance-selected quadtree (64 m leaves → 4 km root);
  * vertices geomorph toward the next-coarser grid as they near their level's range, so there are
  * no cracks and no popping. Heights and normals come from the Float32 field texture; the surface
- * is layered in the fragment shader (strata cliffs, scree, alpine and meadow grass, needle litter,
- * moss, wet shore, silt, snow by altitude and aspect) and lit by twShade.
+ * is layered in the fragment shader (warped dipping strata, triplanar grain so cliffs never smear,
+ * scree, alpine and meadow grass, needle litter that turns to canopy tone with distance, moss,
+ * wet shore, silt, snow by altitude, aspect, slope and wind lee) and lit by twShade, plus baked
+ * horizon AO, a cool sky bounce in shadow, a warm crest rim at low sun and the rose afterglow.
  */
 import * as THREE from 'three'
 import { compose } from '../vendor/shader-library/core'
@@ -16,7 +18,11 @@ import { G, twUniforms, twField, twLighting, twClouds, twClip } from '../render/
 import type { Heightfield } from './Heightfield'
 
 const GRID = 32
-const MAX_NODES = 2048
+const MAX_NODES = 4096
+/** the leaf ring: 2 m vertices within ~0.5 km, 16 m on the peaks 2.5 km out (it was 64 m) */
+const LOD_BASE = 480
+/** the mirror is small and soft: it can afford a much coarser selection */
+const MIRROR_LOD = 0.35
 
 const VERT = /* glsl */ `
 attribute vec4 iPatch;
@@ -40,48 +46,83 @@ const FRAG = /* glsl */ `
 varying vec3 vWorld;
 uniform float uLodFar;
 
-vec3 rockColor(vec3 p, vec3 n, float k, out float ledge) {
-  // k fades the bedding with distance: a 7 m band is sub-pixel past a kilometre and would alias
-  vec3 st = slStrata(p, 7.0, 40.0);
-  ledge = st.z * k;
-  vec3 warm = vec3(0.30, 0.25, 0.20), cool = vec3(0.20, 0.205, 0.21), dark = vec3(0.12, 0.112, 0.105), pale = vec3(0.40, 0.37, 0.33);
-  float y = mix(0.5, st.y, k);
-  vec3 c = mix(cool, warm, smoothstep(0.2, 0.8, y));
-  c = mix(c, dark, smoothstep(0.78, 0.88, y) * 0.7);
-  c = mix(c, pale, smoothstep(0.16, 0.08, y) * 0.5);
-  c *= 0.82 + 0.36 * mix(0.5, st.x, k);
+/** value noise projected on three planes and blended by the normal, so a cliff's texture runs
+ *  across its face instead of smearing down it */
+float triN(vec3 p, vec3 w, float f) {
+  return w.x * slValueNoise2(p.zy * f + 1.7) + w.y * slValueNoise2(p.xz * f) + w.z * slValueNoise2(p.xy * f - 3.1);
+}
+
+/** bedrock: warped, dipping beds of uneven thickness. Antialiased by their own screen footprint
+ *  (fwidth), so they resolve as texture up close and fade to a tone rather than striping far off */
+vec3 rockColor(vec3 p, vec3 w, float macro, out float ledge) {
+  float warp = (slValueNoise2(p.xz * 0.0035) - 0.5) * 60.0 + (slValueNoise2(p.xz * 0.021 + 7.1) - 0.5) * 14.0;
+  // the whole massif dips ~6° to the south-west, as real sedimentary bedding does
+  float y = p.y + warp + dot(p.xz, vec2(0.06, 0.09));
+  float th = 11.0 + 7.0 * slValueNoise2(vec2(y * 0.013, 2.0));
+  float sy = y / th;
+  float fw = fwidth(sy);
+  // beds are texture, not stripes: past a few hundred metres they give way to tone
+  float k = (1.0 - smoothstep(0.25, 0.9, fw)) * (1.0 - 0.8 * smoothstep(250.0, 1100.0, length(cameraPosition - p)));
+  float f = fract(sy);
+  float id = floor(sy);
+  float h = fract(sin(id * 127.1) * 43758.5453);
+  ledge = smoothstep(0.0, 0.08, f) * (1.0 - smoothstep(0.86, 1.0, f)) * k;
+  vec3 warm = vec3(0.30, 0.255, 0.205), cool = vec3(0.205, 0.21, 0.215), dark = vec3(0.135, 0.125, 0.115), pale = vec3(0.40, 0.375, 0.335);
+  float t = mix(0.5, h, k * 0.7);
+  vec3 c = mix(cool, warm, smoothstep(0.15, 0.85, t * 0.6 + macro * 0.4));
+  c = mix(c, dark, smoothstep(0.8, 0.92, t) * 0.45 * k);
+  c = mix(c, pale, smoothstep(0.14, 0.06, t) * 0.35 * k);
+  // within a bed: a soft grain lit from above (the top lip of each bed catches more light)
+  c *= 1.0 + (f - 0.5) * 0.12 * k;
+  // triplanar grain breaks up the face without stretching
+  c *= 0.84 + 0.32 * triN(p, w, 0.11);
   return c;
+}
+
+/** micro-normals from any scalar via screen derivatives (Mikkelsen's surface gradient): works on
+ *  every face orientation, so cliffs get the same grain as meadows */
+vec3 bumpN(vec3 n, vec3 p, float b, float k) {
+  vec3 dpdx = dFdx(p), dpdy = dFdy(p);
+  vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+  float det = dot(dpdx, r1);
+  vec3 grad = sign(det) * (dFdx(b) * r1 + dFdy(b) * r2);
+  return normalize(abs(det) * n - grad * k);
 }
 
 void main() {
   ${twClip}
-  vec4 f = twField(vWorld.xz);
-  vec3 n = normalize(f.gba);
+  vec4 fld = twField(vWorld.xz);
+  vec3 n = normalize(fld.gba);
   vec4 eco = twEco(vWorld.xz);
+  vec2 uvW = vWorld.xz / uWorld + 0.5;
+  float aoT = texture(tAO, uvW).r;
   vec3 vd = cameraPosition - vWorld;
   float dist = length(vd);
   vec3 v = vd / dist;
   float near = (1.0 - smoothstep(60.0, 420.0, dist)) * uDetail;
   float flat_ = 1.0 - uFlatten;
-
-  // micro relief: analytic-derivative value noise, faded with distance
-  vec3 dn = slValueNoiseD2(vWorld.xz * 0.35) * 0.65 + slValueNoiseD2(vWorld.xz * 1.3 + 7.0) * 0.35;
-  vec3 dn2 = slValueNoiseD2(vWorld.xz * 0.045 + 3.0);
-  vec3 np = normalize(n + vec3(-dn.y, 0.0, -dn.z) * 0.22 * near * flat_ + vec3(-dn2.y, 0.0, -dn2.z) * 0.12 * flat_);
+  vec3 tw = slTriplanarWeights(n, 6.0);
 
   float slope = slSlope(n);
   float y = vWorld.y;
   float macro = slValueNoise2(vWorld.xz * 0.012) * 0.6 + slValueNoise2(vWorld.xz * 0.05) * 0.4;
-  // fine noise only where a pixel can resolve it; a mid-scale field takes over in the distance
   float fineK = 1.0 - smoothstep(70.0, 520.0, dist);
-  float midN = slValueNoise2(vWorld.xz * 0.07 + 11.0);
-  float mic = mix(0.5, mix(mix(0.5, midN, 0.8), dn.x, fineK), flat_);
+  float midN = triN(vWorld, tw, 0.07);
+  float fineN = triN(vWorld, tw, 0.45);
+  float mic = mix(0.5, mix(mix(0.5, midN, 0.8), fineN, fineK), flat_);
+
+  // normals: the field's, then mid-scale relief everywhere and fine grain near the camera,
+  // both through the surface gradient so they hold on cliffs. Fine grain fades with distance.
+  float bumpH = midN * 1.4 * flat_ + fineN * 0.35 * near * flat_;
+  vec3 np = bumpN(n, vWorld, bumpH, 1.0);
+  np = normalize(mix(n, np, 0.85 * (1.0 - smoothstep(900.0, 2600.0, dist))));
 
   // layers
   float ledge;
-  vec3 rock = rockColor(vWorld, n, 0.35 + 0.65 * (1.0 - smoothstep(250.0, 1400.0, dist)), ledge);
+  vec3 rock = rockColor(vWorld, tw, macro, ledge);
   float cliff = smoothstep(0.30, 0.52, slope + (macro - 0.5) * 0.18);
   vec3 scree = vec3(0.27, 0.26, 0.245) * (0.75 + 0.5 * mic);
+  // talus fans: deposits under cliffs, paler and finer
   float screeW = smoothstep(0.25, 0.7, eco.g) * smoothstep(40.0, 160.0, y) * (1.0 - cliff);
   float moist = eco.b;
   vec3 meadow = mix(vec3(0.20, 0.19, 0.075), vec3(0.075, 0.13, 0.035), smoothstep(0.2, 0.75, moist + (macro - 0.5) * 0.4));
@@ -92,25 +133,54 @@ void main() {
   vec3 litter = mix(vec3(0.085, 0.06, 0.035), vec3(0.05, 0.085, 0.03), smoothstep(0.35, 0.8, moist) * 0.7);
   litter *= 0.75 + 0.5 * mic;
   float forestW = smoothstep(0.15, 0.6, eco.a);
+  // past a few hundred metres single trees are sub-pixel: the forest floor takes the canopy's
+  // own dark, lumpy tone so a stand reads as a mass, not as speckle on bare ground
+  float canopyK = forestW * smoothstep(220.0, 700.0, dist) * flat_;
+  float lumps = slValueNoise2(vWorld.xz * 0.06) * 0.6 + slValueNoise2(vWorld.xz * 0.19 + 4.0) * 0.4;
+  vec3 canopy = mix(vec3(0.035, 0.055, 0.03), vec3(0.06, 0.085, 0.045), lumps) * (0.85 + 0.3 * macro);
 
   vec3 alb = mix(grass, litter, forestW);
   alb = mix(alb, scree, slHeightBlend(screeW, mic, 0.5, 0.25));
-  // moss creeps onto shaded, wet rock
-  vec3 mossy = mix(rock, vec3(0.07, 0.10, 0.035), smoothstep(0.4, 0.9, moist) * (1.0 - slNorthness(n)) * 0.6 * (1.0 - smoothstep(150.0, 300.0, y)));
+  vec3 mossy = mix(rock, vec3(0.07, 0.10, 0.035), smoothstep(0.4, 0.9, moist) * (1.0 - slNorthness(n)) * 0.5 * (1.0 - smoothstep(150.0, 300.0, y)));
   float cliffW = slHeightBlend(cliff, mic, 0.5, 0.2);
   alb = mix(alb, mossy, cliffW);
-  // ledges on cliffs catch grass and snow
-  alb = mix(alb, grass * 0.9, ledge * cliffW * 0.5 * (1.0 - smoothstep(300.0, 420.0, y)));
+  alb = mix(alb, grass * 0.9, ledge * cliffW * 0.35 * (1.0 - smoothstep(300.0, 420.0, y)));
+  // hiking trails (trails.ts): a compacted earth tread with a trampled, thinned edge. The worn band
+  // widens with distance so a path still reads as a thread across a far slope; the tread planes the
+  // micro-relief flat, as feet do.
+  float trD = twTrail(vWorld.xz);
+  float trAA = fwidth(trD) * 0.75 + 0.02;
+  float tread = (1.0 - smoothstep(0.6 - trAA, 0.6 + trAA, trD)) * (1.0 - cliff * 0.8);
+  float worn = (1.0 - smoothstep(0.6, 1.9 + dist * 0.004, trD)) * (1.0 - cliff);
+  alb = mix(alb, canopy, canopyK * 0.9 * (1.0 - worn));
+  vec3 trampled = mix(alb, vec3(dot(alb, vec3(0.3333))) * vec3(1.08, 0.98, 0.82) + 0.015, 0.65);
+  alb = mix(alb, trampled, worn * 0.75);
+  vec3 earth = mix(vec3(0.20, 0.165, 0.12), vec3(0.28, 0.26, 0.22), smoothstep(120.0, 380.0, y));
+  earth *= (0.8 + 0.4 * mix(0.5, fineN, fineK * flat_)) * mix(0.88, 1.0, smoothstep(0.0, 0.45, trD));
+  alb = mix(alb, earth, tread);
+  // the trodden lip: crushed sward and a shallow rut along the tread. The graphic looks (uFlatten)
+  // read ink from luminance alone, so there it darkens into a drawn line; a natural look keeps a hint
+  float lip = (1.0 - smoothstep(0.0, 0.3 + trAA * 2.0, abs(trD - 0.62))) * (1.0 - cliff);
+  float graphic = smoothstep(0.5, 0.9, uFlatten);
+  alb *= 1.0 - lip * (0.15 + 0.8 * graphic);
+  // and the tread itself left as bare paper between the two lines
+  alb *= 1.0 + tread * graphic * 1.6;
+  np = normalize(mix(np, n, tread * 0.75));
 
-  // snow: altitude, aspect, slope, wind
+  // snow: altitude and aspect set the line; it settles on flatter ground and in the lee of the
+  // wind, fills the couloirs, and ends in crisp wind-sculpted edges (noise stretched along the wind)
   float north = slNorthness(n);
-  float line = 640.0 + (macro - 0.5) * 140.0 - (1.0 - north) * 90.0;
-  float snowW = smoothstep(line - 25.0, line + 25.0, y) * (1.0 - smoothstep(0.42 + ledge * 0.25, 0.62 + ledge * 0.25, slope));
-  // its own breakup: two rotated octaves, so thresholding never exposes the noise lattice as squares
-  vec2 sp = mat2(0.8, -0.6, 0.6, 0.8) * vWorld.xz;
-  float snowN = slValueNoise2(sp * 0.09) * 0.55 + slValueNoise2(mat2(0.8, 0.6, -0.6, 0.8) * sp * 0.31 + 5.0) * 0.3 * fineK + midN * (0.15 + 0.3 * (1.0 - fineK));
-  snowW = slHeightBlend(snowW, mix(0.5, snowN, flat_), 0.5, 0.3);
-  alb = mix(alb, vec3(0.80, 0.83, 0.88), snowW);
+  float hl = length(n.xz);
+  float lee = hl > 1e-3 ? dot(n.xz / hl, uWindDir) : 0.0;
+  float line = 620.0 + (macro - 0.5) * 140.0 - (1.0 - north) * 90.0 - lee * 45.0;
+  float hold = 1.0 - smoothstep(0.40 + 0.12 * max(lee, 0.0), 0.60 + 0.12 * max(lee, 0.0), slope);
+  float couloir = smoothstep(0.5, 0.9, eco.r) * smoothstep(0.3, 0.7, slope) * 0.8;
+  float snowW = smoothstep(line - 30.0, line + 30.0, y) * max(hold, couloir);
+  vec2 wd = uWindDir, wp2 = vec2(-wd.y, wd.x);
+  vec2 sq = vec2(dot(vWorld.xz, wd) * 0.035, dot(vWorld.xz, wp2) * 0.11);
+  float snowN = slValueNoise2(sq) * 0.5 + slValueNoise2(sq * 2.7 + 5.0) * 0.3 * (0.4 + 0.6 * fineK) + midN * 0.2;
+  snowW = slHeightBlend(snowW, mix(0.5, snowN, flat_), 0.5, 0.12);
+  alb = mix(alb, vec3(0.82, 0.85, 0.90), snowW);
 
   // shore: wet band, pebbles, then silt under the water
   float wet = 1.0 - smoothstep(0.2, 1.6 + mic * 0.8, y);
@@ -119,17 +189,36 @@ void main() {
   alb = mix(alb, pebble, beach);
   alb = mix(alb, vec3(0.085, 0.08, 0.06), 1.0 - smoothstep(-2.5, -0.2, y));
   alb *= 1.0 - wet * 0.45;
-
-  // flow channels hold darker, richer soil; deposits are paler
   alb *= 1.0 - smoothstep(0.55, 0.95, eco.r) * 0.25 * (1.0 - snowW);
-  alb = mix(alb, vec3(dot(alb, vec3(0.333))), uFlatten * 0.0);
+  // cavities read darker in the material itself, as a painter would block them in
+  alb *= mix(1.0, mix(0.62, 1.0, aoT), flat_);
 
-  float ao = mix(1.0, 0.55, forestW * (1.0 - snowW)) * (1.0 - smoothstep(0.6, 1.0, eco.r) * 0.2);
+  // occlusion: the baked horizon AO (gullies, couloirs, the foot of every wall) plus the forest
+  float ao = mix(1.0, aoT, 0.9 * flat_ + 0.1) * mix(1.0, 0.6, forestW * (1.0 - snowW));
   float rough = mix(0.9, 0.35, wet * (1.0 - snowW));
   float spec = wet * 0.6 + snowW * 0.25;
 
   float sunVis = twShadowAt(vWorld, n) * twCloudShadow(vWorld);
+  twGeoN = n;
   vec3 col = twShade(alb, np, v, vWorld, rough, ao, 0.0, snowW * 0.15, spec, sunVis);
+
+  // light the shadows the way a painter does: cool sky bounce where the sun does not reach,
+  // a little warm bounce from lit ground on the lower slopes
+  vec3 skyUp = texelFetch(tAmbient, ivec2(0, 0), 0).rgb;
+  float day = smoothstep(-0.06, 0.12, uSunDir.y);
+  col += alb * skyUp * vec3(0.75, 0.9, 1.25) * (1.0 - sunVis) * ao * 0.55 * day * flat_;
+  col += alb * uSunColor * max(uSunDir.y, 0.0) * 0.018 * (1.0 - np.y) * ao * flat_;
+
+  // alpenglow: at a low sun the crests catch a warm rim; just after sunset (and before sunrise)
+  // the high snow keeps a rose afterglow from the sky after the direct light has gone
+  float low = smoothstep(-0.02, 0.03, uSunDir.y) * (1.0 - smoothstep(0.05, 0.2, uSunDir.y));
+  vec2 sh = length(uSunDir.xz) > 1e-4 ? normalize(uSunDir.xz) : vec2(0.0, 1.0);
+  float toward = hl > 1e-3 ? max(dot(np.xz / max(length(np.xz), 1e-3), sh), 0.0) : 0.0;
+  float rim = pow(1.0 - max(dot(np, v), 0.0), 3.0) * toward * sunVis;
+  col += alb * uSunColor * vec3(1.0, 0.6, 0.45) * rim * low * 0.35;
+  float after = smoothstep(-0.09, -0.03, uSunDir.y) * (1.0 - smoothstep(-0.005, 0.03, uSunDir.y));
+  float high = smoothstep(380.0, 720.0, y);
+  col += alb * skyUp * vec3(2.4, 1.05, 1.15) * after * high * (0.35 + 0.65 * snowW) * (0.5 + 0.5 * toward) * flat_;
 
   // caustics on the shallow lake bed
   if (y < 0.0 && uSunDir.y > 0.0) {
@@ -152,6 +241,7 @@ export class Terrain {
   private readonly geo: THREE.InstancedBufferGeometry
   private readonly sgeo: THREE.InstancedBufferGeometry
   private readonly ranges: number[] = []
+  private readonly mirrorRanges: number[] = []
   private readonly frustum = new THREE.Frustum()
   private readonly box = new THREE.Box3()
   private readonly m = new THREE.Matrix4()
@@ -174,7 +264,10 @@ export class Terrain {
     }
     this.geo = make()
     this.sgeo = make()
-    for (let i = 0; i < 8; i++) this.ranges.push(110 * lodScale * Math.pow(2, i))
+    for (let i = 0; i < 8; i++) {
+      this.ranges.push(LOD_BASE * lodScale * Math.pow(2, i))
+      this.mirrorRanges.push(LOD_BASE * MIRROR_LOD * lodScale * Math.pow(2, i))
+    }
 
     const own = { uLodCam: { value: this.lodCam }, uLodFar: { value: 0 } }
     const head = compose(twUniforms, twField, twLighting, twClouds, slTerrain, slValue, slWorley)
@@ -199,17 +292,25 @@ export class Terrain {
     this.shadowMesh.frustumCulled = false
   }
 
-  /** select the quadtree for this camera; shadows get an unculled selection so off-screen
-   *  ridges still cast into the view */
+  /** the CDLOD range scale: how far each level reaches before the next coarser one takes over */
+  setLodScale(lodScale: number): void {
+    for (let i = 0; i < 8; i++) {
+      this.ranges[i] = LOD_BASE * lodScale * Math.pow(2, i)
+      this.mirrorRanges[i] = LOD_BASE * MIRROR_LOD * lodScale * Math.pow(2, i)
+    }
+  }
+
+  /** select the quadtree for this camera; the mirror gets a coarser unculled selection, since it
+   *  sees peaks above the main frame (the land's own shadow is a horizon map, not this geometry) */
   update(camera: THREE.PerspectiveCamera): void {
     this.lodCam.copy(camera.position)
     this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.m)
-    this.nodes = this.select(this.geo, true)
-    this.shadowNodes = this.select(this.sgeo, false)
+    this.nodes = this.select(this.geo, true, this.ranges)
+    this.shadowNodes = this.select(this.sgeo, false, this.mirrorRanges)
   }
 
-  private select(g: THREE.InstancedBufferGeometry, cull: boolean): number {
+  private select(g: THREE.InstancedBufferGeometry, cull: boolean, ranges: number[]): number {
     const P = g.getAttribute('iPatch') as THREE.InstancedBufferAttribute
     const M = g.getAttribute('iMorph') as THREE.InstancedBufferAttribute
     const pa = P.array as Float32Array, ma = M.array as Float32Array
@@ -224,9 +325,9 @@ export class Terrain {
       this.box.max.set(x0 + size, mx + 1, z0 + size)
       if (cull && !this.frustum.intersectsBox(this.box)) return
       const d = this.box.distanceToPoint(cam)
-      if (level === 0 || d > this.ranges[level - 1]) {
-        const r1 = this.ranges[level]
-        const r0 = level === 0 ? 0 : this.ranges[level - 1]
+      if (level === 0 || d > ranges[level - 1]) {
+        const r1 = ranges[level]
+        const r0 = level === 0 ? 0 : ranges[level - 1]
         pa[count * 4] = x0; pa[count * 4 + 1] = z0; pa[count * 4 + 2] = size; pa[count * 4 + 3] = level
         ma[count * 2] = r0 + (r1 - r0) * 0.6
         ma[count * 2 + 1] = r1 * 0.98

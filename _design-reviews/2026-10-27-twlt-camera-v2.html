@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wild Less Traveled — camera v2, saved views and the forest · review 2026-10-27</title>
+<script>
+  (function () {
+    var m = localStorage.getItem('twlt-review-theme') || 'dark'
+    var t = m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m
+    document.documentElement.dataset.theme = t
+    document.documentElement.dataset.mode = m
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --raised: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #B8B0A6; --muted: #8E867C; --accent: #C8A064; --brand: #FFD166;
+    --good: #8FBF7F; --warn: #E0A458;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --raised: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --brand: #C89B30;
+    --good: #3F6E32; --warn: #8A5214;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); transition: background .3s ease, color .3s ease; }
+  body { margin: 0; font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 40px 32px 96px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--brand); font-size: 15px; letter-spacing: .02em; }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px; }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 64px 0 6px; }
+  h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+  p.lede { color: var(--text-2); max-width: 820px; margin: 0; }
+  .sub { color: var(--text-2); margin: 0 0 20px; max-width: 900px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+  .seg button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease; }
+  .seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  nav.toc a { color: var(--text-2); text-decoration: none; font-size: 13px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; transition: border-color .2s, color .2s; }
+  nav.toc a:hover { color: var(--text); border-color: var(--accent); }
+  figure { margin: 0; }
+  img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--surface); cursor: zoom-in; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card p { color: var(--text-2); margin: 0; font-size: 13.5px; }
+  .card .k { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  .ui { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ui .mobile { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 520px; }
+  .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+  .bar .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+  .matrix { display: grid; grid-template-columns: 96px repeat(9, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .matrix .colhd { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); text-align: center; }
+  .matrix .colhd small { display: block; color: var(--muted); letter-spacing: .04em; }
+  .matrix .rowlbl { font-size: 13px; color: var(--text-2); font-family: Georgia, serif; font-style: italic; }
+  .matrix img { border-radius: 4px; }
+  .focus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--text-2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; }
+  td.ok { color: var(--good); }
+  ul.notes { padding-left: 20px; color: var(--text-2); max-width: 980px; }
+  ul.notes li { margin: 6px 0; }
+  ul.notes b { color: var(--text); font-weight: 600; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); padding: 1px 6px; border-radius: 4px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(10, 9, 8, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
+  .lightbox.on { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 100%; max-height: calc(100% - 40px); width: auto; cursor: zoom-out; transform: scale(.98); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .lightbox.on img { transform: none; }
+  .lightbox p { color: #E8E2DA; font-size: 13px; margin: 0; }
+  @media (max-width: 1100px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .matrix { grid-template-columns: 70px repeat(9, minmax(0, 1fr)); gap: 3px; }
+  }
+  @media (max-width: 860px) {
+    .ui, .focus { grid-template-columns: 1fr; }
+    header { flex-direction: column; }
+  }
+
+  .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 14px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 14px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .keys dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13.5px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .keys dt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); white-space: nowrap; }
+  .keys dd { margin: 0; color: var(--text-2); }
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .keys { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 860px) { .g2, .g3, .keys { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">The Wild Less Traveled</div>
+      <h1>Camera v2: a visual controller, viewpoints you can keep, and a forest you can walk into</h1>
+      <p class="lede">Chris asked for four things: a Look Dev–style camera controller with shortcuts, viewpoints as in-scene spots, a pan that also moves up and down, and a pivot high enough that tilting never puts a mountain or a tree in front of the lens. Two follow-ups came after the first review. He wanted to <b>click a point and save it as a viewpoint</b>, and avoiding obstruction <b>should still let you be in the forest if you want to</b>. All of it lives in <code>src/render/CameraRig.ts</code>, <code>src/ui/CameraRail.ts</code>, <code>ViewMarkers.ts</code>, <code>SavedViews.ts</code> and <code>ShortcutSheet.ts</code>, and is checked by <code>tools/camera-check.mjs</code>.</p>
+      <nav class="toc">
+        <a href="#system">One system</a><a href="#keys">Keys</a><a href="#markers">Viewpoints</a><a href="#pivot">Pan &amp; pivot</a><a href="#saved">Saved views</a><a href="#forest">The forest</a><a href="#trails">Trails &amp; walking</a><a href="#mobile">Touch &amp; motion</a><a href="#results">Results</a><a href="#notes">Known weaknesses</a>
+      </nav>
+    </div>
+    <div class="seg theme" role="group" aria-label="Theme">
+      <button data-mode="light">Light</button><button data-mode="dark">Dark</button><button data-mode="system">System</button>
+    </div>
+  </header>
+
+  <section id="system">
+    <h2>One system, on the left edge</h2>
+    <p class="sub">Look Dev puts its controller on the picture’s right edge, but TWLT’s right edge is the Looks panel. So the controller became the <b>top block of the existing left camera rail</b>, not a second toolbar: Look (drag), Pan (Space), Save (B), Zoom +/− with a live %, and Reset (R). Below that block are the Free/Director pair, the eight views, your saved views, Tour, the marker toggle, Obstacles, detail and Regenerate. No control appears twice. The rail wakes on pointer movement and sleeps after about 2.6 s, but only where it would cover text. It stays up while you drag, while it has focus and on touch. There is no <code>backdrop-filter</code> over the scene. Every tool shows its shortcut in a delayed tooltip, and <code>?</code> opens the full sheet.</p>
+    <div class="g3"><figure><img src="camera-v2/rail-dark.webp" alt="The rail, dark: controller block on top, views, saved views and settings below" loading="lazy"><figcaption>The rail, dark: controller block on top, views, saved views and settings below</figcaption></figure><figure><img src="camera-v2/rail-light-hover.webp" alt="The rail awake in light, labels on hover" loading="lazy"><figcaption>The rail awake in light, labels on hover</figcaption></figure><figure><img src="camera-v2/tooltip-dark.webp" alt="A delayed tooltip with its shortcut" loading="lazy"><figcaption>A delayed tooltip with its shortcut</figcaption></figure></div>
+  </section>
+
+  <section id="keys">
+    <h2>Keys</h2>
+    <p class="sub">Everything Chris listed is kept: F, C/⇧C, T, +/−, R/Esc, L, N. The number keys belong to the looks (1–8 now), so views take <b>⌥1–⌥8</b>. B, O and ⌥-click are new in this pass. The sheet reads the number of looks from the look list.</p>
+    <div class="keys">
+      <dl><dt>Drag</dt><dd>Look around the pivot</dd><dt>Space</dt><dd>Tap: pause the day · hold + drag: pan</dd><dt>⇧ drag / right drag</dt><dd>Pan, in the picture plane (up and down too)</dd><dt>← → ↑ ↓</dt><dd>Orbit and tilt (⇧ pans)</dd><dt>Q / E · PgDn / PgUp</dt><dd>Down / up</dd><dt>+ / − · ⌘-scroll · pinch</dt><dd>Zoom; past a close-up it walks in</dd></dl>
+      <dl><dt>R · Esc · double-click</dt><dd>Glide home</dd><dt>F</dt><dd>Free / Director</dd><dt>⌥1 – ⌥8</dt><dd>Fly to a view</dd><dt>C / ⇧C</dt><dd>Next / previous view</dd><dt>T</dt><dd>Tour (a hand on the camera stops it)</dd><dt>V</dt><dd>Show / hide view markers</dd></dl>
+      <dl><dt>B</dt><dd>Arm Save: click a point (long-press on touch)</dd><dt>⌥ click</dt><dd>Save a view of that point, no tool needed</dd><dt>O</dt><dd>Obstacles: soft → strict → off</dd><dt>L / ⇧L</dt><dd>Level of detail</dd><dt>N</dt><dd>Regenerate the valley</dd><dt>?</dt><dd>The shortcut sheet</dd></dl>
+    </div>
+    <div class="g2"><figure><img src="camera-v2/shortcuts-dark.webp" alt="The shortcut sheet, dark" loading="lazy"><figcaption>The shortcut sheet, dark</figcaption></figure><figure><img src="camera-v2/shortcuts-light.webp" alt="The shortcut sheet, light" loading="lazy"><figcaption>The shortcut sheet, light</figcaption></figure></div>
+  </section>
+
+  <section id="markers">
+    <h2>Viewpoints of interest</h2>
+    <p class="sub">The eight views stand in the scene as small beacons: a head over a hairline stem to the ground beneath. Each is projected every frame and hidden when the land is between it and the lens. Beacons fade with distance and sit at 82% until hovered, when their label opens. Clicking one flies there. They take each look’s accent and the theme’s paper. They hide in Director, on tour and in flight, and <code>V</code> hides them altogether (<code>twlt-poi</code>).</p>
+    <div class="g4"><figure><img src="camera-v2/markers-home-dark.webp" alt="Home, dark" loading="lazy"><figcaption>Home, dark</figcaption></figure><figure><img src="camera-v2/markers-home-light.webp" alt="Home, light" loading="lazy"><figcaption>Home, light</figcaption></figure><figure><img src="camera-v2/marker-hover-dark.webp" alt="Hover opens a label" loading="lazy"><figcaption>Hover opens a label</figcaption></figure><figure><img src="camera-v2/markers-naturalist-night.webp" alt="Naturalist at night" loading="lazy"><figcaption>Naturalist at night</figcaption></figure><figure><img src="camera-v2/markers-sumi-light.webp" alt="Sumi, light" loading="lazy"><figcaption>Sumi, light</figcaption></figure><figure><img src="camera-v2/markers-benday-dark.webp" alt="Ben-Day, dark" loading="lazy"><figcaption>Ben-Day, dark</figcaption></figure><figure><img src="camera-v2/markers-topo-light.webp" alt="Topo, light" loading="lazy"><figcaption>Topo, light</figcaption></figure><figure><img src="camera-v2/saved-restored-beacons.webp" alt="Your saved views (hollow rings) beside the eight" loading="lazy"><figcaption>Your saved views (hollow rings) beside the eight</figcaption></figure></div>
+  </section>
+
+  <section id="pivot">
+    <h2>Pan up and down, and a pivot that clears the trees</h2>
+    <p class="sub">Pan now slides the camera in the picture plane, so it moves up and down as well as across, and Q/E lift the camera straight up and down. The pivot is held above the land by 5% of the orbit distance (0.6–50 m). Once you orbit out, it is also held above the canopy. The pivot→eye ray is marched every frame, and if land or canopy cuts it, the eye is pushed in on a spring. A cushioned floor lifts the eye on a second spring. Neither one ever snaps.</p>
+    <div class="g4"><figure><img src="camera-v2/low-pivot-lakeshore.webp" alt="Tilted low at the lakeshore" loading="lazy"><figcaption>Tilted low at the lakeshore</figcaption></figure><figure><img src="camera-v2/low-pivot-forest.webp" alt="Tilted low over the forest" loading="lazy"><figcaption>Tilted low over the forest</figcaption></figure><figure><img src="camera-v2/low-pivot-fog.webp" alt="Tilted low in the valley fog" loading="lazy"><figcaption>Tilted low in the valley fog</figcaption></figure><figure><img src="camera-v2/low-pivot-campfire.webp" alt="Tilted low at the campfire" loading="lazy"><figcaption>Tilted low at the campfire</figcaption></figure></div>
+  </section>
+
+  <section id="saved">
+    <h2>Click a point, keep the view</h2>
+    <p class="sub">There are three ways to save a view:</p>
+    <ul class="notes">
+      <li>Press <b>B</b>, or the pin in the rail. The cursor becomes a crosshair and a reticle rides the land, the water or the treetops, naming the nearest landmark.</li>
+      <li>Hold <b>⌥</b> and click, with no tool armed.</li>
+      <li>On touch, arm the tool and <b>long-press</b>. A ring fills over 0.52 s, and the press is cancelled if the finger moves.</li>
+    </ul>
+    <p class="sub">A click that ends a drag never saves. A sky click is refused with a small shake. The camera glides to a framed pose on the point: it keeps your distance, pitches between 12° and 32° down, puts the point a little below the centre, and stays clear and legal under the same rig rules. Then the view is kept. Views are named after the nearest landmark (“Near the Campfire 2”), and you can rename or delete them in the Your views card. They persist in <code>twlt-saved-views</code> and restore exactly (0.07 m). <code>?view=@x,y,z,yaw,pitch,dist</code> shares one (0.10 m).</p>
+    <div class="g3"><figure><img src="camera-v2/saved-armed-reticle.webp" alt="Armed: crosshair and reticle on the land" loading="lazy"><figcaption>Armed: crosshair and reticle on the land</figcaption></figure><figure><img src="camera-v2/saved-alt-click.webp" alt="⌥-click: glided to a framed view and kept it" loading="lazy"><figcaption>⌥-click: glided to a framed view and kept it</figcaption></figure><figure><img src="camera-v2/saved-sky-refused.webp" alt="A sky click is refused with a shake" loading="lazy"><figcaption>A sky click is refused with a shake</figcaption></figure></div>
+    <div class="g2"><figure><img src="camera-v2/saved-card-dark.webp" alt="Your views, dark: rename, delete, and the current view marked" loading="lazy"><figcaption>Your views, dark: rename, delete, and the current view marked</figcaption></figure><figure><img src="camera-v2/saved-card-light.webp" alt="Your views, light (AA: 5.7:1 and up)" loading="lazy"><figcaption>Your views, light (AA: 5.7:1 and up)</figcaption></figure></div>
+  </section>
+
+  <section id="forest">
+    <h2>Into the forest, if you want to</h2>
+    <p class="sub">Obstruction avoidance is now <b>soft and intent-aware</b>. Glides, named views, saved-view framing and tours still choose clear poses. A deliberate hand is another matter: drag, pan, Q/E, arrows, zoom or dolly turn the canopy rule off on a spring (rate 6), so the camera can go among the trunks down to eye height. Some rules always hold: never below the land or the water, a small cushion over the ground, and trees and rocks push the eye aside instead of stopping it. Close to the ground every move slows to as little as 15%, so walking stays controllable. A long orbit is spent before the pivot moves, so a dolly really advances the eye. <b>Obstacles</b> (<code>O</code>, the rail, <code>twlt-camera-avoid</code>, <code>?avoid=</code>) switches between soft (the default), strict (the old wall; switching to strict while inside lifts you out smoothly, largest step under 4 m a frame) and off. The forest measured <b>60 fps under the canopy</b> (headless, auto quality).</p>
+    <div class="g4"><figure><img src="camera-v2/forest-eye-day.webp" alt="Among the trunks at midday, 2.7 m up under a 26 m canopy" loading="lazy"><figcaption>Among the trunks at midday, 2.7 m up under a 26 m canopy</figcaption></figure><figure><img src="camera-v2/forest-eye-dawn.webp" alt="The same spot at dawn" loading="lazy"><figcaption>The same spot at dawn</figcaption></figure><figure><img src="camera-v2/forest-eye-dusk.webp" alt="At dusk" loading="lazy"><figcaption>At dusk</figcaption></figure><figure><img src="camera-v2/forest-eye-night.webp" alt="At night: no black or flicker frames" loading="lazy"><figcaption>At night: no black or flicker frames</figcaption></figure></div>
+    <div class="g4"><figure><img src="camera-v2/forest-shader-pop-3d.webp" alt="Pop (3D) under the canopy" loading="lazy"><figcaption>Pop (3D) under the canopy</figcaption></figure><figure><img src="camera-v2/forest-shader-wash-3d.webp" alt="Ink &amp; Wash (3D)" loading="lazy"><figcaption>Ink &amp; Wash (3D)</figcaption></figure><figure><img src="camera-v2/forest-shader-plein-3d.webp" alt="Plein Air (3D)" loading="lazy"><figcaption>Plein Air (3D)</figcaption></figure><figure><img src="camera-v2/forest-shader-cel-2d.webp" alt="Cel (2D)" loading="lazy"><figcaption>Cel (2D)</figcaption></figure></div>
+    <div class="g2"><figure><img src="camera-v2/forest-5-strict.webp" alt="Strict: the same dolly is refused and the camera stays over the canopy" loading="lazy"><figcaption>Strict: the same dolly is refused and the camera stays over the canopy</figcaption></figure><figure><img src="camera-v2/forest-rail-obstacles.webp" alt="The rail’s Obstacles control" loading="lazy"><figcaption>The rail’s Obstacles control</figcaption></figure></div>
+  </section>
+
+  <section id="trails">
+    <h2>Trails, and walking them</h2>
+    <p class="sub">Chris asked for <b>trails, a fly view and a walk view, a smooth change between them, and keyboard navigation</b>. Five footpaths are now baked from the seed in <code>src/world/bake/trails.ts</code>: Meadow Trail, Shore Path, Ridge Trail, Horn Approach and Forest Walk. Each is a least-cost path (A*) over slope, where the cost rises steeply past a hiker’s grade so the path takes switchbacks and keeps to contours. It crosses water only at its narrowest and ends at a destination: the meadow, the north shore, the ridge lookout, the horn or the old forest. The terrain shader reads a trail field and draws a compacted tread with a worn edge on a flattened normal, and the grass is cleared along the path. Graphic looks get a trodden edge line and a pale tread, so the path survives Sumi and Two Forks. <code>__twlt.trails()</code> returns every trail as a named polyline.</p>
+    <p class="sub"><b>Walk</b> (<code>X</code>, the rail’s walker, <code>?cam=walk</code>) puts the eye 1.7 m above the ground. Height follows on a spring, and the head bob is about 2.5 cm and is off under reduced motion. You can’t step onto slopes steeper than 1:1, trunks and rocks push you aside at body height, and water stops you at wading depth (0.5 m). <code>J</code> snaps to the nearest trail and walks it, and <code>⇧J</code> picks the next trail. <b>Fly</b> (<code>X</code> again, or the rail’s glider) has momentum and keeps a soft 6 m cushion above the land and canopy. The switch is a landing or a lift-off: fly → walk descends to the ground under the view and eases the pitch to the horizon, walk → fly rises up and back. Both are continuous blends, and pressing a key mid-way takes over from wherever the camera is. Keys: <code>WASD</code> or arrows to move (<code>←/→</code> turn in walk), <code>⇧</code> runs or boosts, <code>Q/E</code> or <code>PgDn/PgUp</code> sink and climb in fly, drag to look, and <code>R</code> returns to Free. In Walk and Fly, <code>S</code> means back; elsewhere it still cycles shaders. Touch gets a four-way pad. A saved <code>?view=</code> carries a 7th token, <code>w</code> or <code>f</code>, so a walk view restores as a walk.</p>
+    <div class="g3"><figure><img src="camera-v2/trails-walk-naturalist-light.webp" alt="Forest Walk, Naturalist, light" loading="lazy"><figcaption>Forest Walk, Naturalist, light</figcaption></figure><figure><img src="camera-v2/trails-walk-firewatch-dark.webp" alt="Forest Walk, Lookout, dark" loading="lazy"><figcaption>Forest Walk, Lookout, dark</figcaption></figure><figure><img src="camera-v2/trails-walk-sumi-light.webp" alt="Forest Walk, Sumi, light: pale tread between trodden edges" loading="lazy"><figcaption>Forest Walk, Sumi, light: pale tread between trodden edges</figcaption></figure></div>
+    <div class="g3"><figure><img src="camera-v2/trails-walk-naturalist-dark.webp" alt="Naturalist, dark" loading="lazy"><figcaption>Naturalist, dark</figcaption></figure><figure><img src="camera-v2/trails-walk-firewatch-light.webp" alt="Lookout, light" loading="lazy"><figcaption>Lookout, light</figcaption></figure><figure><img src="camera-v2/trails-walk-sumi-dark.webp" alt="Sumi, dark" loading="lazy"><figcaption>Sumi, dark</figcaption></figure></div>
+    <div class="g3"><figure><img src="camera-v2/trails-fly-overview.webp" alt="Fly overview: Forest Walk and Shore Path threading to the lake" loading="lazy"><figcaption>Fly overview: Forest Walk and Shore Path threading to the lake</figcaption></figure><figure><img src="camera-v2/trails-transition-landing-mid.webp" alt="Mid-landing: fly → walk, 103 m up and descending" loading="lazy"><figcaption>Mid-landing: fly → walk, 103 m up and descending</figcaption></figure><figure><img src="camera-v2/trails-transition-liftoff.webp" alt="Lift-off: walk → fly, rising up and back" loading="lazy"><figcaption>Lift-off: walk → fly, rising up and back</figcaption></figure></div>
+    <div class="g3"><figure><img src="camera-v2/trails-walk-twoforks-light.webp" alt="Two Forks: the tread as a flat band" loading="lazy"><figcaption>Two Forks: the tread as a flat band</figcaption></figure><figure><img src="camera-v2/trails-walk-shore.webp" alt="Walking to the shore stops at wading depth" loading="lazy"><figcaption>Walking to the shore stops at wading depth</figcaption></figure></div>
+    <div class="phones"><figure><img src="camera-v2/trails-touch-walk-pad.webp" alt="Phone: the walk pad" loading="lazy"><figcaption>Phone: the walk pad</figcaption></figure></div>
+  </section>
+
+  <section id="mobile">
+    <h2>Touch and reduced motion</h2>
+    <p class="sub">On a phone the rail is a narrow column that scrolls, and the beacons stay clear of the chrome. With reduced motion every glide becomes a cut, including the save-view glide. The press ring becomes a static ring.</p>
+    <div class="phones"><figure><img src="camera-v2/mobile-dark.webp" alt="Phone, dark" loading="lazy"><figcaption>Phone, dark</figcaption></figure><figure><img src="camera-v2/mobile-markers.webp" alt="Phone: beacons" loading="lazy"><figcaption>Phone: beacons</figcaption></figure><figure><img src="camera-v2/saved-touch-press.webp" alt="Phone: long-press to save" loading="lazy"><figcaption>Phone: long-press to save</figcaption></figure></div>
+    <div class="g2"><figure><img src="camera-v2/reduced-motion.webp" alt="Reduced motion: views cut instead of glide" loading="lazy"><figcaption>Reduced motion: views cut instead of glide</figcaption></figure></div>
+  </section>
+
+  <section id="results">
+    <h2>Results</h2>
+    <table>
+      <tr><th>Check</th><th>Result</th><th>Notes</th></tr>
+      <tr><td><code>npx tsc --noEmit</code> · <code>npm run build</code></td><td class="ok">clean</td><td></td></tr>
+      <tr><td><code>tools/camera-check.mjs</code></td><td class="ok">PASS</td><td>137 checks: dark, light, mobile, reduced, saved, forest and nav (walk, fly, transitions, slope limit, collision, wading, trail follow, determinism); <code>--only</code> runs one</td></tr>
+      <tr><td><code>tools/rail-check.mjs</code></td><td class="ok">PASS</td><td>no collisions at desktop or phone size, in either theme</td></tr>
+      <tr><td><code>npm run verify</code></td><td class="ok">PASS</td><td>all 8 looks, about 60 fps, no leaks over 20 swaps</td></tr>
+      <tr><td>Save → reload → goSaved</td><td class="ok">0.07 m</td><td>three views saved, restored verbatim; one deleted</td></tr>
+      <tr><td>Drag while armed · ⌥-drag</td><td class="ok">never saves</td><td></td></tr>
+      <tr><td>Soft dolly into the forest stand</td><td class="ok">under canopy</td><td>ends a few metres up under a 26 m canopy; no snap-back over 2 s</td></tr>
+      <tr><td>Strict dolly</td><td class="ok">refused</td><td>stays over the canopy</td></tr>
+    </table>
+  </section>
+
+  <section id="notes">
+    <h2>Known weaknesses</h2>
+    <ul class="notes">
+      <li><b>The canopy is an estimate.</b> The rig reads canopy height from the ecology field (0–26 m), not from the instanced trees, so a clearing at the edge of a stand can count as canopy.</li>
+      <li><b>Picking uses the heightfield</b> plus that canopy estimate, so the far ranges beyond the world can’t be picked, and you can’t click a single tree.</li>
+      <li><b>Beacon occlusion ignores trees.</b> A beacon behind a stand still shows.</li>
+      <li><b>No foliage near-fade.</b> Leaves can clip at the lens when you push into a crown. The near plane stays at 0.3 for the G-buffer contract.</li>
+      <li><b>Trails are uneven.</b> Meadow Trail is short (128 m), and Ridge Trail has steep pitches (up to 60% over 8 m) where switchbacks would cost too much.</li>
+      <li><b>In Sumi the tread breaks into pale washes</b> where the look thresholds it, rather than a continuous line. Two Forks shows it as a flat band, and only because the tread is brightened in the scene; neither look samples the trail field itself.</li>
+      <li><b>Walking into a fern or a low crown fills the lens with leaves</b>, because there is still no near-fade for foliage.</li>
+      <li><b>Headless frame rates</b> are capped at 60 and don’t represent an M-series laptop.</li>
+      <li><b>Mobile</b>: the rail scrolls and tooltips are desktop-only.</li>
+    </ul>
+  </section>
+</div>
+<div class="lightbox" id="lb"><img alt=""><p></p></div>
+
+<script>
+  var lb = document.getElementById('lb'), lbImg = lb.querySelector('img'), lbCap = lb.querySelector('p')
+  document.addEventListener('click', function (e) {
+    if (e.target.tagName === 'IMG' && !lb.contains(e.target)) { lbImg.src = e.target.src; lbImg.alt = e.target.alt; lbCap.textContent = e.target.alt; lb.classList.add('on') }
+    else if (lb.contains(e.target)) lb.classList.remove('on')
+  })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on') })
+
+  var root = document.documentElement, mq = matchMedia('(prefers-color-scheme: light)')
+  function apply(mode) {
+    root.dataset.mode = mode
+    root.dataset.theme = mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode
+    document.querySelectorAll('.theme button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)) })
+  }
+  document.querySelectorAll('.theme button').forEach(function (b) {
+    b.addEventListener('click', function () { localStorage.setItem('twlt-review-theme', b.dataset.mode); apply(b.dataset.mode) })
+  })
+  mq.addEventListener('change', function () { if (root.dataset.mode === 'system') apply('system') })
+  apply(root.dataset.mode)
+</script>
+</body>
+</html>

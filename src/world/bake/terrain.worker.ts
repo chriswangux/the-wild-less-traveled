@@ -14,6 +14,9 @@
  * Texel convention (shared with sl:terrain/heightfield): texel i's centre is (i + 0.5)·cell − world/2.
  */
 
+import { layTrails, type Trail } from './trails'
+export type { Trail } from './trails'
+
 export interface BakeRequest {
   seed: number
   world: number
@@ -30,6 +33,8 @@ export interface BakeResult {
   height: Float32Array
   /** eRes² RGBA8: flow, deposition, moisture, forest */
   eco: Uint8Array
+  /** eRes² R8: horizon-based ambient occlusion (1 = open sky) */
+  ao: Uint8Array
   /** per tree (8): x, y, z, scale, rotY, variant, hue, crowding */
   trees: Float32Array
   /** per rock (8): x, y, z, scale, rotY, variant, tiltX, tiltZ */
@@ -42,7 +47,12 @@ export interface BakeResult {
   meadow: [number, number, number]
   /** campfire: x, y, z */
   fire: [number, number, number]
-  ms: { relief: number; erosion: number; upsample: number; scatter: number }
+  /** hiking trails (trails.ts): named centrelines, and the tread mask the ground shaders read */
+  trails: Trail[]
+  trailMask: Uint8Array
+  trailMaskSize: [number, number]
+  trailRect: [number, number, number, number]
+  ms: { relief: number; erosion: number; upsample: number; scatter: number; trails: number }
 }
 
 // ── deterministic noise ──────────────────────────────────────────────────────
@@ -89,6 +99,19 @@ function rng(seed: number) {
 }
 
 // ── relief ───────────────────────────────────────────────────────────────────
+/** face normal angle (radians, x→z) and reach (km) of the hero horn's four cirque walls. One
+ *  arête points at the camera (south, ≈1.62 rad), so dawn lights one face and leaves the other. */
+const HORN_FACES: [number, number][] = [[0.86, 0.5], [2.4, 0.56], [3.95, 0.62], [5.35, 0.54]]
+function horn(kx: number, kz: number): number {
+  const qx = kx - 0.18, qz = kz + 1.3
+  // the arêtes wander a little, so the horn is not a machined pyramid
+  const wob = fbm(qx * 6 + 4.1, qz * 6 - 7.3, 3) * 0.06
+  let d = 0
+  for (const [a, s] of HORN_FACES) d = Math.max(d, (Math.cos(a) * qx + Math.sin(a) * qz) / s + wob)
+  const pyramid = Math.pow(Math.max(0, 1 - d), 1.7)
+  const skirt = Math.exp(-((qx * qx) / 0.11 + (qz * qz) / 0.14))
+  return pyramid * 0.82 + skirt * 0.3
+}
 function relief(x: number, z: number): number {
   const kx = x / 1000, kz = z / 1000
   const wx = fbm(kx * 0.7 + 11.3, kz * 0.7 - 4.1, 3) * 0.3
@@ -100,8 +123,8 @@ function relief(x: number, z: number): number {
   const rid = ridged(qx * 1.3 + 5.0, qz * 1.3 - 2.0, 7)
   const big = fbm(qx * 0.45 + 2.0, qz * 0.45 + 8.0, 3)
   let h = Math.pow(ring, 1.3) * (260 + 480 * rid + 150 * big)
-  // hero peak NNE across the lake, a shoulder to the west, a long ridge to the east
-  h += Math.exp(-(((kx - 0.18) ** 2) / 0.08 + ((kz + 1.3) ** 2) / 0.1)) * (420 + 160 * rid)
+  // hero peak NNE across the lake: a glacier-carved horn — concave faces meeting in sharp arêtes
+  h += horn(kx, kz) * (470 + 160 * rid)
   h += Math.exp(-(((kx + 0.95) ** 2) / 0.12 + ((kz + 0.55) ** 2) / 0.2)) * 170 * (0.6 + rid)
   h += Math.exp(-(((kx - 1.0) ** 2) / 0.1 + ((kz + 0.2) ** 2) / 0.35)) * 120 * (0.5 + rid)
   // valley floor: moraine hummocks rising gently away from the lake
@@ -175,20 +198,56 @@ function erode(H: Float32Array, N: number, drops: number, rand: () => number, fl
   for (let i = 0; i < H.length; i++) H[i] /= S
 }
 
-function thermal(H: Float32Array, N: number, cell: number, iters: number) {
-  const talus = Math.tan((36 * Math.PI) / 180) * cell
+/** talus creep. Soft valley sediments rest at 34°; the high bedrock holds cliffs up to ~62°, so
+ *  thermal erosion builds scree aprons below the walls instead of melting the peaks into cones. */
+function thermal(H: Float32Array, N: number, cell: number, iters: number, world: number) {
+  const talus = new Float32Array(H.length)
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const i = z * N + x
+    const wx = (x + 0.5) * cell - world / 2, wz = (z + 0.5) * cell - world / 2
+    const hard = sstep(140, 420, H[i]) * (0.65 + 0.35 * sstep(-0.3, 0.3, fbm(wx / 260 + 9.1, wz / 260 - 4.4, 3)))
+    talus[i] = Math.tan(((34 + 28 * hard) * Math.PI) / 180) * cell
+  }
   const D = new Float32Array(H.length)
   for (let it = 0; it < iters; it++) {
     D.fill(0)
     for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
-      const i = z * N + x, h = H[i]
+      const i = z * N + x, h = H[i], t = talus[i]
       for (const j of [i - 1, i + 1, i - N, i + N]) {
         const d = h - H[j]
-        if (d > talus) { const m = (d - talus) * 0.12; D[i] -= m; D[j] += m }
+        if (d > t) { const m = (d - t) * 0.12; D[i] -= m; D[j] += m }
       }
     }
     for (let i = 0; i < H.length; i++) H[i] += D[i]
   }
+}
+
+/** horizon-based ambient occlusion over the final field: for 8 azimuths, the steepest horizon
+ *  within ~600 m, cosine-weighted. Gullies, couloirs and the feet of walls darken; ridges stay open. */
+function bakeAO(out: Float32Array, res: number, world: number, aoRes: number): Uint8Array {
+  const ao = new Uint8Array(aoRes * aoRes)
+  const cell = world / res, step = res / aoRes
+  const dirs: [number, number][] = []
+  for (let k = 0; k < 8; k++) { const a = (k + 0.5) * Math.PI / 4; dirs.push([Math.cos(a), Math.sin(a)]) }
+  const dist: number[] = []
+  for (let s = 1.5, i = 0; i < 14; i++, s *= 1.42) dist.push(s)
+  const hAt = (x: number, z: number) => out[Math.min(res - 1, Math.max(0, z | 0)) * res + Math.min(res - 1, Math.max(0, x | 0))]
+  for (let z = 0; z < aoRes; z++) for (let x = 0; x < aoRes; x++) {
+    const cx = (x + 0.5) * step, cz = (z + 0.5) * step
+    const h0 = hAt(cx, cz) + 0.5
+    let occ = 0
+    for (const [dx, dz] of dirs) {
+      let best = 0
+      for (const s of dist) {
+        const t = (hAt(cx + dx * s, cz + dz * s) - h0) / (s * cell)
+        if (t > best) best = t
+      }
+      occ += 1 - 1 / Math.sqrt(1 + best * best) // sin(horizon elevation)
+    }
+    occ /= dirs.length
+    ao[z * aoRes + x] = Math.round(Math.max(0, Math.min(1, 1 - occ * 1.25)) * 255)
+  }
+  return ao
 }
 
 function blur(src: Float32Array, N: number, passes: number): Float32Array {
@@ -221,7 +280,7 @@ function bake(req: BakeRequest): BakeResult {
   const t1 = performance.now()
   const flow = new Float32Array(eRes * eRes), dep = new Float32Array(eRes * eRes)
   erode(H, eRes, req.droplets, rng(SEED ^ 0x9e3779b9), flow, dep)
-  thermal(H, eRes, cellE, 12)
+  thermal(H, eRes, cellE, 12, world)
   const t2 = performance.now()
 
   // upsample with Catmull-Rom, plus altitude-weighted detail the erosion grid can't hold
@@ -242,9 +301,21 @@ function bake(req: BakeRequest): BakeResult {
       const wx = (x + 0.5) * cell - world / 2, wz = (z + 0.5) * cell - world / 2
       const hi = sstep(30, 240, h)
       h += fbm(wx / 34, wz / 34, 3) * (0.5 + 4 * hi) + (ridged(wx / 85, wz / 85, 3) - 0.5) * 9 * hi
+      // couloirs: ridged noise stretched down the fall line, cut into steep high ground
+      const gx = (at(ix + 1, iz) - at(ix - 1, iz)) / (2 * cellE), gz = (at(ix, iz + 1) - at(ix, iz - 1)) / (2 * cellE)
+      const g = Math.hypot(gx, gz)
+      const steep = sstep(0.45, 1.1, g) * sstep(120, 380, h)
+      if (steep > 0.001) {
+        const ux = gx / g, uz = gz / g
+        const along = wx * ux + wz * uz, across = -wx * uz + wz * ux
+        const c = ridged(across / 26 + 3.7, along / 140 - 1.9, 3)
+        h -= (c * c) * 16 * steep
+        h += (ridged(wx / 44 + 8.2, wz / 44 - 2.6, 2) - 0.5) * 6 * steep
+      }
       out[z * res + x] = h
     }
   }
+  const ao = bakeAO(out, res, world, eRes)
   const t3 = performance.now()
 
   // ── ecology at eRes ──
@@ -397,16 +468,21 @@ function bake(req: BakeRequest): BakeResult {
     ferns.push(x, h, z, 0.6 + rand() * 0.7, rand() * Math.PI * 2, rand(), 0, 0)
   }
   const t5 = performance.now()
+  // trails go in last, so the forest above is exactly the forest without them, minus the cleared tread
+  const tr = layTrails({ world, res, eRes, out, eco, fire, meadow, trees, rocks, logs, ferns })
+  fire[1] = hAt(fire[0], fire[2])
+  const t6 = performance.now()
 
   return {
-    res, eRes, world, height: out, eco,
-    trees: new Float32Array(trees), rocks: new Float32Array(rocks), logs: new Float32Array(logs), ferns: new Float32Array(ferns),
+    res, eRes, world, height: out, eco, ao,
+    trees: new Float32Array(tr.trees), rocks: new Float32Array(tr.rocks), logs: new Float32Array(tr.logs), ferns: new Float32Array(tr.ferns),
     meadow, fire,
-    ms: { relief: t1 - t0, erosion: t2 - t1, upsample: t3 - t2, scatter: t5 - t4 },
+    trails: tr.trails, trailMask: tr.mask, trailMaskSize: tr.maskSize, trailRect: tr.rect,
+    ms: { relief: t1 - t0, erosion: t2 - t1, upsample: t3 - t2, scatter: t5 - t4, trails: t6 - t5 },
   }
 }
 
 self.onmessage = (e: MessageEvent<BakeRequest>) => {
   const r = bake(e.data)
-  ;(self as unknown as Worker).postMessage(r, [r.height.buffer, r.eco.buffer, r.trees.buffer, r.rocks.buffer, r.logs.buffer, r.ferns.buffer])
+  ;(self as unknown as Worker).postMessage(r, [r.height.buffer, r.eco.buffer, r.ao.buffer, r.trees.buffer, r.rocks.buffer, r.logs.buffer, r.ferns.buffer, r.trailMask.buffer, ...r.trails.map((t) => t.points.buffer)])
 }

@@ -1,17 +1,20 @@
 import * as THREE from 'three'
 import type { DayNightCycle } from '../scene/DayNightCycle'
-import type { CameraMode } from '../render/CinematicCamera'
+import type { CameraMode } from '../render/CameraRig'
 import { QUALITY_PRESETS } from '../render/tiers'
 
 /** What the panel drives. `main.ts` implements it over the Engine. */
 export interface ControlHost {
   dayNight: DayNightCycle
-  cameraController: { mode: CameraMode; orbitSpeed: number; baseRadius: number; baseHeight: number; fov: number }
+  /** Free / Director, and the director drift's knobs (CameraRig) */
+  cameraController: { mode: CameraMode; setMode(m: CameraMode): void; orbitSpeed: number; baseRadius: number; baseHeight: number; fov: number }
   fogDensityMultiplier: number
   exposure: number
   grainAmount: number
   moonScale: number
   moonIntensityMultiplier: number
+  /** cinematic moon phase, days since new moon */
+  moonAge: number
   pixelRatio: number
   quality: string
   readonly scene: THREE.Object3D | null
@@ -143,24 +146,24 @@ export class Controls {
         <div class="cp-row cp-row--inline">
           <label class="cp-label">Mode</label>
           <div class="cp-toggle-pair" id="cp-camera-mode">
-            <button class="cp-pill${sm.cameraController.mode === 'orbit' ? ' cp-pill--active' : ''}" data-mode="orbit">Cinematic</button>
-            <button class="cp-pill${sm.cameraController.mode === 'free' ? ' cp-pill--active' : ''}" data-mode="free">Free</button>
+            <button class="cp-pill${sm.cameraController.mode === 'free' ? ' cp-pill--active' : ''}" data-cam="free">Free</button>
+            <button class="cp-pill${sm.cameraController.mode === 'director' ? ' cp-pill--active' : ''}" data-cam="director">Director</button>
           </div>
         </div>
 
-        <div class="cp-row" id="cp-orbit-speed-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
+        <div class="cp-row" id="cp-orbit-speed-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
           <label class="cp-label">Drift Speed</label>
           <input type="range" class="cp-slider" id="cp-orbit-speed" min="0" max="0.15" step="0.001" value="${sm.cameraController.orbitSpeed}" />
           <span class="cp-value" id="cp-orbit-speed-val">${sm.cameraController.orbitSpeed.toFixed(2)}</span>
         </div>
 
-        <div class="cp-row" id="cp-distance-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
+        <div class="cp-row" id="cp-distance-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
           <label class="cp-label">Drift Range</label>
           <input type="range" class="cp-slider" id="cp-distance" min="0" max="160" step="1" value="${sm.cameraController.baseRadius}" />
           <span class="cp-value" id="cp-distance-val">${sm.cameraController.baseRadius}</span>
         </div>
 
-        <div class="cp-row" id="cp-height-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
+        <div class="cp-row" id="cp-height-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
           <label class="cp-label">Height</label>
           <input type="range" class="cp-slider" id="cp-height" min="4" max="80" step="1" value="${sm.cameraController.baseHeight}" />
           <span class="cp-value" id="cp-height-val">${sm.cameraController.baseHeight}</span>
@@ -209,6 +212,11 @@ export class Controls {
           <input type="range" class="cp-slider" id="cp-moon-light" min="0" max="3" step="0.05" value="1" />
           <span class="cp-value" id="cp-moon-light-val">1.0</span>
         </div>
+        <div class="cp-row">
+          <label class="cp-label">Phase (days)</label>
+          <input type="range" class="cp-slider" id="cp-moon-age" min="0" max="29.5" step="0.1" value="14.8" />
+          <span class="cp-value" id="cp-moon-age-val">14.8</span>
+        </div>
       </div>
 
       <div class="cp-section">
@@ -249,7 +257,7 @@ export class Controls {
       </div>
 
       <div class="cp-footer">
-        <span class="cp-hint">C panel · Space pause · R regen · V view · 1–7 looks · ⇧1–6 time</span>
+        <span class="cp-hint">P panel · Space pause · N regen · ⇧V 2D/3D · 1–7 looks · ⇧1–6 time · ? keys</span>
       </div>
     `
   }
@@ -292,15 +300,10 @@ export class Controls {
 
     // --- Camera ---
     this.panel.querySelector('#cp-camera-mode')!.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest('[data-mode]') as HTMLElement | null
+      const btn = (e.target as HTMLElement).closest('[data-cam]') as HTMLElement | null
       if (!btn) return
-      const mode = btn.dataset.mode as CameraMode
-      sm.cameraController.mode = mode
-      this.panel.querySelectorAll('#cp-camera-mode .cp-pill').forEach(p =>
-        p.classList.toggle('cp-pill--active', p === btn))
-      // Show/hide orbit-specific controls
-      const orbitOnly = this.panel.querySelectorAll('#cp-orbit-speed-row, #cp-distance-row, #cp-height-row')
-      orbitOnly.forEach(el => (el as HTMLElement).style.display = mode === 'free' ? 'none' : '')
+      sm.cameraController.setMode(btn.dataset.cam as CameraMode)
+      this.syncCamera()
     })
 
     this.bindSlider('cp-orbit-speed', 'cp-orbit-speed-val', (v) => {
@@ -335,6 +338,13 @@ export class Controls {
     // --- Moon ---
     this.bindSlider('cp-moon-size', 'cp-moon-size-val', (v) => {
       sm.moonScale = v
+    }, 1)
+
+    const age = this.panel.querySelector<HTMLInputElement>('#cp-moon-age')!
+    age.value = String(Math.round(sm.moonAge * 10) / 10)
+    this.panel.querySelector('#cp-moon-age-val')!.textContent = age.value
+    this.bindSlider('cp-moon-age', 'cp-moon-age-val', (v) => {
+      sm.moonAge = v
     }, 1)
 
     this.bindSlider('cp-moon-light', 'cp-moon-light-val', (v) => {
@@ -388,7 +398,8 @@ export class Controls {
     })
   }
 
-  private togglePause() {
+  /** play / pause the day; Space (a tap, via the camera rail) and the panel button call this */
+  togglePause() {
     const sm = this.config.sceneManager
     sm.dayNight.paused = !sm.dayNight.paused
     this.syncPause()
@@ -396,6 +407,18 @@ export class Controls {
 
   syncPause() {
     this.playPauseBtn.innerHTML = this.config.sceneManager.dayNight.paused ? ICON_PLAY : ICON_PAUSE
+  }
+
+  private camMode: CameraMode | null = null
+  /** reflect a camera mode set elsewhere (the rail, F, the agent API); drift knobs only show in Director */
+  syncCamera() {
+    const mode = this.config.sceneManager.cameraController.mode
+    if (mode === this.camMode) return
+    this.camMode = mode
+    this.panel.querySelectorAll<HTMLElement>('#cp-camera-mode .cp-pill').forEach(p =>
+      p.classList.toggle('cp-pill--active', p.dataset.cam === mode))
+    this.panel.querySelectorAll<HTMLElement>('#cp-orbit-speed-row, #cp-distance-row, #cp-height-row')
+      .forEach(el => (el.style.display = mode !== 'director' ? 'none' : ''))
   }
 
   /** reflect a quality change made elsewhere (governor, agent API) */
@@ -407,26 +430,19 @@ export class Controls {
   private setupKeyboard() {
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
-      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return
       if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) {
         const idx = parseInt(e.code.slice(5)) - 1
         if (TIME_PRESETS[idx]) this.config.sceneManager.dayNight.timeOfDay = TIME_PRESETS[idx].value
         return
       }
       switch (e.key.toLowerCase()) {
-        case 'c':
+        case 'p':
           this.toggle()
           break
-        case ' ':
-          e.preventDefault()
-          this.togglePause()
-          break
-        case 'r':
-          this.config.sceneManager.regenerate()
-          ;(window as any).__scene2d?.regenerate()
-          break
+        // Space is the camera's now (tap = play / pause, hold = pan): see CameraRail; V toggles the view markers
         case 'v':
-          {
+          if (e.shiftKey) {
             const current = (window as any).__getActiveView?.() ?? '3d'
             ;(window as any).__setActiveView?.(current === '3d' ? '2d' : '3d')
           }
@@ -528,6 +544,7 @@ export class Controls {
 
   update() {
     if (!this.isOpen) return
+    this.syncCamera()
     const t = this.config.sceneManager.dayNight.timeOfDay
     this.updateClock(t)
   }

@@ -17,7 +17,21 @@ export function sunDirection(t: number, out = new THREE.Vector3()): THREE.Vector
   return out.set(Math.cos(h), 0.86 * s, -0.36 + 0.56 * s).normalize()
 }
 
-export function moonDirection(t: number, out = new THREE.Vector3()): THREE.Vector3 {
+export type MoonMode = 'natural' | 'cinematic'
+
+/**
+ * Natural: the moon rides opposite the sun, up from dusk to dawn, physically sized.
+ * Cinematic: a theatrical arc held inside the north-looking frame — just clearing the western ridge at
+ * dawn (~13°, above the cloud bank), highest (~18°) at midnight, rising over the eastern ridge at
+ * dusk. Around noon it sinks behind the ridges, so it fades into the morning and afternoon sky
+ * instead of vanishing at twilight.
+ */
+export function moonDirection(t: number, out = new THREE.Vector3(), mode: MoonMode = 'natural'): THREE.Vector3 {
+  if (mode === 'cinematic') {
+    const dt = ((t + 0.5) % 1 + 1) % 1 - 0.5   // signed time from midnight
+    const u = Math.max(-1.25, Math.min(1.25, dt / 0.42))
+    return out.set(-0.32 * Math.sin(u * Math.PI / 2), 0.1 + 0.18 * Math.cos(u * Math.PI / 2), -0.85).normalize()
+  }
   const h = TAU * (t - 0.25) + Math.PI
   return out.set(0.62 * Math.cos(h), 0.5 * Math.sin(h) + 0.04, -0.85).normalize()
 }
@@ -28,9 +42,9 @@ const smooth = (a: number, b: number, x: number): number => {
 }
 
 /** how much of the moon's light reaches the valley (0 by day, 1 at full night with the moon up) */
-export function moonlight(t: number): number {
+export function moonlight(t: number, mode: MoonMode = 'natural'): number {
   const sun = sunDirection(t)
-  const moon = moonDirection(t)
+  const moon = moonDirection(t, undefined, mode)
   return smooth(0.02, -0.12, sun.y) * smooth(-0.02, 0.12, moon.y)
 }
 
@@ -39,10 +53,10 @@ export function moonlight(t: number): number {
  * so the eye adapts: bright noon, a lifted golden hour, and a night that still reads.
  * Analytic rather than metered so frames are deterministic and looks never pump.
  */
-export function exposureFor(t: number, sunColorLuma: number): number {
+export function exposureFor(t: number, sunColorLuma: number, mode: MoonMode = 'natural'): number {
   const sun = sunDirection(t)
   const day = sunColorLuma * Math.max(sun.y + 0.03, 0) * 0.42 + 0.004
-  const night = 0.0045 * moonlight(t) + 0.0018
+  const night = 0.0045 * moonlight(t, mode) + 0.0018
   const key = day + night
   // the eye adapts fully down to twilight, then only partly: night stays night but still reads
   const K = 0.08

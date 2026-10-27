@@ -16,6 +16,10 @@ export class Heightfield {
   readonly texture: THREE.DataTexture
   /** RGBA8 linear: flow, deposition, moisture, forest */
   readonly ecoTexture: THREE.DataTexture
+  /** R8 linear: baked horizon ambient occlusion */
+  readonly aoTexture: THREE.DataTexture
+  /** R32F linear twin of the height, for one-fetch marching (terrain shadows) */
+  readonly heightLinear: THREE.DataTexture
   /** per 64 m leaf: min, max height — for CDLOD bounds */
   readonly leafMinMax: Float32Array
   readonly leafCount: number
@@ -48,6 +52,12 @@ export class Heightfield {
     this.ecoTexture.magFilter = THREE.LinearFilter
     this.ecoTexture.generateMipmaps = true
     this.ecoTexture.needsUpdate = true
+    this.aoTexture = new THREE.DataTexture(b.ao as Uint8Array<ArrayBuffer>, b.eRes, b.eRes, THREE.RedFormat, THREE.UnsignedByteType)
+    this.aoTexture.minFilter = this.aoTexture.magFilter = THREE.LinearFilter
+    this.aoTexture.needsUpdate = true
+    this.heightLinear = new THREE.DataTexture(Float32Array.from(H), N, N, THREE.RedFormat, THREE.FloatType)
+    this.heightLinear.minFilter = this.heightLinear.magFilter = THREE.LinearFilter
+    this.heightLinear.needsUpdate = true
 
     const L = 64
     const n = Math.round(b.world / L)
@@ -104,5 +114,7 @@ export class Heightfield {
   dispose(): void {
     this.texture.dispose()
     this.ecoTexture.dispose()
+    this.aoTexture.dispose()
+    this.heightLinear.dispose()
   }
 }
