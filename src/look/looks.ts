@@ -40,6 +40,8 @@ export interface Look {
   post: { bloom: number; rays: number; threshold: number; exposure: number }
   grade: { temp: number; tint: number; contrast: number; sat: number; punch: number; splitSh: [number, number, number]; splitHi: [number, number, number]; split: number; vignette: number }
   params: LookParam[]
+  /** 'paper': the look stays on its paper at night, so shader styles keep the light stock */
+  stock?: 'paper'
 }
 
 const NEUTRAL: [number, number, number] = [0.5, 0.5, 0.5]
@@ -94,11 +96,19 @@ vec3 lookShade(vec2 uv) {
   c = mix(c, q, 0.85);
   return c * vignette(uv);
 }
+// under a shader style: the grade and the palette lean, no paint-out and no steps
+vec3 lookWorld(vec2 uv) {
+  vec3 c = display(sceneAt(uv));
+  float l = luma(c);
+  vec3 pal = slPalette4(l, vec3(0.20, 0.12, 0.22), vec3(0.52, 0.22, 0.20), vec3(0.93, 0.48, 0.24), vec3(0.99, 0.86, 0.62));
+  return mix(c, pal * (0.55 + 0.45 * smoothstep(0.0, 0.3, l)), uFwPalette * 0.4) * vignette(uv);
+}
 `,
 }
 
 const pyrograph: Look = {
   id: 'pyrograph',
+  stock: 'paper',
   name: 'Pyrograph',
   blurb: 'Burned into birch: shade becomes scorch, edges are the hot tip, the grain runs through.',
   accent: '#B7773E',
@@ -133,11 +143,20 @@ vec3 lookShade(vec2 uv) {
   vec3 c = mix(wood, scorch, smoothstep(0.1, 0.45, burn));
   return c * vignette(uv);
 }
+// under a shader style: the burn's tones on plain birch — no tip, no dots, no grain
+vec3 lookWorld(vec2 uv) {
+  float l = pow(luma(display(sceneAt(uv))), 0.55);
+  float burn = pow(clamp((0.92 - l) / 0.8, 0.0, 1.0), 1.0 / uPyBurn);
+  if (isSky(uv)) burn *= 0.35;
+  vec3 scorch = mix(vec3(0.74, 0.52, 0.30), vec3(0.16, 0.075, 0.035), smoothstep(0.38, 0.95, burn));
+  return mix(vec3(0.86, 0.74, 0.56), scorch, smoothstep(0.05, 0.6, burn)) * vignette(uv);
+}
 `,
 }
 
 const sumi: Look = {
   id: 'sumi',
+  stock: 'paper',
   name: 'Sumi',
   blurb: 'Ink and wash on rice paper: ridges in diluted ink, the near world in a wet black line.',
   accent: '#C23B22',
@@ -174,6 +193,16 @@ vec3 lookShade(vec2 uv) {
   float edge = depthEdge(uv, mix(1.0, 2.2, near), 0.05);
   float dry = smoothstep(0.25, 0.55, slValueNoise2(p * 0.07) * 0.6 + tooth * 0.4);
   c = mix(c, vec3(0.05, 0.05, 0.06), edge * dry * uSuInk * mix(0.45, 1.0, near));
+  // the moon left as bare paper inside a pale wash, ringed by one dry stroke
+  if (uMoonUv.z > 0.01 && isSky(uv)) {
+    vec2 mq = (uv - uMoonUv.xy) * vec2(uOut.x / uOut.y, 1.0);
+    float mr = length(mq) / max(uMoonUv.w, 1e-4);
+    float wash = smoothstep(0.98, 1.06, mr) * exp(-max(mr - 1.0, 0.0) * 1.4) * slGranulation(p * 0.18, 0.08);
+    c = mix(c, vec3(0.10, 0.10, 0.11), wash * 0.3 * uMoonUv.z);
+    c = mix(c, paper, (1.0 - smoothstep(0.95, 1.0, mr)) * uMoonUv.z);
+    float stroke = 1.0 - smoothstep(0.0, 1.6 / (uOut.y * max(uMoonUv.w, 1e-4)), abs(mr - 1.0));
+    c = mix(c, vec3(0.05, 0.05, 0.06), stroke * dry * 0.75 * uMoonUv.z);
+  }
   // the sun as a vermilion seal
   if (uSuSeal > 0.5 && uSunUv.z > 0.5) {
     vec2 q = (uv - uSunUv.xy) * vec2(uOut.x / uOut.y, 1.0);
@@ -305,10 +334,137 @@ vec3 lookShade(vec2 uv) {
   c += depthEdge(uv, 1.0, 0.06) * vec3(0.5, 0.75, 0.9) * 0.35 * fade;
   return clamp(c, 0.0, 1.0) * vignette(uv);
 }
+// under a shader style: the plain sheet and its contours (marked, so the shader prints them over
+// its own drawing); no edge glow
+vec3 lookWorld(vec2 uv) {
+  vec3 base = display(sceneAt(uv)) * 0.55;
+  if (isSky(uv)) return base * vignette(uv);
+  vec3 wp = worldAt(uv);
+  float fade = 1.0 - smoothstep(1400.0, 5200.0, linDepth(uv));
+  float wPx = 0.55 * uDpr;
+  // the survey is of the ground: contours stop at the canopy (every crown would ring), so the drawing reads the trees
+  float lit = max(contour(wp.y, uTpStep, wPx) * 0.45, contour(wp.y, uTpStep * 5.0, wPx * 1.9)) * fade * (1.0 - depthEdge(uv, 1.2, 0.03));
+  vec3 lineCol = mix(mix(vec3(0.55, 0.85, 0.95), vec3(0.98, 0.86, 0.62), smoothstep(0.0, 260.0, wp.y)), vec3(0.35, 0.7, 1.0), step(wp.y, -0.05));
+  lookMark = lit;
+  return clamp(base + lineCol * lit * 0.55 * uTpGlow, 0.0, 1.0) * vignette(uv);
+}
 `,
 }
 
-export const LOOKS: Look[] = [naturalist, firewatch, pyrograph, sumi, benday, fieldguide, topo]
+// Two Forks: the Wyoming lookout key-art grammar, laid over the real depth buffer. The valley is cut
+// into a few flat bands by log depth, each one value and hue (aubergine → plum → coral → peach haze);
+// light is one hard split per band; the sky is the look's own graphic gradient with a pale flat sun.
+// Works in display space and returns linear (squared), so it never meets AgX at all.
+const twoforks: Look = {
+  id: 'twoforks',
+  name: 'Two Forks',
+  blurb: 'Lookout key art: ridges stacked in flat bands of plum and coral, under a gold haze.',
+  accent: '#F08A4B',
+  cost: 'light',
+  chunks: [],
+  grain: 0,
+  world: { toon: 1, toonBands: 2, flatten: 1, detail: 0, cloudCover: 0.2, mie: 1.4 },
+  air: { ap: 0.6, fog: 0.2, stars: 1, sunDisc: 0, skyTint: ONE, fogTint: ONE, waterTint: ONE },
+  post: { bloom: 0.05, rays: 0, threshold: 1.6, exposure: 1 },
+  grade: { temp: 0, tint: 0, contrast: 0.1, sat: 1, punch: 0, splitSh: NEUTRAL, splitHi: NEUTRAL, split: 0, vignette: 0.1 },
+  params: [
+    { key: 'bands', label: 'Depth bands', uniform: 'uTfBands', value: 8, min: 3, max: 10, step: 1 },
+    { key: 'near', label: 'First band (m)', uniform: 'uTfNear', value: 70, min: 10, max: 400, step: 5 },
+    { key: 'far', label: 'Last band (m)', uniform: 'uTfFar', value: 9000, min: 2000, max: 18000, step: 250 },
+    { key: 'light', label: 'Light split', uniform: 'uTfLit', value: 0.3, min: 0.05, max: 0.7, step: 0.01 },
+  ],
+  glsl: /* glsl */ `
+float tfK = 1.0;   // 0 under a shader style (lookWorld): bands and split run continuous
+vec3 tfMix(vec3 g, vec3 d, vec3 n, vec3 w) { return g * w.x + d * w.y + n * w.z; }
+vec3 tfRamp(float t, vec3 a, vec3 b, vec3 c, vec3 d) {
+  return t < 0.4 ? mix(a, b, t / 0.4) : t < 0.78 ? mix(b, c, (t - 0.4) / 0.38) : mix(c, d, (t - 0.78) / 0.22);
+}
+vec3 lookShade(vec2 uv) {
+  // golden · day · night weights from the sun's height
+  float nt = smoothstep(0.03, -0.12, uSunDir.y);
+  float dy = smoothstep(0.1, 0.4, uSunDir.y);
+  vec3 W = vec3((1.0 - nt) * (1.0 - dy), dy, nt);
+  vec3 L = normalize(mix(uSunDir, uMoonDir, nt));
+  vec3 wp = worldAt(uv);
+  vec3 rd = normalize(wp - uCamPos);
+  float az = max(dot(normalize(rd.xz + 1e-5), normalize(L.xz + 1e-5)), 0.0);
+  vec3 glowC = tfMix(vec3(1.0, 0.86, 0.52), vec3(0.97, 0.95, 0.80), vec3(0.62, 0.78, 0.76), W);
+  vec3 hzC = tfMix(vec3(0.98, 0.70, 0.42), vec3(0.80, 0.88, 0.78), vec3(0.27, 0.45, 0.48), W);
+  vec3 c;
+  if (isSky(uv)) {
+    float el = max(rd.y, 0.0);
+    vec3 top = tfMix(vec3(0.82, 0.36, 0.46), vec3(0.33, 0.60, 0.64), vec3(0.05, 0.08, 0.18), W);
+    vec3 mid = tfMix(vec3(0.96, 0.54, 0.33), vec3(0.58, 0.78, 0.74), vec3(0.10, 0.18, 0.28), W);
+    c = mix(glowC, hzC, smoothstep(0.0, 0.05, el));
+    c = mix(c, mid, smoothstep(0.04, 0.2, el));
+    c = mix(c, top, smoothstep(0.16, 0.55, el));
+    float g = pow(az, 4.0) * exp(-el * 7.0);
+    c = mix(c, glowC, clamp(g, 0.0, 1.0) * 0.85);
+    vec3 s = display(sceneAt(uv));
+    // the stars, lifted out of the scene's own sky
+    float pt = luma(s) - 0.25 * (luma(display(sceneAt(uv + vec2(TX.x * 3.0, 0.0)))) + luma(display(sceneAt(uv - vec2(TX.x * 3.0, 0.0))))
+      + luma(display(sceneAt(uv + vec2(0.0, TX.y * 3.0)))) + luma(display(sceneAt(uv - vec2(0.0, TX.y * 3.0)))));
+    // pale flat sun with a soft corona; a pale moon in its own haze
+    vec2 a = vec2(uOut.x / uOut.y, 1.0);
+    float mr = length((uv - uMoonUv.xy) * a) / max(uMoonUv.w, 1e-4);
+    c += vec3(0.85, 0.92, 0.95) * smoothstep(0.04, 0.16, pt) * nt * smoothstep(1.6, 2.2, mr);
+    if (uSunUv.z > 0.5) {
+      float r = length((uv - uSunUv.xy) * a);
+      c = mix(c, glowC, exp(-r * 9.0) * 0.6 * (1.0 - nt));
+      c = mix(c, vec3(1.0, 0.97, 0.86), (1.0 - smoothstep(0.036, 0.04, r)) * (1.0 - nt));
+    }
+    float mz = uMoonUv.z * nt;
+    if (mz > 0.01) {
+      c = mix(c, vec3(0.68, 0.82, 0.80), exp(-max(mr - 1.0, 0.0) * 0.7) * 0.35 * mz);
+      c = mix(c, vec3(0.90, 0.95, 0.90), (1.0 - smoothstep(0.96, 1.0, mr)) * mz);
+    }
+  } else {
+    float d = linDepth(uv);
+    float x = clamp(log(d / uTfNear) / log(uTfFar / uTfNear), 0.0, 1.0) * uTfBands;
+    float fw = min(fwidth(x), 0.25);
+    float t = tfK > 0.5 ? (floor(x) + smoothstep(1.0 - fw, 1.0, fract(x))) / uTfBands : x / uTfBands;
+    vec3 band = tfRamp(t,
+      tfMix(vec3(0.17, 0.06, 0.15), vec3(0.08, 0.19, 0.17), vec3(0.03, 0.07, 0.12), W),
+      tfMix(vec3(0.45, 0.16, 0.30), vec3(0.18, 0.36, 0.29), vec3(0.08, 0.18, 0.28), W),
+      tfMix(vec3(0.78, 0.36, 0.36), vec3(0.42, 0.60, 0.50), vec3(0.16, 0.32, 0.40), W),
+      hzC);
+    // the far bands warm toward the sun's side of the sky
+    band = mix(band, glowC, pow(az, 3.0) * t * t * 0.35);
+    float l = luma(display(sceneAt(uv)));
+    float lw = clamp(fwidth(l), 0.002, 0.02);
+    if (tfK < 0.5) lw = 0.18;
+    float lit = smoothstep(uTfLit - lw, uTfLit + lw, l);
+    // at night nothing but a fire clears the split, so the lit side is firelight, not moonlight
+    vec3 sun = tfMix(vec3(1.0, 0.62, 0.36), vec3(0.95, 0.90, 0.62), vec3(0.95, 0.52, 0.26), W);
+    vec3 shade = band * tfMix(vec3(0.62, 0.52, 0.78), vec3(0.62, 0.70, 0.80), vec3(0.70, 0.72, 0.90), W);
+    vec3 lift = mix(band, sun, 0.38 + 0.3 * nt);
+    c = mix(mix(shade, lift, lit), band, smoothstep(0.55, 1.0, t));
+    // ranges stand in their own mist: each far band pales toward its foot
+    c = mix(c, hzC, (1.0 - smoothstep(-40.0, 520.0, wp.y)) * smoothstep(0.5, 0.95, t) * 0.3);
+    // the lake holds the sky's two colours in flat shapes
+    if (wp.y < 0.25) {
+      // a wide horizontal smear turns glints and reflections into flat streaks
+      vec2 sx = vec2(TX.x * 22.0, 0.0);
+      vec2 sy = vec2(0.0, TX.y * 5.0);
+      float m = (luma(display(sceneAt(uv - sx * 2.0))) + luma(display(sceneAt(uv - sx))) + l + luma(display(sceneAt(uv + sx))) + luma(display(sceneAt(uv + sx * 2.0)))
+        + luma(display(sceneAt(uv - sy))) + luma(display(sceneAt(uv + sy)))) / 7.0;
+      float thr = mix(mix(0.12, 0.2, dy), 0.035, nt);
+      // near the shore the ripples would fuss: there the lake settles to one tone and only long streaks stay
+      float sk = mix(0.12, smoothstep(thr * 0.94, thr * 1.1, m), smoothstep(90.0, 600.0, d));
+      sk = max(sk, smoothstep(thr * 1.8, thr * 1.9, m));
+      c = mix(band * 1.12, mix(hzC, band, 0.3) * 0.92, sk);
+      c = mix(c, glowC, smoothstep(0.45, 0.47, m) * (1.0 - nt) * 0.8);
+    }
+    // firelight and lamps: the bloom, tinted
+    c += vec3(1.0, 0.58, 0.28) * luma(texture(tBloom, uv).rgb) * uBloomK * 6.0;
+  }
+  return c * c * vignette(uv);
+}
+vec3 lookWorld(vec2 uv) { tfK = 0.0; vec3 c = lookShade(uv); tfK = 1.0; return c; }
+`,
+}
+
+export const LOOKS: Look[] = [naturalist, firewatch, pyrograph, sumi, benday, fieldguide, topo, twoforks]
 export const DEFAULT_LOOK = 'naturalist'
 export function lookById(id: string | null | undefined): Look {
   return LOOKS.find((l) => l.id === id) ?? LOOKS[0]

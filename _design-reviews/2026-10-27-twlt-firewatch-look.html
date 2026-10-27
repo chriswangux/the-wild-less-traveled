@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TWLT · Two Forks look review · 2026-10-27</title>
+<script>(function(){try{var p=localStorage.getItem('twlt-review-theme')||'dark';var m=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;document.documentElement.dataset.theme=m;document.documentElement.dataset.pref=p}catch(e){document.documentElement.dataset.theme='dark'}})()</script>
+<style>
+:root{--bg:#1A1816;--surface:#22201D;--line:#3a3530;--text:#E8E2DA;--text2:#B8B0A6;--muted:#968D82;--accent:#C8A064;--brand:#FFD166}
+[data-theme=light]{--bg:#F5F2EE;--surface:#EBE7E1;--line:#d6cfc5;--text:#2A2420;--text2:#4A4A4A;--muted:#6B6B6B;--accent:#8A6820;--brand:#C89B30}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,'Inter',sans-serif;transition:background .25s,color .25s}
+main{max-width:1500px;margin:0 auto;padding:40px 32px 80px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap}
+.brand{font-family:Georgia,serif;font-style:italic;color:var(--brand);font-size:15px}
+h1{font-family:Georgia,serif;font-weight:400;font-size:34px;margin:6px 0 4px}
+h2{font-family:Georgia,serif;font-weight:400;font-size:22px;margin:44px 0 12px}
+h3{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--text2);margin:28px 0 10px;font-weight:600}
+p,li{color:var(--text2);max-width:880px}
+.sub{color:var(--muted);margin:0}
+.toggle{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+.toggle button{border:0;background:transparent;color:var(--text2);font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.toggle button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 24px;margin-top:20px}
+.note p{margin:0;color:var(--text);font-family:Georgia,serif;font-size:17px;line-height:1.65}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:18px}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+figure img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
+figcaption{padding:9px 12px;font-size:13px;color:var(--text2);display:flex;gap:10px;align-items:baseline}
+figcaption b{color:var(--accent);font-variant-numeric:tabular-nums;font-weight:600}
+figcaption span{color:var(--muted);margin-left:auto}
+.hero{display:grid;grid-template-columns:3fr 2fr;gap:18px;align-items:start}
+@media (max-width:980px){.hero,.grid.three{grid-template-columns:1fr}}
+code{font:12.5px ui-monospace,Menlo,monospace;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:1px 5px;color:var(--text)}
+ul{padding-left:20px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="brand">The Wild Less Traveled</div>
+    <h1>Look 8 — Two Forks</h1>
+    <p class="sub">A Firewatch-inspired look (id <code>twoforks</code>, key <code>8</code>). Design review · 2026-10-27 · 1440×900 stills from the live page, UI hidden.</p>
+  </div>
+  <div class="toggle" role="group" aria-label="Theme">
+    <button data-pref="light">Light</button><button data-pref="dark">Dark</button><button data-pref="system">System</button>
+  </div>
+</header>
+
+<div class="hero" style="margin-top:28px">
+  <figure><img src="2026-10-27-twlt-firewatch-look/twoforks-valley-day.webp" alt="Two Forks, the Valley at golden hour"><figcaption><b>Hero</b> The Valley · golden hour (t 0.735)</figcaption></figure>
+  <div>
+    <div class="note"><p>Two Forks reads the valley as stacked silhouettes. Depth is cut into a few flat bands, each one value and hue. Bands step from aubergine at the foreground through plum and magenta to coral, and finish at a peach haze that melts into a gold horizon. Light is one hard split per band; shadow goes plum and violet, and lit faces take the low sun’s orange. The sky is a smooth graphic gradient, with a pale flat sun and a glowing haze band on the horizon. No grain and no outlines: the edges are the crisp joins between bands. Night swaps in teal and indigo bands under a pale moon haze.</p></div>
+    <figure style="margin-top:18px"><img src="2026-10-27-twlt-firewatch-look/poster-twoforks.webp" alt="Picker tile poster"><figcaption><b>Tile</b> <code>public/looks/twoforks.webp</code> · 960×600</figcaption></figure>
+  </div>
+</div>
+
+<h2>Two Forks — five views × three hours</h2>
+<p>Golden hour (0.735), noon (0.5) and night (0.02). Noon falls back to a sage and teal scheme, and night to teal and indigo.</p>
+<div id="tf"></div>
+
+<h2>Against Lookout and Naturalist</h2>
+<p>Each row shows one view: Two Forks, Lookout (look 2, id <code>firewatch</code>, untouched) and Naturalist (look 1). All three are at the same camera and hour.</p>
+<div id="cmp"></div>
+
+<h2>Honest notes</h2>
+<h3>What works</h3>
+<ul>
+  <li><b>The Valley and Hero Peak at golden hour hit the key-art grammar.</b> The flat plum layers step back into coral and peach ridges under an orange-to-pink sky, and the conifers are flat aubergine cut-outs.</li>
+  <li><b>Night is its own picture, not a darkened day.</b> It is cut in teal and indigo bands with a pale moon haze and stars. Rim light catches the far crests.</li>
+  <li><b>At night the campfire is the only warm thing in frame.</b> The firelight split turns the grass and the ring to flat orange, the Firewatch campfire beat.</li>
+  <li><b>It reads as a different object from Lookout.</b> Lookout keeps the engine’s textured lavender world. Two Forks replaces it with posterised bands and its own sky.</li>
+</ul>
+<h3>Weaknesses, named</h3>
+<ul>
+  <li><b>The bands are cut by camera distance, not by real ridge silhouettes.</b> On a slope that runs toward the camera, a band boundary can slice across a mountain face. Ridgeline (#10) shows this as two plum tones meeting on one hillside. Firewatch’s painters cut at the ridge crest; a shader that only sees depth cannot know where the crest is.</li>
+  <li><b>The middle distance is one big flat field.</b> In the Valley and Ridgeline views the floor of the valley is a single plum (or blue) plane with no inner silhouette. Key art would plant a darker tree line or a ridge spur there.</li>
+  <li><b>The snow is speckled.</b> Lit snow takes the world’s toon split, so it breaks into mottled patches (Peak, Ridgeline, Lakeshore). It reads as snow, but it is busier than Firewatch’s two clean shapes.</li>
+  <li><b>The water is the weakest surface.</b> Near water settles to one flat tone, but the far water still sparkles with fine gold and teal glints that break the flat-graphic rule (Lakeshore #4, #6). The engine’s ripples are too fine for a depth-only shader to simplify further.</li>
+  <li><b>The campfire view by day and at noon is very dark</b>: a near-black ground with a lit ring. It is correct for the grammar, but a weak frame.</li>
+  <li><b>The moon is the engine’s, and it is big.</b> The look only flattens it and adds the haze. At Hero Peak at night the haze of an off-screen moon leaves a pale wedge at the left edge.</li>
+  <li><b>At t 0.735 the sun sits off-frame in most named views</b>, so the pale flat sun disc is rarely seen. The horizon glow does the work instead.</li>
+</ul>
+<h3>Critique passes</h3>
+<ol>
+  <li><b>Pass 1 problems:</b> a flat coral sky, a stray moon disc in the day sky, a midground merged into one plum mass, gold speckle on the water, soft light-split edges, and a star lift that picked up clouds. <b>Fixes:</b> 8 bands; a four-stop sky with a horizon glow; the moon gated to night; a high-pass star detector; the split anti-aliased with <code>fwidth</code>; mist at the foot of far ranges; a horizontal smear on the water.</li>
+  <li><b>Pass 2 problems:</b> muddy brown near-water at Lakeshore, a faint ring around the moon, and a grey moon wedge at Peak at night. <b>Fixes:</b> a water threshold that adapts to the hour; stars suppressed around the moon; a tighter moon-haze falloff.</li>
+  <li><b>Pass 3 problems:</b> ripple dither on near water, and a cold campfire at night. <b>Fixes:</b> near water settles to one tone and the smear gains vertical taps; the night’s lit side and the bloom are firelight orange rather than moonlight.</li>
+</ol>
+<h3>Checks</h3>
+<ul>
+  <li>Key <code>8</code> selects <code>twoforks</code>. <code>__twlt.looks()</code> lists <code>8:twoforks</code>.</li>
+  <li>The 2D view switches and returns to 3D with the look intact.</li>
+  <li>The page boots under <code>prefers-reduced-motion: reduce</code> with no console or shader errors.</li>
+  <li><code>tsc --noEmit</code> is clean.</li>
+  <li>Boot sky: <code>#e5845f</code>. Poster: The Valley at t 0.735.</li>
+</ul>
+</main>
+<script>
+(function(){
+  var root=document.documentElement,btns=document.querySelectorAll('.toggle button');
+  function apply(p){var m=p==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):p;root.dataset.theme=m;root.dataset.pref=p;btns.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.pref===p))})}
+  btns.forEach(function(b){b.addEventListener('click',function(){try{localStorage.setItem('twlt-review-theme',b.dataset.pref)}catch(e){}apply(b.dataset.pref)})});
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){if(root.dataset.pref==='system')apply('system')});
+  apply(root.dataset.pref||'dark');
+  var D='2026-10-27-twlt-firewatch-look/',n=0;
+  var VIEWS=[['valley','The Valley'],['lakeshore','Lakeshore'],['peak','Hero Peak'],['ridgeline','Ridgeline'],['campfire','Campfire']];
+  var HOURS=[['day','golden hour'],['noon','noon'],['night','night']];
+  function fig(src,label,meta){n++;return '<figure><img loading="lazy" src="'+D+src+'" alt="'+label+'"><figcaption><b>'+String(n).padStart(2,'0')+'</b>'+label+'<span>'+meta+'</span></figcaption></figure>'}
+  var h='';VIEWS.forEach(function(v){h+='<h3>'+v[1]+'</h3><div class="grid three">';HOURS.forEach(function(t){h+=fig('twoforks-'+v[0]+'-'+t[0]+'.webp','Two Forks · '+t[1],v[1])});h+='</div>'});
+  document.getElementById('tf').innerHTML=h;
+  var LOOKS=[['twoforks','Two Forks'],['firewatch','Lookout'],['naturalist','Naturalist']];
+  h='';VIEWS.slice(0,4).forEach(function(v){[['day','golden hour'],['night','night']].forEach(function(t){h+='<h3>'+v[1]+' · '+t[1]+'</h3><div class="grid three">';LOOKS.forEach(function(l){h+=fig(l[0]+'-'+v[0]+'-'+t[0]+'.webp',l[1],v[1]+' · '+t[1])});h+='</div>'})});
+  document.getElementById('cmp').innerHTML=h;
+})();
+</script>
+</body>
+</html>

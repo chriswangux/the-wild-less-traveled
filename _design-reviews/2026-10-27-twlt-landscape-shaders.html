@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wild Less Traveled — four landscape shaders · review 2026-10-27</title>
+<script>
+  (function () {
+    var m = localStorage.getItem('twlt-review-theme') || 'dark'
+    var t = m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m
+    document.documentElement.dataset.theme = t
+    document.documentElement.dataset.mode = m
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --raised: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #B8B0A6; --muted: #8E867C; --accent: #C8A064; --brand: #FFD166;
+    --good: #8FBF7F; --warn: #E0A458; --bad: #E58C7A;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --raised: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --brand: #C89B30;
+    --good: #3F6E32; --warn: #8A5214; --bad: #9A3524;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); transition: background .3s ease, color .3s ease; }
+  body { margin: 0; font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 40px 32px 96px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--brand); font-size: 15px; letter-spacing: .02em; }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px; }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 64px 0 6px; }
+  h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+  p.lede { color: var(--text-2); max-width: 860px; margin: 0; }
+  .sub { color: var(--text-2); margin: 0 0 20px; max-width: 920px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+  .seg button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease; }
+  .seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  nav.toc a { color: var(--text-2); text-decoration: none; font-size: 13px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; transition: border-color .2s, color .2s; }
+  nav.toc a:hover { color: var(--text); border-color: var(--accent); }
+  figure { margin: 0; }
+  img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--surface); cursor: zoom-in; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card p { color: var(--text-2); margin: 0 0 8px; font-size: 13.5px; }
+  .card .k { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  .card .n { font-family: Georgia, serif; font-style: italic; color: var(--brand); font-size: 22px; line-height: 1; }
+  .card ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-2); margin-left: 6px; vertical-align: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; }
+  .bar .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-right: 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+  td { color: var(--text-2); }
+  td b { color: var(--text); font-weight: 600; }
+  .ok { color: var(--good); } .meh { color: var(--warn); } .no { color: var(--bad); }
+  .note { background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; padding: 14px 18px; color: var(--text-2); max-width: 1000px; }
+  .note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
+  code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--raised); padding: 1px 5px; border-radius: 4px; }
+  .lb { position: fixed; inset: 0; background: rgba(0,0,0,.88); display: none; align-items: center; justify-content: center; z-index: 10; cursor: zoom-out; padding: 24px; }
+  .lb.on { display: flex; }
+  .lb img { max-width: 100%; max-height: 100%; width: auto; cursor: zoom-out; }
+  @media (max-width: 1100px) { .cards { grid-template-columns: 1fr 1fr; } .three { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .cards, .two { grid-template-columns: 1fr; } header { flex-direction: column; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">The Wild Less Traveled</div>
+      <h1>Four landscape shaders, form first</h1>
+      <p class="lede">Chris's notes: <i>"the shaders outside of original don't work well for the landscape and nature scenes"</i>, then <i>"those new shaders are losing details of the 3D geometry."</i> These four are drawn for a valley, not a still life. Each reads the scene's G-buffer (normal, N·L, object id, depth, plus new world-height / distance / world-position and sky buffers). Depth, silhouette and sky come first, and the style sits on top of readable 3D form. Every shot below is a real frame from the running app at 1440×900, with its measured fps.</p>
+      <nav class="toc">
+        <a href="#diagnosis">Diagnosis</a><a href="#four">The four</a><a href="#compare">Same view vs Original</a>
+        <a href="#form">Form critique</a><a href="#matrix">Looks × time</a><a href="#others">Other looks</a>
+        <a href="#night">Night</a><a href="#twod">2D fallback</a><a href="#picker">Picker</a><a href="#polish">Polish pass</a><a href="#params">Parameters</a><a href="#looks">Looks × shaders</a><a href="#trails">Trails</a><a href="#perf">Performance</a><a href="#weak">Weaknesses</a>
+      </nav>
+    </div>
+    <div class="seg" role="group" aria-label="Theme">
+      <button data-m="light">Light</button><button data-m="dark">Dark</button><button data-m="system">System</button>
+    </div>
+  </header>
+
+  <h2 id="diagnosis">Diagnosis: why the studio shaders failed on a valley</h2>
+  <p class="sub">Cel, Pop, Off-Register and Ink &amp; Wash were drawn for objects on a table. There, an edge on every normal break is a contour and one value per object is a form. On a landscape the same rules fail in four ways:</p>
+  <div class="two">
+    <figure><img src="../.scratch/shaders/naturalist-036-original.webp" alt=""><figcaption>Original, naturalist, morning</figcaption></figure>
+    <figure><img src="../.scratch/shaders/naturalist-036-wash-3d.webp" alt=""><figcaption>Ink &amp; Wash before this work: uniform speckled paper, the lake a flat cut-out, the forest noisy outlines</figcaption></figure>
+  </div>
+  <div class="note" style="margin-top:14px">
+    <p><b>1. Edges on everything.</b> Every tree crown and terrain facet is a normal or depth break, so a 40,000-tree forest becomes line noise. A landscape needs edges only where depth planes separate (ridgelines, shore, near trees).</p>
+    <p><b>2. No air.</b> Aerial perspective is the main depth cue in a valley. The studio shaders flatten value by object, so distant ranges lose their recession and merge with the near slopes.</p>
+    <p><b>3. Screen-space texture.</b> Paper grain and hatching stay put on the screen while the camera moves, so they read as a dirty lens, not a surface.</p>
+    <p><b>4. The sky is treated as an object.</b> It gets outlined, speckled and quantised, when it should stay a clean plate.</p>
+  </div>
+
+  <h2 id="four">The four</h2>
+  <p class="sub">They sit under <b>Landscape</b> in the picker (<code>S</code> / <code>Shift+S</code>, <code>?shader=</code>, <code>__twlt.setShader(id)</code>).</p>
+  <div class="cards">
+    <div class="card"><div class="n">1</div><h3>Plein Air <span class="k">plein</span></h3>
+      <p>Gouache on board, after Kazuo Oga's Ghibli backgrounds and national-park plein-air painting.</p>
+      <ul><li>Brush dabs pinned to the terrain, laid down the fall line</li><li>3 value steps from N·L × shadow</li><li>Edges soften with distance, colour drifts to sky blue</li><li>Keeps topo's contour lines</li></ul></div>
+    <div class="card"><div class="n">2</div><h3>Park Poster <span class="k">poster</span><span class="tag">3D only</span></h3>
+      <p>A WPA screenprint: about six flat inks, the valley cut into depth planes.</p>
+      <ul><li>Each plane has a lit, a shade and a deep ink, not one flat ink</li><li>Rock and meadow stencils come from the look's own colour</li><li>Crisp silhouettes only between planes</li><li>Clouds are one cream stencil; slight plate misregistration</li></ul></div>
+    <div class="card"><div class="n">3</div><h3>Woodblock <span class="k">block</span><span class="tag">3D only</span></h3>
+      <p>After Hiroshige: bokashi gradients, Prussian-blue ranges, an ichimonji band of ink across the sky.</p>
+      <ul><li>Three impressions per block: lit, shade, deep</li><li>Ridges wiped darker along their tops</li><li>Snow left as washi</li><li>Ripple lines cut in perspective on the lake</li></ul></div>
+    <div class="card"><div class="n">4</div><h3>Watercolour <span class="k">aqua</span></h3>
+      <p>After Cotman and English topographical watercolour.</p>
+      <ul><li>Pooled hard edges near, wet-in-wet far</li><li>Granulation settles in the gullies, pinned to the world</li><li>Paper left for snow and light</li><li>The sky is a graded wash with blooms</li></ul></div>
+  </div>
+  <p class="sub" style="margin-top:14px"><b>What they share</b> (<code>src/render/shaders/landscape.ts</code>):</p>
+  <ul class="sub">
+    <li>A layer pass gives each pixel its depth plane, its skyline and its mass light.</li>
+    <li>An air pass gives the sky colour per column.</li>
+    <li>A palette pass fits the inks to whichever look is on, so all four work over all seven looks.</li>
+    <li>Form is drawn the same way everywhere: <code>formLight</code> (N·L × shadow, curvature) gives 3 value steps, and crease lines are kept only above a slope-aware threshold.</li>
+    <li>The amount of detail is graded by distance (<code>detailAt</code>): full detail near and in the middle ground, simplified only far away.</li>
+    <li>Textures are sampled at the world position, rebuilt from the new geometry buffer, so they stay put when the camera moves.</li>
+  </ul>
+
+  <h2 id="compare">Same view, against Original</h2>
+  <p class="sub">The same frame, Original on the left. Pick a view and a shader. Naturalist look, morning (t=0.36).</p>
+  <div class="bar">
+    <span class="lbl">View</span>
+    <div class="seg" id="cv"><button data-v="peak" aria-pressed="true">Hero Peak</button><button data-v="ridgeline">Ridgeline</button><button data-v="fog">Valley Floor</button></div>
+    <span class="lbl" style="margin-left:12px">Shader</span>
+    <div class="seg" id="cs"><button data-s="plein" aria-pressed="true">1 · Plein Air</button><button data-s="poster">2 · Park Poster</button><button data-s="block">3 · Woodblock</button><button data-s="aqua">4 · Watercolour</button><button data-s="wash">old · Ink &amp; Wash</button><button data-s="cel">old · Cel</button></div>
+  </div>
+  <div class="two">
+    <figure><img id="ca" alt=""><figcaption id="cac"></figcaption></figure>
+    <figure><img id="cb" alt=""><figcaption id="cbc"></figcaption></figure>
+  </div>
+  <p class="sub" style="margin-top:22px">All nine side by side: Original, the four landscape shaders, then the four studio shaders as they stand today.</p>
+  <figure><img src="../.scratch/shaders-landscape/ba-peak.webp" alt=""><figcaption>Hero Peak</figcaption></figure>
+  <figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/ba-ridgeline.webp" alt=""><figcaption>Ridgeline</figcaption></figure>
+  <figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/ba-fog.webp" alt=""><figcaption>Valley Floor. fps in this batch is low for every shader, Original included (51): the Mac was under load from other sessions, see Performance.</figcaption></figure>
+
+  <h2 id="form">Detail-preservation critique</h2>
+  <p class="sub">The test: from the same view, can you see the same ridges, gullies, snowline and trees as in Original?</p>
+  <table>
+    <tr><th>Shader</th><th>Hero Peak</th><th>Ridgeline</th><th>Valley Floor</th><th>Verdict</th></tr>
+    <tr><td><b>1 Plein Air</b></td><td class="ok">Every ridge, gully and snow patch from Original is there; the strokes follow the slopes</td><td class="ok">Meadows, forest, lake shore, scree all present</td><td class="ok">Fog kept as fog; near slope and meadow intact</td><td class="ok">Keeps the geometry. Closest to Original; on Sumi it is pale.</td></tr>
+    <tr><td><b>2 Park Poster</b></td><td class="ok">Peak faces lit/shade/deep; crease lines at the ridges</td><td class="meh">Ridges and lake fine. Meadows now read green, but as flecks, not whole fields</td><td class="meh">Snow slopes good. The fog is thinner than Original's, and there is a dark band along the shore</td><td class="meh">Form reads. Some meadow colour and fog is lost.</td></tr>
+    <tr><td><b>3 Woodblock</b></td><td class="ok">Strong: faces, snow, strata</td><td class="meh">Same as Poster. The lake is a loud blue</td><td class="meh">The keyline gives the far ridge its edge; the fog is thinner</td><td class="meh">Form reads. Some meadow colour and fog is lost.</td></tr>
+    <tr><td><b>4 Watercolour</b></td><td class="ok">Snow as paper, the faces as glazes</td><td class="ok">Meadows, forest and gullies all read</td><td class="ok">Fog is a soft wash; near snow slope kept</td><td class="ok">Keeps the geometry. Far ranges have a blotchy glaze.</td></tr>
+  </table>
+  <div class="note" style="margin-top:14px">
+    <p><b>What changed after "losing geometry":</b></p>
+    <ul style="margin:0 0 8px;padding-left:18px">
+      <li>Kuwahara and the wide blur are gone. The filter radius now grows with distance.</li>
+      <li>Flat planes became 3-step value ladders driven by N·L × shadow.</li>
+      <li>Crease lines are back, above a slope-aware threshold.</li>
+      <li>The snowline is read from the source's brightness with the fog removed, so fogged slopes are no longer painted as snow.</li>
+      <li>Near trees keep their own silhouettes.</li>
+      <li>Strokes, grain and granulation are pinned to the world.</li>
+    </ul>
+    <p>Last pass:</p>
+    <ul style="margin:0;padding-left:18px">
+      <li>Fixed Woodblock's black near ground, an <code>exp()</code> overflow producing NaN.</li>
+      <li>Poster and Woodblock meadows: the valley haze tints them teal, and the plate inks snapped teal to grey-blue. They now keep the look's green.</li>
+      <li>Woodblock's far blocks no longer turn electric azure.</li>
+      <li>Clouds are no longer cut out of the bright haze just above the skyline.</li>
+    </ul>
+  </div>
+
+  <h2 id="matrix">Looks × time of day</h2>
+  <p class="sub">Valley view, 3D. In each sheet, rows are morning (0.36), sunset (0.75) and night (0.95), and columns are Plein Air, Park Poster, Woodblock and Watercolour.</p>
+  <div class="bar"><span class="lbl">Look</span>
+    <div class="seg" id="ml"><button data-l="naturalist" aria-pressed="true">Naturalist</button><button data-l="sumi">Sumi</button><button data-l="topo">Survey (topo)</button><button data-l="benday">Ben-Day</button></div></div>
+  <figure><img id="mi" alt=""><figcaption id="mc"></figcaption></figure>
+
+  <h2 id="others">The other three looks</h2>
+  <p class="sub">Lookout (firewatch), Pyrograph and Field Guide, morning, valley view. Columns: Original, then the four.</p>
+  <figure><img src="../.scratch/shaders-landscape/sheet-other-looks.webp" alt=""><figcaption>The low fps on the firewatch row is from the Mac being under load (Original also read 52). The same shaders read 60 on the other rows.</figcaption></figure>
+
+  <h2 id="night">Night, at other views</h2>
+  <p class="sub">Naturalist at t=0.95, from Hero Peak and the Lakeshore. Columns: Original, then the four.</p>
+  <figure><img src="../.scratch/shaders-landscape/sheet-night.webp" alt=""><figcaption>The moon is a paper stencil that keeps its phase. At Hero Peak it is partly off-frame, so Poster and Woodblock show a clipped disc, and moonlit cloud there cuts into irregular cream shapes.</figcaption></figure>
+
+  <h2 id="twod">2D fallback</h2>
+  <p class="sub">In 2D mode (<code>G</code>), a stand-in G-buffer is guessed from the finished frame. Plein Air and Watercolour run on it. Park Poster and Woodblock cut the valley by real depth and have no honest 2D version, so they are marked "3D only" in the picker and always draw from the scene. Rows: Naturalist and Sumi; columns: Original, then the four.</p>
+  <figure><img src="../.scratch/shaders-landscape/sheet-2d.webp" alt=""><figcaption>The 2D versions are approximate. Plein Air in 2D is a soft paint-over. Watercolour in 2D on Sumi is too washed out.</figcaption></figure>
+
+  <h2 id="picker">Picker</h2>
+  <p class="sub">The landscape styles come first, under <b>Landscape</b>. The four existing styles move to a <b>Studio</b> group ("drawn for a still life on a table") instead of being deleted: other things reference their ids, and they still suit close-up props. The "3D only" tag is quiet; in 2D mode the footer explains why.</p>
+  <div class="two" style="max-width:720px">
+    <figure><img src="../.scratch/shaders-landscape/picker-dark.webp" alt=""><figcaption>Dark chrome</figcaption></figure>
+    <figure><img src="../.scratch/shaders-landscape/picker-light.webp" alt=""><figcaption>Light chrome. Text contrast checked in both themes (AA).</figcaption></figure>
+  </div>
+
+<h2 id="polish">Polish pass</h2>
+<p class="sub">One pass on the weaknesses listed in the first round, before Chris reviews. Every montage below reads left to right as <b>Original · before · after</b>, from the same view and time. The camera views were re-framed by another session between the first round and this one, so a "before" can sit a few degrees off its "after". Judge the shader, not the framing.</p>
+<h3 style="margin-top:28px">1 · Park Poster and Woodblock, valley floor</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba1-valley.jpg" alt="" loading="lazy"><figcaption>Meadows are now whole fields with their own value steps, not green flecks: the meadow and forest keep their own colour, and the layer filter no longer breaks them up. The fog now lays down in depth the way Original's does (rows: Poster, then Woodblock).</figcaption></figure>
+<h3 style="margin-top:28px">1 · Park Poster, the dark shore band</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba2-shore.jpg" alt="" loading="lazy"><figcaption>The dark band came from the lake ink bleeding onto the shore planes. A by-the-lake mask now keeps the shore in its land ink.</figcaption></figure>
+<h3 style="margin-top:28px">2 · Woodblock lake, snow and the night peak</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba3-block.jpg" alt="" loading="lazy"><figcaption>Top row: the lake is now a graded Hiroshige bokashi, deep at the far shore and pale at the near, with the wood rings kept off the water. The snow is back to bright washi. Bottom row: the vertical streak on the moonlit cloud is gone. The blue band under the far ranges was a dark far block printed at full chroma by moonlight. It now thins toward indigo, but it still reads as a muted blue stripe.</figcaption></figure>
+<h3 style="margin-top:28px">3 · Moon and moonlit clouds (Poster, Woodblock)</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba4-moon.jpg" alt="" loading="lazy"><figcaption>The moon is now a proper disc stencil that keeps its phase and clips cleanly at the frame edge. Moonlit cloud prints in the night ink rather than cream cut-outs.</figcaption></figure>
+<h3 style="margin-top:28px">4 · Watercolour: the distant glaze and 2D on Sumi</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba5-aqua.jpg" alt="" loading="lazy"><figcaption>Top: the blotches on the far mountains were the pooled crease lines, not the glaze. They now fade out past the middle distance, and the far planes take one mass colour. The peaks keep their lines. Bottom: on Sumi, 2D now shows form where it was nearly blank. It is still the weakest pairing.</figcaption></figure>
+<h3 style="margin-top:28px">5 · Plein Air on Sumi</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba6-plein-sumi.jpg" alt="" loading="lazy"><figcaption>Contrast is restored by the look/shader split (below) plus a value stretch, so the forest reads dark and the snow light. The sky is now a grey wash, not Sumi's cream paper.</figcaption></figure>
+<h3 style="margin-top:28px">6 · Survey contours in all four</h3>
+<figure><img src="../.scratch/shaders-landscape/polish/ba7-topo.jpg" alt="" loading="lazy"><figcaption>Top row: before, only Plein Air kept the contours. Bottom row: all four. The look now hands the shader its map lines as a mark (<code>lookMark</code>), and each shader prints them over its own drawing.</figcaption></figure>
+
+<h2 id="params">Parameters</h2>
+<p class="sub">Each shader now has 6 to 13 live parameters, named in painter's language. Open them with <b>⌘⇧D</b> (TWLT's Design Controller has a section that follows the active shader) or with <b>Tune</b> in the S picker. Every parameter is a uniform, so moving a slider never triggers a recompile. The defaults equal the tuned look, so nothing changes until Chris moves a slider.</p>
+<table>
+<tr><th>Shader</th><th>Parameters</th></tr>
+<tr><td><b>Shared by all four</b></td><td>Strength (mix with Original) · Form kept · Detail kept · Line weight · Depth / air · Paper grain · <i>Look's own style</i></td></tr>
+<tr><td><b>Plein Air</b></td><td>Brush size · Impasto · Edge softness · Saturation · Palette warmth · Sky brushwork · Found edges · Board grain</td></tr>
+<tr><td><b>Park Poster</b></td><td>Value inks · Misregistration · Hand-cut edge · Plane contrast · Ink colour · Sky bands · Clouds · Cut lines</td></tr>
+<tr><td><b>Woodblock</b></td><td>Keyline · Bokashi · Wood grain · Edo pigments · Ichimonji · Cloud blocks · Ripples · Form lines · Washi grain</td></tr>
+<tr><td><b>Watercolour</b></td><td>Wetness · Granulation · Edge darkening · Bleed · Pigment density · Pencil · Sky blooms · Pooled lines · Paper texture</td></tr>
+<tr><td><b>Studio: Cel</b></td><td>Strength · Ink line · Tone steps · Shade colour · Highlight · Look's own style</td></tr>
+<tr><td><b>Studio: Pop</b></td><td>Strength · Ink line · Dot size · Hatching · Line boil · Tone steps · Look's own style</td></tr>
+<tr><td><b>Studio: Off-Register</b></td><td>Strength · Key line · Screen size · Misregistration · Plate drift · Paper tooth · Look's own style</td></tr>
+<tr><td><b>Studio: Ink &amp; Wash</b></td><td>Strength · Pen line · Blooms · Granulation · Pooling · Paper tooth · Look's own style</td></tr>
+</table>
+<div class="note" style="margin-top:16px">
+<p><b>Persistence.</b> Values are saved per shader in <code>localStorage['twlt-shader-params']</code>. Each section has <i>Reset</i> and a <i>Copy / Paste preset</i> (JSON) button.</p>
+<p><b>URL.</b> Only values that differ from the defaults are written, e.g. <code>?shader=plein&amp;sp=…</code>.</p>
+<p><b>Agent.</b> <code>__twlt.shaderParams()</code>, <code>setShaderParam(id, key, value)</code> and <code>resetShaderParams(id)</code>.</p>
+<p><b>Verified:</b> the values survive a reload, a shared URL round-trips into a fresh profile, and there were no console errors. The Reduce Motion setting stops the controller's transitions. The panel passes AA in both themes and sits clear of the camera rail and the wordmark.</p>
+</div>
+<div class="two" style="margin-top:16px">
+<figure><img src="../.scratch/shaders-landscape/params/ui-dc-dark.jpg" alt="" loading="lazy"><figcaption>⌘⇧D, dark chrome: the active shader's section</figcaption></figure>
+<figure><img src="../.scratch/shaders-landscape/params/ui-dc-light.jpg" alt="" loading="lazy"><figcaption>Light chrome</figcaption></figure>
+</div>
+<h3 style="margin-top:28px">Does every parameter move the image?</h3>
+<p class="sub">An automated sweep set each parameter to its minimum and then its maximum. It measured the mean pixel change against the defaults at Ridgeline, naturalist, morning (83 parameters, all 8 shaders). Every parameter moves the image except these, which are scene-dependent:</p>
+<ul class="sub"><li><i>Ripples</i> (Woodblock) and <i>Bleed</i> (Watercolour) act on the lake and on cloud edges, and Ridgeline shows neither. Both move the image at Lakeshore.</li>
+<li><i>Look's own style</i> changes nothing on Naturalist, because Naturalist draws nothing of its own. On a stylising look it is the strongest control there is (see Looks × shaders).</li></ul>
+<figure><img src="../.scratch/shaders-landscape/params/mm-grid.jpg" alt="" loading="lazy"><figcaption>Minimum · default · maximum, one row per parameter: Plein Air brush size, Park Poster value inks, Woodblock keyline, Watercolour wetness, Pop dot size. These were shot before the polish pass.</figcaption></figure>
+
+<h2 id="looks">Looks × shaders</h2>
+<div class="note"><p><b>A look owns the world; a shader owns the drawing.</b></p><p>When a shader is on, the look hands it the world: its palette, grade, time of day, air and fog, sky tint, sun and moon, and paper stock. The look's own drawing (toon bands, edges, paint, hand, screen) is left out. <i>Look's own style</i> (0 to 1, default 0) blends the look's drawing back in; at 1 it matches the old stacking. Original is untouched.</p></div>
+<p class="sub" style="margin-top:16px">8 looks by day at The Valley, one sheet per shader. Each look keeps its colour identity: Sumi stays monochrome, Pyrograph stays on paper, Two Forks keeps its plum, teal and gold, and Survey keeps its contours.</p>
+<figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/looks/mx-plein.jpg" alt="" loading="lazy"><figcaption>Plein Air: Naturalist · Lookout · Pyrograph · Sumi / Ben-Day · Field Guide · Survey · Two Forks</figcaption></figure>
+<figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/looks/mx-poster.jpg" alt="" loading="lazy"><figcaption>Park Poster: Naturalist · Lookout · Pyrograph · Sumi / Ben-Day · Field Guide · Survey · Two Forks</figcaption></figure>
+<figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/looks/mx-block.jpg" alt="" loading="lazy"><figcaption>Woodblock: Naturalist · Lookout · Pyrograph · Sumi / Ben-Day · Field Guide · Survey · Two Forks</figcaption></figure>
+<figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/looks/mx-aqua.jpg" alt="" loading="lazy"><figcaption>Watercolour: Naturalist · Lookout · Pyrograph · Sumi / Ben-Day · Field Guide · Survey · Two Forks</figcaption></figure>
+<figure style="margin-top:12px"><img src="../.scratch/shaders-landscape/looks/mx-night.jpg" alt="" loading="lazy"><figcaption>Night: Sumi (top) and Ben-Day (bottom) in Plein Air, Park Poster, Woodblock and Watercolour</figcaption></figure>
+<h3 style="margin-top:28px">The worst pairs: before (old stacking, Look's own style = 1) and after (0)</h3>
+<figure><img src="../.scratch/shaders-landscape/looks/worst-pairs.jpg" alt="" loading="lazy"><figcaption>Rows, before on the left and after on the right: Plein Air × Sumi, Watercolour × Sumi, Watercolour × Sumi in 2D, Park Poster × Ben-Day, Woodblock × Field Guide. Before, the shader painted over Sumi's own brushwork and came out pale with no value structure; after, the forest is dark and the snow is light. Before, Poster × Ben-Day stacked a halftone under a screenprint and went electric blue; after, it is one print. Watercolour 2D on Sumi improves from blank to legible, but it is still crude.</figcaption></figure>
+
+<h3 style="margin-top:28px">Original is unchanged</h3>
+<p class="sub">Original was shot in all 8 looks by day, plus Sumi and Ben-Day at night (10 PNGs). Then the look-split code was neutralised in place (<code>lookFrame → lookShade</code>, alpha 1), and the same 10 shots were taken again. In each shot the A/B difference is no larger than the difference between two runs of identical code. Pyrograph, Sumi, Field Guide and Two Forks differ by at most 2/255, which is the per-frame dither. Naturalist, Lookout, Survey and Ben-Day differ by up to 25–50/255 in both tests: that is the animated lake and wind between two captures, not the code. Under Original, <code>uLookStyle</code> is 1, so the frame takes the unchanged <code>lookShade</code> path with an opaque alpha.</p>
+<table><tr><th>Look</th><th>A/B (code on vs off), max · % &gt; 2/255</th><th>Same code twice</th></tr>
+<tr><td>naturalist</td><td>50 · 63.4%</td><td>50 · 63.6%</td></tr>
+<tr><td>firewatch (Lookout)</td><td>12 · 17.7%</td><td>95 · 19.1%</td></tr>
+<tr><td>topo (Survey)</td><td>25 · 23.6%</td><td>82 · 24.2%</td></tr>
+<tr><td>benday</td><td>51 · 0.0%</td><td>220 · 1.5%</td></tr>
+<tr><td>pyrograph · sumi · fieldguide · twoforks · sumi night · benday night</td><td class="ok">≤ 2 · 0.0% (dither)</td><td>—</td></tr></table>
+
+<h2 id="trails">Hiking trails</h2>
+<p class="sub">Another session added hiking trails (<code>twTrail</code>, a worn earth tread in the terrain material) during this work. None of the four shaders needed a change to show them. The tread is a material colour, so each shader prints it as part of the ground: a worn path in its own language, with its form kept.</p>
+<figure><img src="../.scratch/shaders-landscape/trails/trails.jpg" alt="" loading="lazy"><figcaption>Original · Plein Air · Park Poster · Woodblock · Watercolour, at High Overview (top) and Campfire (bottom). At Campfire the path is clear in all four. At High Overview the trail is too small to read, and Watercolour's overview turns blotchy (see Weaknesses).</figcaption></figure>
+
+  <h2 id="perf">Performance</h2>
+  <p class="sub">Measured in the app at 1440×900 on this Mac, tier <code>high</code>, after a warm-up. At the low tier the layer pass runs at 1 texel per CSS pixel (1.25 at high), and the layer filter drops from 16 taps to 11.</p>
+  <table>
+    <tr><th>Shader</th><th>Steady fps (all 48 matrix shots)</th><th>Frame</th><th>Notes</th></tr>
+    <tr><td><b>Original</b></td><td class="ok">60</td><td>16.7 ms</td><td>Bypassed, unchanged. <code>npm run verify</code> passes (all looks, perf ≥ 52 fps, no leaks).</td></tr>
+    <tr><td><b>Plein Air</b></td><td class="ok">60</td><td>16–17 ms</td><td>One reading of 27–38 fps, the first frame after a shader compile</td></tr>
+    <tr><td><b>Park Poster</b></td><td class="ok">60</td><td>16–17 ms</td><td>One reading of 25–51 fps, after a compile</td></tr>
+    <tr><td><b>Woodblock</b></td><td class="ok">60</td><td>16–17 ms</td><td>One reading of 37 fps, after a compile</td></tr>
+    <tr><td><b>Watercolour</b></td><td class="ok">60</td><td>16–17 ms</td><td>None</td></tr>
+  </table>
+  <p class="sub" style="margin-top:10px">During one batch (the Valley Floor comparison and the firewatch row), another session's Chrome was using about 90% CPU. Every shader dropped to 29–51 fps then, Original included (51). Those numbers measure the machine, not the shaders.</p>
+
+  <h2 id="weak">Honest weaknesses (after the polish pass)</h2>
+  <p class="sub">None of the four now loses the big forms (ridges, gullies, the snowline, the shoreline, near trees) at the three comparison views. These are what is still wrong.</p>
+  <table>
+    <tr><th>Shader</th><th>Still wrong</th></tr>
+    <tr><td><b>Woodblock</b></td><td>At night, a muted blue stripe under the far ranges at Hero Peak. It is tamed, but still there. At night, the Hero Peak snow is darker than Original's. The lake by night is a flat grey-blue. On Lookout, Prussian blue overrides the look's warmth.</td></tr>
+    <tr><td><b>Park Poster</b></td><td>Day clouds are stylised stencils, and some have a hole cut through them (a ring). At High Overview the ranges break into busy, per-facet cut shapes. At night at Lakeshore, the far range is a pale patch with a dark oval (Woodblock too).</td></tr>
+    <tr><td><b>Watercolour</b></td><td>2D on Sumi is legible but crude and grey. High Overview turns blotchy with pale patches. At night, a moonlit cloud cuts a dark bite out of the moon disc. Bleed is subtle.</td></tr>
+    <tr><td><b>Plein Air</b></td><td>On Sumi the sky is a grey wash, not Sumi's paper. The moon picks up brush smear. 2D is a soft paint-over.</td></tr>
+    <tr><td><b>All</b></td><td>The first frame after a shader compile reads 40–53 fps; the steady state is 60. Framing drifted between rounds because another session re-framed the views, so some before/after pairs are a few degrees apart.</td></tr>
+    <tr><td><b>Studio four</b></td><td>Cel, Pop, Off-Register and Ink &amp; Wash now have parameters and take part in the look split, but they are still not designed for landscape.</td></tr>
+  </table>
+  <p class="sub" style="margin-top:14px"><b>Files</b> (all uncommitted):</p>
+  <ul class="sub">
+    <li><code>src/render/shaders/landscape.ts</code> (new): the four shaders and their shared form helpers</li>
+    <li><code>src/render/shaderParams.ts</code> (new): parameter definitions, persistence, URL, presets</li>
+    <li><code>src/render/Shader.ts</code>: wiring, the extra G-buffer attachment, param uniforms, and look-style hand-off. Original's bypass path is untouched.</li>
+    <li><code>src/render/Post.ts</code>: <code>uLookStyle</code>, <code>lookFrame()</code>, and <code>lookMark</code> as alpha. Under Original it takes the same path as before.</li>
+    <li><code>src/look/looks.ts</code>: <code>lookWorld()</code> for the stylising looks, the <code>stock</code> flag, and Survey's contour mark</li>
+    <li><code>src/look/design.ts</code>: the Design Controller shader section</li>
+    <li><code>src/ui/ShaderPicker.ts</code> and <code>src/ui/shader-menu.css</code>: groups, the "3D only" tag, and Tune</li>
+    <li><code>src/main.ts</code>: the agent API and the URL hook (a minimal hunk)</li>
+  </ul>
+</div>
+<div class="lb" id="lb"><img alt=""></div>
+<script>
+  var B = '../.scratch/shaders-landscape/'
+  var NAMES = { plein: 'Plein Air', poster: 'Park Poster', block: 'Woodblock', aqua: 'Watercolour', wash: 'Ink & Wash (studio)', cel: 'Cel (studio)' }
+  var VIEWS = { peak: 'Hero Peak', ridgeline: 'Ridgeline', fog: 'Valley Floor' }
+  var st = { v: 'peak', s: 'plein', l: 'naturalist' }
+  function seg(id, key, fn) {
+    var g = document.getElementById(id)
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return
+      g.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)) })
+      st[key] = b.dataset[key]; fn()
+    })
+  }
+  function cmp() {
+    var a = document.getElementById('ca'), b = document.getElementById('cb')
+    a.src = B + 'original-naturalist-036-' + st.v + '-BA.webp'
+    b.src = B + st.s + '-naturalist-036-' + st.v + '-BA.webp'
+    document.getElementById('cac').textContent = 'Original · ' + VIEWS[st.v]
+    document.getElementById('cbc').textContent = NAMES[st.s] + ' · ' + VIEWS[st.v]
+  }
+  function mat() {
+    document.getElementById('mi').src = B + 'sheet-' + st.l + '.webp'
+    document.getElementById('mc').textContent = st.l + ': rows morning, sunset, night; columns Plein Air, Park Poster, Woodblock, Watercolour'
+  }
+  seg('cv', 'v', cmp); seg('cs', 's', cmp); seg('ml', 'l', mat); cmp(); mat()
+
+  var root = document.documentElement
+  function setMode(m) {
+    localStorage.setItem('twlt-review-theme', m)
+    root.dataset.mode = m
+    root.dataset.theme = m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m
+    document.querySelectorAll('header .seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.m === m)) })
+  }
+  document.querySelectorAll('header .seg button').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.m) }) })
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change', function () { if (root.dataset.mode === 'system') setMode('system') })
+  setMode(root.dataset.mode || 'dark')
+
+  var lb = document.getElementById('lb')
+  document.addEventListener('click', function (e) {
+    if (e.target.tagName === 'IMG' && !lb.contains(e.target)) { lb.querySelector('img').src = e.target.src; lb.classList.add('on') }
+    else if (lb.contains(e.target)) lb.classList.remove('on')
+  })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on') })
+</script>
+</body>
+</html>

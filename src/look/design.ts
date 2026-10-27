@@ -6,6 +6,8 @@
  */
 import type { Engine } from '../render/Engine'
 import type { Look } from './looks'
+import { SHADERS } from '../render/Shader'
+import { SHADER_PARAMS, PARAMS_EVENT, SHADER_EVENT, paramsOf, setParam, type TunableId } from '../render/shaderParams'
 
 interface Ctl { key: string; label: string; type: 'slider' | 'color' | 'select'; cssVar: string; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 interface Section { title: string; controls: Ctl[] }
@@ -13,6 +15,8 @@ interface DC {
   init(c: { storageKey: string; sections: Section[]; defaults: Record<string, unknown> }): void
   configure(c: { sections: Section[]; defaults: Record<string, unknown> }): void
   getValues(): Record<string, unknown>
+  set(key: string, value: unknown): void
+  open(): void
 }
 
 const GRADE: { k: keyof Look['grade']; u: string; label: string; min: number; max: number; step: number }[] = [
@@ -28,8 +32,8 @@ const GRADE: { k: keyof Look['grade']; u: string; label: string; min: number; ma
 /** chrome tokens — the base sections every ChrisOS surface carries */
 const BASE: Section[] = [
   { title: 'Colors', controls: [
-    { key: 'chromeText', label: 'Chrome text', type: 'color', cssVar: '--twlt-text' },
-    { key: 'chromeAccent', label: 'Accent', type: 'color', cssVar: '--twlt-accent' },
+    { key: 'chromeText', label: 'Chrome text', type: 'color', cssVar: '--twlt-chrome-text' },
+    { key: 'chromeAccent', label: 'Accent', type: 'color', cssVar: '--twlt-chrome-accent' },
   ] },
   { title: 'Typography', controls: [
     { key: 'uiSize', label: 'UI size', type: 'slider', cssVar: '--twlt-ui-size', min: 9, max: 14, step: 0.5, unit: 'px' },
@@ -66,14 +70,37 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       return { key, label: g.label, type: 'slider', cssVar: `--twlt-${look.id}-${g.k}`, min: g.min, max: g.max, step: g.step }
     })
     const sections: Section[] = []
+    // the active shader's own controls lead: they are what changes the picture most
+    const sid = shaderOf()
+    if (sid) {
+      const vals = paramsOf(sid)
+      sections.push({ title: `${SHADERS.find((x) => x.id === sid)?.label ?? sid} — shader`, controls: SHADER_PARAMS[sid].map((p) => {
+        const key = `sp_${sid}_${p.key}`
+        defaults[key] = vals[p.key]
+        return { key, label: p.label, type: 'slider', cssVar: `--twlt-sp-${sid}-${p.key}`, min: p.min, max: p.max, step: p.step }
+      }) })
+    }
     if (own.length) sections.push({ title: `${look.name} — treatment`, controls: own })
     sections.push({ title: `${look.name} — grade`, controls: grade }, camera(), ...BASE)
     return { sections, defaults }
   }
   let current = engine.look.id
+  let currentLook: Look = engine.look
+  // the shader params' own store (shaderParams.ts) is the truth; the panel mirrors it. While the panel
+  // is (re)built it re-announces every value it holds, which must not write stale ones back.
+  let syncing = false
+  const shaderOf = (): TunableId | null => {
+    const id = engine.shader.shader()
+    return id in SHADER_PARAMS ? (id as TunableId) : null
+  }
   document.addEventListener('designcontroller:change', (e) => {
     const { key, value } = (e as CustomEvent<{ key: string; value: unknown }>).detail
     const v = typeof value === 'number' ? value : parseFloat(String(value))
+    if (key.startsWith('sp_')) {
+      const [, id, k] = key.split('_')
+      if (!syncing && Number.isFinite(v) && id in SHADER_PARAMS) { syncing = true; try { setParam(id, k, v) } finally { syncing = false } }
+      return
+    }
     if (key === 'camDrift' && Number.isFinite(v)) engine.cam.orbitSpeed = v
     else if (key === 'camFov' && Number.isFinite(v)) engine.cam.fov = v
     else if (key.startsWith(current + '_') && Number.isFinite(v)) {
@@ -82,13 +109,21 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     }
   })
   let inited = false
-  return {
-    show(look: Look) {
-      current = look.id
-      if (!dc) return
-      const cfg = sectionsFor(look)
+  const show = (look: Look): void => {
+    current = look.id
+    currentLook = look
+    if (!dc) return
+    const cfg = sectionsFor(look)
+    syncing = true
+    try {
       if (!inited) { dc.init({ storageKey: 'twlt-design-params', ...cfg }); inited = true }
       else dc.configure(cfg)
-    },
+      const sid = shaderOf()
+      if (sid) { const vals = paramsOf(sid); for (const k of Object.keys(vals)) dc.set(`sp_${sid}_${k}`, vals[k]) }
+    } finally { syncing = false }
   }
+  window.addEventListener(SHADER_EVENT, () => show(currentLook))
+  // a change from the API, the URL, a preset or Reset: mirror it, unless it came from the panel itself
+  window.addEventListener(PARAMS_EVENT, () => { if (!syncing) show(currentLook) })
+  return { show }
 }

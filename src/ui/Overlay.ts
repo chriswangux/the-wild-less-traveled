@@ -1,9 +1,13 @@
 import { DayNightCycle } from '../scene/DayNightCycle'
 import { mountVersionMenu } from './VersionMenu'
+import { applyFavicon, CLASSIC, markById, mountWordmark, resolveWordmark, WORDMARK_KEY, wordmarkIds, type Mounted } from '../brand'
 
 export class Overlay {
   private container: HTMLElement
   private titleEl: HTMLElement
+  private mark!: Mounted
+  /** the wordmark's ink: 'dark' on the paper looks (sumi, pyrograph), 'light' over the valley */
+  private tone: 'light' | 'dark' = 'light'
   private scrubberFill: HTMLElement
   private scrubberThumb: HTMLElement
   private timeLabel: HTMLElement
@@ -51,6 +55,8 @@ export class Overlay {
     })
 
     this.titleEl = this.container.querySelector('.brand-title')!
+    // the drawn wordmark (src/brand/); its reveal plays while the boot holds it centred over the haze
+    this.mountMark(resolveWordmark(), 350)
     this.scrubberFill = document.getElementById('scrubber-fill')!
     this.scrubberThumb = document.getElementById('scrubber-thumb')!
     this.timeLabel = document.getElementById('time-label')!
@@ -107,6 +113,34 @@ export class Overlay {
     })
   }
 
+  private mountMark(id: string, delay: number): void {
+    this.mark?.destroy()
+    this.mark = mountWordmark(this.titleEl, id, { delay })
+    this.titleEl.dataset.tone = this.tone
+    applyFavicon(this.mark.id)
+    dispatchEvent(new CustomEvent('twlt:wordmark', { detail: this.mark.id }))
+  }
+
+  wordmark(): string { return this.mark.id }
+
+  /** switch the wordmark live (remembered in localStorage); 'classic' is the old Playfair line */
+  setWordmark(id: string): string {
+    if (id !== CLASSIC && !markById(id)) throw new Error(`unknown wordmark "${id}" — valid: ${wordmarkIds().join(', ')}`)
+    try { localStorage.setItem(WORDMARK_KEY, id) } catch { /* storage blocked */ }
+    this.mountMark(id, 120)
+    return this.mark.id
+  }
+
+  replayWordmark(): void { this.mark.replay(120) }
+
+  /** the look decides the ink: paper stocks keep their light ground day and night, so they take dark ink */
+  setLook(look: { stock?: string }): void {
+    const tone = look.stock === 'paper' ? 'dark' : 'light'
+    if (tone === this.tone) return
+    this.tone = tone
+    this.titleEl.dataset.tone = tone
+  }
+
   /** a control for the top chrome row, placed just left of the 2D/3D switch */
   addTopControl(el: HTMLElement): void {
     const view = this.container.querySelector('#view-toggle')!
@@ -131,8 +165,5 @@ export class Overlay {
       const minutes = totalMinutes % 60
       clockEl.textContent = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`
     }
-
-    // Title stays Zenith gold
-    this.titleEl.style.color = '#C8A064'
   }
 }

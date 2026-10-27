@@ -45,15 +45,20 @@ export const PU = {
   uDpr: { value: 1 },
   /** sun in screen uv; z = 1 when it is above the horizon and in front of the camera */
   uSunUv: { value: new THREE.Vector3() },
+  /** moon in screen uv; z = how much a look should draw it (night, above the horizon, in front), w = disc radius in uv-height units */
+  uMoonUv: { value: new THREE.Vector4() },
+  /** how much of the look's own drawing reaches the frame: 1 always, unless a shader style takes over the drawing (ShaderLayer) */
+  uLookStyle: { value: 1 },
 }
 
 const FINAL_HEAD = /* glsl */ `
 uniform sampler2D tHDR, tBloom, tRays, tDepth, tPrev;
 uniform mat4 uProjInv, uCamWorld;
 uniform vec3 uCamPos;
-uniform float uNear, uFar, uExposure, uFade, uBloomK, uRaysK, uGrainK, uDpr;
+uniform float uNear, uFar, uExposure, uFade, uBloomK, uRaysK, uGrainK, uDpr, uLookStyle;
 uniform vec2 uOut, uIn;
 uniform vec3 uSunUv, uSplitSh, uSplitHi;
+uniform vec4 uMoonUv;
 uniform float uTemp, uTintG, uContrast, uSat, uPunch, uSplitAmt, uVig;
 vec2 TX;   // one internal texel
 /** the shared grade: white balance → AgX → contrast → saturation → split tone (display-referred) */
@@ -71,10 +76,23 @@ vec2 cssPx() { return gl_FragCoord.xy / uDpr; }
 vec3 sceneAt(vec2 uv) {
   return (texture(tHDR, uv).rgb + texture(tBloom, uv).rgb * uBloomK + texture(tRays, uv).rgb * uRaysK) * uExposure;
 }
-float rawDepth(vec2 uv) { return texture(tDepth, uv).r; }
-float linDepth(vec2 uv) { return slLinearizeDepth(texture(tDepth, uv).r, uNear, uFar); }
-vec3 worldAt(vec2 uv) { return slWorldPos(uv, texture(tDepth, uv).r, uProjInv, uCamWorld); }
-bool isSky(vec2 uv) { return texture(tDepth, uv).r >= 0.999999; }
+// boot: geometry still sunk in the veil is not yet 'there' for a look; while twSky is set every depth
+// read answers sky, so main() can shade the veiled share as the look's own air (no wash, no lines)
+bool twSky = false;
+float lookMark = 0.0; // map data a look wants printed over any shader's drawing (Survey contours) → alpha
+float rawDepth(vec2 uv) { return twSky ? 1.0 : texture(tDepth, uv).r; }
+float linDepth(vec2 uv) { return slLinearizeDepth(rawDepth(uv), uNear, uFar); }
+vec3 worldAt(vec2 uv) { return slWorldPos(uv, rawDepth(uv), uProjInv, uCamWorld); }
+bool isSky(vec2 uv) { return rawDepth(uv) >= 0.999999; }
+/** how much of this pixel the boot veil still holds (the Composite pass's own falloff) */
+float veilAt(vec2 uv) {
+  if (uRise >= 1.0) return 0.0;
+  float d = texture(tDepth, uv).r;
+  if (d >= 0.999999) return 0.0;
+  vec3 p = slWorldPos(uv, d, uProjInv, uCamWorld);
+  float T = twRiseLine();
+  return 1.0 - smoothstep(T, T + 260.0 + length(p - uCamPos) * 0.04, twVeilKey(p));
+}
 float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /** log-depth discontinuity in a 3×3 ring, scaled by 'w' texels */
 float depthEdge(vec2 uv, float w, float sens) {
@@ -100,13 +118,26 @@ float lumaEdge(vec2 uv, float w) {
 `
 
 const FINAL_MAIN = /* glsl */ `
+// a look owns the world, a shader owns the drawing: under a shader style the look hands over its
+// graded world (lookWorld, or the plain grade) and its own drawing only as far as uLookStyle asks
+vec3 lookFrame(vec2 uv) {
+  if (uLookStyle >= 1.0) return lookShade(uv);
+#ifdef LOOK_WORLD
+  vec3 w = lookWorld(uv);
+#else
+  vec3 w = display(sceneAt(uv)) * vignette(uv);
+#endif
+  return uLookStyle <= 0.0 ? w : mix(w, lookShade(uv), uLookStyle);
+}
 void main() {
   TX = 1.0 / uIn;
-  vec3 c = lookShade(vUv);
+  vec3 c = lookFrame(vUv);
+  float veil = veilAt(vUv);
+  if (veil > 0.002) { twSky = true; c = mix(c, lookFrame(vUv), veil); twSky = false; }
   c = slGrain(c, gl_FragCoord.xy, uFrame, 0.018 * uGrainK * LOOK_GRAIN);
-  vec3 o = slLinearToSRGB(clamp(c, 0.0, 1.0)) + slTriDither(gl_FragCoord.xy, uFrame) / 255.0;
+  vec3 o = slLinearToSRGB(clamp(c, 0.0, 1.0)) + (slIGNFrame(gl_FragCoord.xy, uFrame) + slIGNFrame(gl_FragCoord.yx + 61.0, uFrame + 32.0) - 1.0) / 255.0; // triangular IGN: low-discrepancy, so no hash clumping in sky and haze gradients
   if (uFade < 1.0) o = mix(texture(tPrev, vUv).rgb, o, uFade);
-  gl_FragColor = vec4(o, 1.0);
+  gl_FragColor = vec4(o, uLookStyle >= 1.0 ? 1.0 : 1.0 - clamp(lookMark, 0.0, 1.0));
 }
 `
 
@@ -124,7 +155,7 @@ export function buildFinalPass(look: Look): FullscreenPass {
     chunks: [twUniforms, slDepth, slTonemap, slGrade, slLens, slDither, slHash, slValue, ...look.chunks],
     header: look.params.map((p) => `uniform float ${p.uniform};`).join('\n'),
     fragment: FINAL_HEAD + look.glsl + FINAL_MAIN,
-    defines: { LOOK_GRAIN: look.grain.toFixed(3) },
+    defines: Object.assign({ LOOK_GRAIN: look.grain.toFixed(3) } as Record<string, string | number>, look.glsl.includes('lookWorld(') ? { LOOK_WORLD: 1 } : {}),
     uniforms: Object.assign({}, G, PU, own),
   })
 }

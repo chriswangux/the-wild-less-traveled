@@ -47,7 +47,7 @@ Top-level dirs:
 
 Rebuilt 2026-10-27 (the old `SceneManager`/`EffectComposer` landing is archived in
 `_iterations/2026-10-26-legacy-landing/`). One generated world is drawn by one engine, then
-re-interpreted by one of seven **looks** that swap live with a dissolve.
+re-interpreted by one of eight **looks** that swap live with a dissolve.
 
 - `src/world/` — the land, generated from a seed: `Heightfield` (4096 m, lake at the origin, hero
   peak ≈ (180, −1300); hydraulic erosion + eco maps baked off-thread in `bake/terrain.worker.ts`),
@@ -76,7 +76,7 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
   night adaptation), `Shadows`, `CameraRig` + `views.ts` (Free / Director camera and the eight
   views, see Camera below), `Lod.ts` (the detail ladder), `tiers.ts` (Low/Medium/High/Ultra + `Governor`, which only
   ever steps down), `World`, `globals.ts`.
-- `src/look/` — `looks.ts` (the 7 looks: GLSL post body, per-look params, air/fog multipliers, pass
+- `src/look/` — `looks.ts` (the 8 looks: GLSL post body, per-look params, air/fog multipliers, pass
   flags, cost), `Picker.ts` (right-edge look picker with posters + theme), `design.ts` (Cmd+Shift+D
   controller: base sections + per-look params).
 - `src/vendor/shader-library/` — **vendored** copy of `_OS/lib/shader-library/` (noise, lighting,
@@ -89,7 +89,7 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
   (`fallback()` in `main.ts`) — the only boot overlay left. `prefers-reduced-motion` freezes the
   Director drift, makes the boot rise instant and skips the LOD ladder.
 
-**The seven looks** (keys `1`–`7`, `[`/`]` to step, `?look=<id>`):
+**The eight looks** (keys `1`–`8`, `[`/`]` to step, `?look=<id>`):
 
 | # | id | Name | Idea |
 |---|---|---|---|
@@ -100,6 +100,7 @@ re-interpreted by one of seven **looks** that swap live with a dissolve.
 | 5 | `benday` | Ben-Day | Four-plate halftone, slipped register, keyline |
 | 6 | `fieldguide` | Field Guide | Watercolour plate, pooled pigment, graphite underdrawing |
 | 7 | `topo` | Survey | Moonlit contour sheet, 10 m isolines, lake soundings |
+| 8 | `twoforks` | Two Forks | Firewatch key art: depth cut into flat bands (aubergine → plum → coral → peach haze) under a gold sky; teal/indigo night, firelit campfire. All in `lookShade` — review `_design-reviews/2026-10-27-twlt-firewatch-look.html` |
 
 Add a look by adding an entry to `LOOKS` in `looks.ts` (Post auto-declares its param uniforms and
 the design controller picks them up), then `npm run posters`.
@@ -256,9 +257,9 @@ point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X
 
 **URL params** (one load, never persisted by themselves): `?look=<id>` · `?moon=natural|cinematic` ·
 `?shader=<id>` · `?shaderMode=3d|2d` · `?cam=free|director|walk|fly` · `?lod=auto|high|medium|low` ·
-`?view=<view id>|@x,y,z,yaw,pitch,dist[,w|f]` · `?avoid=soft|strict|off`.
+`?view=<view id>|@x,y,z,yaw,pitch,dist[,w|f]` · `?avoid=soft|strict|off` · `?wordmark=<id>|classic` (persisted).
 Persisted choices: `twlt-theme`, `twlt-look`, `twlt-moon`, `twlt-shader`, `twlt-shader-mode`,
-`twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`.
+`twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`, `twlt-wordmark`.
 
 **Agent API — `window.__twlt`:** `looks()`, `look`, `setLook(id, instant?)`, `time`, `setTime(t)`,
 `setPaused(b)`, `moon()`, `setMoon('natural'|'cinematic')`, `shader()`, `setShader(id)`, `shaderMode()`, `setShaderMode('3d'|'2d')`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
@@ -268,8 +269,8 @@ fps, p50, calls, triangles, geometries/textures/programs, bakeMs, seed, lod, gen
 navPose(), views(), view(), goToView(id, instant?), cycleView(step?),
 tour(), zoomBy(f), dollyBy(m), resetView(), state(), markers(), avoid(), setAvoid('soft'|'strict'|'off'),
 saveViewAt(x, y, z, {name?, instant?}), saveView(name?), saveViewAtScreen(px, py), savedViews(),
-goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, py), project(x, y, z)}`.
-Invalid ids throw an error naming the valid values.
+goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, py), project(x, y, z)}`,
+`wordmark()`, `wordmarks()` (id, name, status, why), `setWordmark(id)`, `replayWordmark()`. Invalid ids throw an error naming the valid values.
 
 **QA tools** (`tools/`, all via one headless Chrome from `_OS/lib/headless-chrome/`, dev server on 5242):
 
@@ -281,7 +282,64 @@ Invalid ids throw an error naming the valid values.
 | `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
-`2026-10-27-twlt-camera-v2.html`.
+`2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`.
+
+### Wordmark (`src/brand/`)
+
+The logo is **custom-drawn SVG**, not type: original letterforms built as polygons in code. It uses no
+font files and no outlined font. The default is **Summit**, carved wood-type capitals. "THE WILD" sits
+over "LESS TRAVELED", the W climbs out of the cap line as a peak, and a snowline is cut into the peak.
+
+- **Motion:** on load the letters rise out of the haze from behind a baseline, peak first, then outward,
+  and the second line settles in. The idle is a slow alpenglow on the peak. Reduced motion shows the
+  final frame with no animations.
+- **Files:**
+
+  | File | Role |
+  |---|---|
+  | `geom.ts` | noise, the pen outliner, roughening, clipping |
+  | `glyphs.ts` | the skeleton alphabet + kerning |
+  | `lockup.ts` | set lines into a lockup |
+  | `kit.ts` | the `MarkDef`/`MarkBuild` contract + the WAAPI motion vocabulary |
+  | `marks-carved.ts` | summit, woodcut, badge, blaze, `summitMonogram` |
+  | `marks-drawn.ts` | contour, drybrush, trail, ember |
+  | `index.ts` | registry, `VERDICT`, `resolveWordmark`, `mountWordmark`, `applyFavicon` |
+
+- **Contract:** a mark's `build(uid)` returns `{ w, h, svg, intro(svg, delay), idle?(svg), introMs }`.
+  Intros fill backwards, so their first frame is already the "before" state.
+- **Switch:** the order is `?wordmark=<id>`, then localStorage `twlt-wordmark`, then `summit`.
+  `classic` is the old Playfair italic line and the fallback; it is archived in
+  `_iterations/2026-10-27-wordmark-playfair-v1/`. The agent API is `__twlt.wordmark()` /
+  `wordmarks()` / `setWordmark(id)` / `replayWordmark()`. Killed directions stay reachable.
+- **Verdicts** (`VERDICT`):
+  - winner: summit;
+  - alternates: woodcut, badge, contour, drybrush;
+  - killed: trail, ember, blaze.
+
+  The review page is `_design-reviews/2026-10-27-twlt-wordmark.html`, generated by
+  `node tools/wordmark-review.mjs`. That generator reuses cached stills in
+  `.scratch/wordmark/png/<look>-<t>-1440.png`. Those stills had a UI artifact at viewport (0,0), and the top-left
+  12×30 px was patched.
+- **Integration:**
+  - `Overlay.mountMark()` puts the SVG inside the kept `.brand-title` (`role="img"` + `aria-label`).
+    It adds `.brand-title--mark` and dispatches `twlt:wordmark`. `main.ts` re-runs `calmTitle()`
+    on that event, so the shader calm rect is the SVG's real box.
+  - **Tone:** `Overlay.setLook()` sets `data-tone="dark"` on the paper-stock looks (sumi,
+    pyrograph): dark ink with a paper halo. Every other look gets `light`: warm cream `#EDD3A0`
+    under a three-layer dark `--wm-halo`, with `--wm-accent` = `--look-accent`.
+  - **Size:** `--wm-h` is 62 px on desktop and 46 px under 720 px. Badge is ×1.35
+    (`HEIGHT_SCALE`).
+  - The mark also writes a peak monogram favicon. `classic` restores `/favicon.svg`.
+- **Boot choreography:**
+  - The mark mounts 350 ms in. Its ~2.2 s reveal plays while `startBootCue()` holds it centred at
+    `--wm-boot-s` (2.1 desktop, 1.6 mobile; text keeps 1.4 / 1.15).
+  - Centring is instant (`html.is-booting .brand-title--mark { transition: none }`). Removing
+    `is-booting` glides it home on `.brand-title`'s 1.8 s transform.
+  - **`place()` measures `offset*`, never `getBoundingClientRect`.** The rect includes the boot
+    transform, so a second `place()` (on `fonts.ready`) measured dx = 0 and stranded the mark in
+    the corner at 1.4×.
+- **Known weak spots:** edge contrast dips (p5 ≈2.7–3.4) where white topo contour lines and Ben-Day
+  dots cross the letters in day light. Medians are ≥4.4 everywhere.
 
 ### Pyrography Gallery (`src/wood/`)
 - `main.ts` — orchestrator, renders HTML, init modules

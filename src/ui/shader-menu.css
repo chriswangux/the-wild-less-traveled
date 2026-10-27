@@ -1,0 +1,108 @@
+/* Shader menu (src/ui/ShaderPicker.ts): built on the version menu's tokens and panel (.version-menu,
+   .vm-button, .vm-menu, .vm-head, .vm-model, .vm-check in version-menu.css), with a labelled button. */
+
+.sm-button {
+  width: auto;
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 0 9px 0 9px;
+  font: 300 10px/1 'JetBrains Mono', ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}
+.sm-glyph { display: grid; place-items: center; color: var(--vm-accent); }
+.sm-glyph svg * { transform-box: fill-box; transform-origin: 20% 80%; }
+.sm-nib { transition: transform 420ms var(--vm-spring); }
+.sm-button:hover .sm-nib, .shader-menu.is-open .sm-nib { transform: rotate(-14deg) translate(-0.5px, 0.5px); }
+.sm-label { color: var(--vm-text); }
+.sm-mode {
+  font-size: 8.5px; letter-spacing: 0.1em; color: var(--vm-muted);
+  border: 1px solid var(--vm-line); border-radius: 4px; padding: 2px 3px 1px;
+}
+.sm-mode:empty { display: none; }
+.sm-caret { color: var(--vm-muted); transition: transform 240ms var(--vm-ease); }
+.shader-menu.is-open .sm-caret { transform: rotate(180deg); }
+
+.sm-menu { width: 264px; }
+.sm-key {
+  float: right; font-size: 8.5px; letter-spacing: 0.06em; padding: 2px 4px 1px;
+  border: 1px solid var(--vm-line); border-radius: 4px; color: var(--vm-muted);
+}
+.sm-item {
+  display: grid; grid-template-columns: 1fr 16px; align-items: center; gap: 8px;
+  width: 100%; padding: 6px 8px; border: 0; border-radius: var(--vm-radius);
+  background: transparent; color: var(--vm-text); text-align: left; cursor: pointer; outline: none;
+  opacity: 0; transform: translateY(-4px);
+  transition: background-color 160ms, opacity 220ms var(--vm-ease), transform 260ms var(--vm-ease);
+}
+.shader-menu.is-open .sm-item { opacity: 1; transform: none; transition-delay: 0s, calc(var(--i, 0) * 22ms), calc(var(--i, 0) * 22ms); }
+.sm-item:hover, .sm-item:focus-visible { background: var(--vm-hover); }
+.sm-item:focus-visible { box-shadow: inset 0 0 0 1.5px var(--vm-accent); }
+.sm-item .vm-model { font-size: 14px; }
+.sm-item[aria-checked='true'] .vm-check { opacity: 1; }
+.sm-item small { line-height: 1.35; }
+
+/* section heads: Landscape, Studio. A hairline above, a mono label and its one-line reason */
+.sm-group {
+  margin: 6px 4px 0; padding: 8px 4px 2px; border-top: 1px solid var(--vm-line);
+  font: 400 9px/1.2 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--vm-text); display: flex; align-items: baseline; gap: 8px; white-space: nowrap;
+}
+.sm-group small {
+  font-size: 9.5px; line-height: 1.3; letter-spacing: 0.02em; text-transform: none; color: var(--vm-muted);
+}
+.sm-menu { max-height: calc(100vh - 96px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+
+/* the 2D note shows only when a landscape style is being drawn from the frame */
+.sm-note {
+  display: none; margin: 0; padding: 0 4px 2px;
+  font-size: 10.5px; line-height: 1.35; color: var(--vm-muted);
+}
+.shader-menu[data-group='landscape'][data-mode='2d'][data-scene='false'] .sm-note--guess,
+.shader-menu[data-mode='2d'][data-scene='true'] .sm-note--scene { display: block; }
+
+.sm-name { display: flex; align-items: baseline; gap: 8px; }
+/* "3D only" beside a scene-only style's name: quiet until 2D is chosen, when it matters */
+.sm-scene {
+  align-self: center;
+  font: 400 8.5px/1 'JetBrains Mono', ui-monospace, monospace; font-style: normal; letter-spacing: 0.08em;
+  color: var(--vm-muted); border: 1px solid var(--vm-line); border-radius: 4px; padding: 2px 4px 1px;
+  display: none;
+}
+.shader-menu[data-mode='2d'] .sm-scene { display: inline-block; }
+
+.sm-foot {
+  margin: 4px 4px 4px; padding-top: 6px; border-top: 1px solid var(--vm-line);
+  display: grid; gap: 6px;
+}
+.sm-foot__label { padding: 4px 4px 0; }
+.sm-modes { height: 26px; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sm-modes .seg-toggle__btn { flex: 1; justify-content: center; }
+.sm-modes .seg-toggle__btn:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--vm-accent); }
+
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .sm-label, .sm-caret { display: none; }
+  .chrome-top .sm-menu { right: auto; left: 50%; transform-origin: top center; translate: -50% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-nib, .sm-caret, .sm-item { transition: none; }
+}
+
+/* Tune: the current shader's controls (the ⌘⇧D panel), its reset, and a preset to copy or paste.
+   Only for a shader that has controls — Original is the look as painted. */
+.sm-tune {
+  display: none; flex-wrap: wrap; align-items: center; gap: 4px;
+  margin: 2px 4px 4px; padding-top: 6px; border-top: 1px solid var(--vm-line);
+}
+.shader-menu[data-tunable='true'] .sm-tune { display: flex; }
+.sm-tune__btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border: 1px solid var(--vm-line); border-radius: 6px;
+  background: transparent; color: var(--vm-text); font: inherit; font-size: 11px; line-height: 1.2;
+  cursor: pointer; outline: none; transition: background-color 160ms, border-color 160ms;
+}
+.sm-tune__btn:hover { background: var(--vm-hover); }
+.sm-tune__btn:focus-visible { box-shadow: inset 0 0 0 1.5px var(--vm-accent); }
+.sm-tune__open { flex: 1 1 auto; justify-content: space-between; }
+.sm-tune__open .sm-key { margin: 0; }
+.sm-tune__status { flex: 1 0 100%; min-height: 14px; margin: 2px 2px 0; font-size: 10.5px; color: var(--vm-muted); }
+@media (prefers-reduced-motion: reduce) { .sm-tune__btn { transition: none; } }

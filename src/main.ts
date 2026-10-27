@@ -6,6 +6,7 @@ import { Picker, initialLook, applyTheme } from './look/Picker'
 import { wireDesignController } from './look/design'
 import { Scene2D } from './scene2d/Scene2D'
 import { Overlay } from './ui/Overlay'
+import { MARKS, VERDICT } from './brand'
 import { MoonToggle, initialMoon } from './ui/MoonToggle'
 import { ShaderPicker, initialShader } from './ui/ShaderPicker'
 import { SHADERS, type ShaderId, type ShaderMode } from './render/Shader'
@@ -105,6 +106,7 @@ function boot(): void {
   calmTitle()
   addEventListener('resize', calmTitle)
   addEventListener('twlt:settled', calmTitle)
+  addEventListener('twlt:wordmark', () => requestAnimationFrame(calmTitle))
   document.fonts?.ready.then(calmTitle)
 
   // ── controls panel over the engine ──
@@ -150,8 +152,9 @@ function boot(): void {
   // ── looks ──
   const picker = new Picker(engine.look.id, (id) => engine.setLook(id))
   const design = wireDesignController(engine)
-  engine.onLook = (look) => { picker.set(look); design.show(look) }
+  engine.onLook = (look) => { picker.set(look); design.show(look); overlay.setLook(look) }
   design.show(engine.look)
+  overlay.setLook(engine.look)
 
   // ── the camera: the pivot and the eye stay above the canopy where the forest stands (eco channel 3 is
   // forest density; trees stand 12–22 m), the views as beacons in the valley, the shortcut sheet, and
@@ -225,6 +228,11 @@ function boot(): void {
   w.__twlt = {
     looks: () => LOOKS.map((l, i) => ({ id: l.id, name: l.name, key: i + 1, cost: l.cost, blurb: l.blurb })),
     look: () => engine.look.id,
+    /** the drawn wordmark (src/brand/): its id, the choices with their review verdicts, switch, replay */
+    wordmark: () => overlay.wordmark(),
+    wordmarks: () => [...MARKS.map((m) => ({ id: m.id, name: m.name, ...VERDICT[m.id] })), { id: 'classic', name: 'Classic (Playfair)', status: 'fallback', why: 'the old text line' }],
+    setWordmark: (id: string) => overlay.setWordmark(id),
+    replayWordmark: () => overlay.replayWordmark(),
     setLook: (id: string, instant = false) => { if (!LOOKS.some((l) => l.id === id)) throw new Error(`unknown look "${id}" — valid: ${LOOKS.map((l) => l.id).join(', ')}`); engine.setLook(id, instant) },
     time: () => engine.dayNight.timeOfDay,
     setTime: (t: number) => { engine.dayNight.timeOfDay = ((t % 1) + 1) % 1 },

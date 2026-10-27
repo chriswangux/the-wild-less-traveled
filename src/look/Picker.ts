@@ -74,12 +74,20 @@ export class Picker {
         <span class="look-tile__num">${i + 1}</span>
         <span class="look-tile__name">${look.name}</span>`
       b.addEventListener('click', () => this.pick(look.id))
-      b.addEventListener('mouseenter', () => this.caption.textContent = look.blurb)
-      b.addEventListener('mouseleave', () => this.caption.textContent = lookById(this.current).blurb)
+      b.addEventListener('mouseenter', () => this.showCaption(look.id))
+      b.addEventListener('mouseleave', () => this.showCaption(this.current))
       tiles.appendChild(b)
       this.tiles.set(look.id, b)
     })
     this.caption = this.el.querySelector('.look-picker__caption') as HTMLElement
+    // Every blurb sits in the same grid cell, so the caption is always as tall as the longest one and
+    // hovering a tile swaps the text without resizing the panel.
+    for (const look of LOOKS) {
+      const s = document.createElement('span')
+      s.dataset.look = look.id
+      s.textContent = look.blurb
+      this.caption.appendChild(s)
+    }
     this.el.querySelector('.theme-toggle')!.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest('[data-mode]') as HTMLElement | null
       if (!b) return
@@ -112,6 +120,14 @@ export class Picker {
   /** reflect a change made elsewhere (agent API) */
   set(look: Look): void { this.current = look.id; persistLook(look.id); this.sync() }
 
+  private showCaption(id: string): void {
+    for (const s of this.caption.children as HTMLCollectionOf<HTMLElement>) {
+      const on = s.dataset.look === id
+      s.classList.toggle('is-shown', on)
+      s.setAttribute('aria-hidden', String(!on))
+    }
+  }
+
   private sync(): void {
     const look = lookById(this.current)
     for (const [id, b] of this.tiles) {
@@ -120,7 +136,7 @@ export class Picker {
     }
     this.el.querySelectorAll<HTMLElement>('.theme-toggle [data-mode]').forEach((b) =>
       b.classList.toggle('is-active', b.dataset.mode === this.mode))
-    this.caption.textContent = look.blurb
+    this.showCaption(look.id)
     document.documentElement.style.setProperty('--look-accent', look.accent)
   }
 }

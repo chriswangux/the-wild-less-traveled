@@ -9,8 +9,10 @@
 :root {
   --ink: 232, 220, 200;
   --paper: 20, 18, 16;
-  --twlt-text: #E8DCC8;
-  --twlt-accent: #C8A064;
+  /* the design controller (⌘⇧D) writes its dark-theme chrome colours inline on :root as
+     --twlt-chrome-*; routing them through here keeps light mode on its own tokens */
+  --twlt-text: var(--twlt-chrome-text, #E8DCC8);
+  --twlt-accent: var(--twlt-chrome-accent, #C8A064);
   --twlt-ui-size: 10px;
   --twlt-edge: 32px;
   --twlt-radius: 8px;
@@ -704,9 +706,13 @@ html.is-first-paint #canvas { opacity: 0; }
   background: var(--look-accent); box-shadow: 0 0 0 2px rgba(10,9,8,0.5);
 }
 .look-picker__caption {
-  margin-top: 8px; min-height: 3.6em; line-height: 1.45; font-size: 9.5px; letter-spacing: 0.02em;
+  margin-top: 8px; line-height: 1.45; font-size: 9.5px; letter-spacing: 0.02em;
   color: rgba(var(--ink), 0.82);
+  display: grid;
 }
+/* all blurbs share one cell: the panel keeps the height of the longest, hover never resizes it */
+.look-picker__caption > span { grid-area: 1 / 1; visibility: hidden; opacity: 0; transition: opacity 0.18s ease; }
+.look-picker__caption > span.is-shown { visibility: visible; opacity: 1; }
 
 @media (max-height: 860px) {
   .look-picker { padding: 8px; }
@@ -716,7 +722,7 @@ html.is-first-paint #canvas { opacity: 0; }
   .look-tile--active { height: 46px; }
   .look-tile__num, .look-tile__name { bottom: 5px; }
   .look-tile__name { font-size: 12px; }
-  .look-picker__caption { min-height: 0; font-size: 9px; }
+  .look-picker__caption { font-size: 9px; }
 }
 @media (max-height: 640px) {
   .look-picker__caption { display: none; }
@@ -775,7 +781,6 @@ html:not(.is-booting) .boot-cue { opacity: 0; }
   .look-tile--active { height: 48px; }
   .look-tile__name { left: 6px; bottom: 4px; font-size: 11px; }
   .look-tile__num { display: none; }
-  .look-picker__caption { min-height: 0; }
   /* the top chrome row takes the first line; the brand drops beneath it */
   .chrome-top { top: 16px; right: 16px; }
   .chrome-top .vm-menu { right: auto; left: 0; transform-origin: top left; }
@@ -901,4 +906,33 @@ html.is-booting .cam-status { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .camera-rail, .cam-label, .cam-btn kbd, .cam-status { transition: none; }
   .camera-rail.is-generating .cam-regen .cam-ico { animation: none; }
+}
+
+/* ─── The wordmark (src/brand/): a drawn mark inside .brand-title, which keeps its place, its boot
+   glide and its calm-zone measurement. Ink and halo follow a tone the Overlay sets from the look's stock:
+   light (bone ink, dusk halo) over the valley, dark (umber ink, paper halo) on paper looks. ─── */
+.brand-title--mark {
+  --wm-h: 62px;
+  --wm-boot-s: 2.1;
+  --wm-ink: #EDD3A0;
+  --wm-halo: drop-shadow(0 0 1px rgba(16, 10, 6, 0.8)) drop-shadow(0 0 4px rgba(16, 10, 6, 0.5)) drop-shadow(0 2px 12px rgba(16, 10, 6, 0.35));
+  --wm-halo-boot: drop-shadow(0 0 2px rgba(16, 10, 6, 0.6)) drop-shadow(0 2px 22px rgba(16, 10, 6, 0.55));
+  --wm-accent: var(--look-accent, #C8A064);
+  line-height: 0;
+  text-shadow: none;
+  animation: none;
+}
+.brand-title--mark[data-tone='dark'] {
+  --wm-ink: #231710;
+  --wm-halo: drop-shadow(0 0 1.5px rgba(245, 238, 225, 0.7)) drop-shadow(0 1px 8px rgba(245, 238, 225, 0.5));
+  --wm-halo-boot: drop-shadow(0 0 2px rgba(245, 238, 225, 0.75)) drop-shadow(0 2px 22px rgba(245, 238, 225, 0.55));
+}
+.brand-title--mark .wm-svg { filter: var(--wm-halo); transition: color 1.5s ease, filter 1.8s ease; }
+html.is-booting .brand-title--mark { text-shadow: none; transition: none; }
+html.is-booting .brand-title--mark .wm-svg { filter: var(--wm-halo-boot); }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .brand-title--mark { --wm-h: 46px; --wm-boot-s: 1.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-title--mark .wm-svg { transition: none; }
 }
