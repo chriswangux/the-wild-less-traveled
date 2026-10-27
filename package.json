@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sync:shaders": "node scripts/sync-shader-library.mjs",
+    "verify": "node tools/verify.mjs",
+    "posters": "node tools/posters.mjs"
   },
   "dependencies": {
     "three": "^0.170.0"
