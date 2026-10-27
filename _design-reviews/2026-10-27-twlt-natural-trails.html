@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWLT · Natural trails — review · 2026-10-27</title>
+<script>
+  (function () {
+    var k = 'twlt-natural-trails-theme', v = 'system'
+    try { v = localStorage.getItem(k) || 'system' } catch (e) {}
+    var dark = v === 'dark' || (v === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document.documentElement.dataset.pref = v
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --surface-2: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #BDB5AA; --muted: #9A9188; --accent: #C8A064; --mark: #FFD166;
+    --good: #8FC08A; --warn: #E0A85C;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --surface-2: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --mark: #C89B30;
+    --good: #2F6B2A; --warn: #8A5410;
+  }
+  * { box-sizing: border-box }
+  html { background: var(--bg); color: var(--text); transition: background .3s, color .3s }
+  body { margin: 0; font: 15px/1.6 -apple-system, 'SF Pro Text', 'Inter', system-ui, sans-serif }
+  main { max-width: 1320px; margin: 0 auto; padding: 40px 32px 96px }
+  header { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; flex-wrap: wrap }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--mark); font-size: 15px; letter-spacing: .02em }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 56px 0 14px; padding-top: 18px; border-top: 1px solid var(--border) }
+  h3 { font-size: 15px; margin: 0; font-weight: 600 }
+  p, li { color: var(--text-2); max-width: 80ch }
+  a { color: var(--accent) }
+  code { font: 13px/1.4 'SF Mono', ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; color: var(--text) }
+  .lede { font-size: 17px; color: var(--text-2); max-width: 82ch }
+  .toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; padding: 3px; background: var(--surface) }
+  .toggle button { all: unset; cursor: pointer; padding: 6px 14px; border-radius: 999px; font-size: 13px; color: var(--text-2); transition: background .2s, color .2s, opacity .2s }
+  .toggle button[aria-pressed='true'] { background: var(--accent); color: var(--bg) }
+  .toggle button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+  .toggle button:disabled { cursor: not-allowed; color: var(--muted); background: transparent }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; padding: 12px 0; margin-top: 22px; background: var(--bg); border-bottom: 1px solid var(--border); transition: background .3s }
+  .bar .lbl { font-size: 12px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin-right: -6px }
+  .pair { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden }
+  .pair .head { display: flex; gap: 14px; align-items: baseline; padding: 14px 18px 4px; flex-wrap: wrap }
+  .pair .num { font-family: Georgia, serif; font-style: italic; color: var(--accent); font-size: 22px; min-width: 2ch }
+  .pair .head a { margin-left: auto; font-size: 13px }
+  .pair .note { padding: 0 18px 12px 54px; margin: 0; font-size: 14px }
+  .imgs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--border) }
+  figure { margin: 0; position: relative; background: var(--bg) }
+  figure img, figure video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; transition: opacity .25s }
+  figure img.loading { opacity: .55 }
+  figcaption { position: absolute; left: 10px; top: 10px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; background: rgba(20, 18, 16, .72); color: #F2ECE4 }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0 }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; letter-spacing: .05em; text-transform: uppercase }
+  td { color: var(--text-2) } td.n { font-variant-numeric: tabular-nums; text-align: right }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px }
+  .card p { margin: 6px 0 0; font-size: 14px }
+  .bar + h2 { border-top: 0; margin-top: 28px; padding-top: 0 }
+  .clip { margin-top: 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); max-width: 960px }
+  .clip video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; background: #000 }
+  ol.try li { margin: 6px 0 }
+  @media (max-width: 820px) { .imgs, .grid3 { grid-template-columns: 1fr } main { padding: 28px 16px 72px } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="brand">The Wild Less Traveled</div>
+      <h1>Natural trails</h1>
+      <p class="lede">“The trail should look more natural, embedded into the landscape, like dirt trail mixed with vegetation, rocks etc.” The old trail was a flat ribbon of one colour, one width and a ruler-straight edge. It is now a worn footpath. It is wider at bends and narrower in the woods, sunk a few centimetres into the slope with soft shoulders, and made of dirt, gravel, pebbles and set stones. A strip of grass survives down the middle, and stones, roots, water bars and cairns sit along it.</p>
+    </div>
+    <div class="toggle" role="group" aria-label="Page theme">
+      <button data-pref="light">Light</button><button data-pref="dark">Dark</button><button data-pref="system">System</button>
+    </div>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="Shot settings">
+    <span class="lbl">Time</span>
+    <div class="toggle" data-key="time" role="group" aria-label="Time of day"><button data-v="noon">Noon</button><button data-v="sunset">Sunset</button><button data-v="night">Night</button></div>
+    <span class="lbl">Look</span>
+    <div class="toggle" data-key="look" role="group" aria-label="Look"><button data-v="naturalist">Naturalist</button><button data-v="firewatch">Firewatch</button><button data-v="twoforks">Two Forks</button></div>
+    <span class="lbl">App theme</span>
+    <div class="toggle" data-key="theme" role="group" aria-label="App theme"><button data-v="light">Light</button><button data-v="dark">Dark</button></div>
+  </div>
+
+  <h2>Before / after</h2>
+  <p>The same pose in both columns: same seed, eye height 1.7 m in Walk, 1440×900. Use the bar to switch the time of day, the look and the app theme for every pair at once. The app's dark theme was shot in Naturalist only. The <em>before</em> column is HEAD, served from a separate checkout.</p>
+  <div id="pairs"></div>
+
+  <h2>7 · Walking the Forest Walk</h2>
+  <p><code>__twlt.camera.followTrail('Forest Walk')</code> in Naturalist, 12 s, recorded live (no seeking). The tread winds and changes width. Roots and water bars cross it, small stones sit in it, and the grass breaks up over its edges.</p>
+  <div class="clip"><video src="trails-natural/walk-forest.mp4" controls muted loop playsinline preload="metadata"></video></div>
+
+  <h2>What changed</h2>
+  <div class="grid3">
+    <div class="card"><h3>Shape (bake)</h3><p><code>trails.ts</code> meanders the A* line inside its corridor. It varies the width with grade, forest and bends, adds braids at switchbacks, and lists the trail's features: switchbacks, braids, junctions, clearings, fords and cairns. The baked mask is RGBA: a broken edge, wear, grade and position across the tread.</p></div>
+    <div class="card"><h3>Profile</h3><p><code>trProfile()</code> sinks the tread, raises soft shoulders and wears a rut on steep grades. Its normal comes from finite differences at 0.22 m, not from screen derivatives. Derivatives of the 8-bit mask drew contour rings.</p></div>
+    <div class="card"><h3>Surface</h3><p>The dirt takes its colour from the local soil and is darker in the lows and paler on the crests. It carries fine gravel, warped pebbles, flat stones set into steep stretches and fords, and needles and leaf litter under trees. The scree is clamped so the tread never goes chalky, and the detail fades out by distance.</p></div>
+    <div class="card"><h3>Edges &amp; plants</h3><p>The grass thins over a noisy edge (<code>twTread</code>). Grass and small plants survive down the middle of little-used stretches (<code>twTreadGreen</code>) and creep into the tread.</p></div>
+    <div class="card"><h3>Props</h3><p>Small rounded stones sit on and beside the tread, and exposed roots cross it in the forest. Water bars run across steep grades and cairns stand at junctions and summits. All are placed from the seed and set on the heightfield. Only the large stones block walking.</p></div>
+    <div class="card"><h3>Looks &amp; distance</h3><p>Graphic looks keep a stylised edge that is broken and wanders. Two Forks' line widens with distance and the grass punches holes in it near the camera. From Fly, a worn tint (<code>trFar</code>) keeps the network legible without drawing a line.</p></div>
+  </div>
+
+  <h2>Performance</h2>
+  <table>
+    <thead><tr><th>Measure</th><th class="n">Before</th><th class="n">After</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>Walk fps, Naturalist, Forest Walk</td><td class="n">60.2</td><td class="n">60.1</td><td>vsync-capped, tier high @ 1440×900; p95 17.4 → 17.3 ms</td></tr>
+      <tr><td>Terrain bake</td><td class="n">1253 ms</td><td class="n">~1315 ms</td><td>+5% (budget 15%); trails stage 201 ms</td></tr>
+      <tr><td><code>npm run verify</code> (all 8 looks)</td><td class="n">—</td><td class="n">PASS</td><td>60.5–60.7 fps per look; no GPU leaks over 20 swaps</td></tr>
+      <tr><td>First paint</td><td class="n">—</td><td class="n">PASS</td><td>0 console errors on every shot</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Known gaps</h2>
+  <ul>
+    <li>The valley has no rendered streams, so a “crossing” is a ford across a dry gully, with set stones near the shore.</li>
+    <li>Both fps numbers hit the 60 Hz vsync cap, so the measurement shows no regression, but it cannot show any headroom.</li>
+    <li>Under noon light the small trail stones can still read slightly pale against wet dirt.</li>
+  </ul>
+
+  <h2>Try it</h2>
+  <ol class="try" id="try"></ol>
+</main>
+<script>
+  const SPOTS = [
+    ['meadow', 'Meadow Trail', 'Open grass. The tread wanders, a strip of grass survives down the middle, and a few pebbles sit in the dirt. Before: a flat band with a boulder in the middle of it.', '@78.6,5.8,296.0,-1.5779,-0.0544,1,w'],
+    ['forest', 'Forest Walk', 'Under trees the tread narrows, needles and litter cover it, and roots cross it.', '@182.6,54.7,700.3,-2.4654,0.1050,1,w'],
+    ['switchback', 'Ridge Trail · switchback', 'The lowest walkable switchback on the ridge, seen from the leg above. The tread is worn into a rut with set stones, and a braided shortcut cuts the corner.', '@-579.0,63.2,-154.4,-2.0415,-0.4869,1,w'],
+    ['shore', 'Shore Path', 'Its lowest dry stretch. The dirt is darker and wetter here and blends into the beach.', '@-106.0,5.4,259.2,1.0697,-0.1499,1,w'],
+    ['crossing', 'Shore Path · ford', 'A gully crossing. Stepping stones are set into the tread where the water runs.', '@-10.1,3.5,-184.1,-1.5868,-0.1120,1,w'],
+    ['fly', 'Fly overview', 'From 110 m up, the network reads as a worn, varied line rather than a painted one.', '@-164.2,112.1,181.0,0.4869,-0.5195,1,f'],
+  ]
+  const S = { time: 'sunset', look: 'naturalist', theme: 'light' }
+  try { Object.assign(S, JSON.parse(localStorage.getItem('twlt-natural-trails-shot') || '{}')) } catch (e) {}
+  const root = document.getElementById('pairs')
+  const app = 'http://localhost:5242/?view='
+  for (const [i, [id, name, note, view]] of SPOTS.entries()) {
+    const el = document.createElement('section')
+    el.className = 'pair'
+    el.innerHTML = `<div class="head"><span class="num">${i + 1}</span><h3>${name}</h3><a href="${app + encodeURIComponent(view)}" target="_blank" rel="noopener">Open this view ↗</a></div>
+      <p class="note">${note}</p>
+      <div class="imgs"><figure><img data-tag="before" data-spot="${id}" alt="${name}, before" loading="lazy"><figcaption>Before</figcaption></figure>
+      <figure><img data-tag="after" data-spot="${id}" alt="${name}, after" loading="lazy"><figcaption>After</figcaption></figure></div>`
+    root.append(el)
+    const li = document.createElement('li')
+    li.innerHTML = `<a href="${app + encodeURIComponent(view)}" target="_blank" rel="noopener">${name}</a>: ${id === 'fly' ? 'the network from the air' : 'Walk, at eye height'}`
+    document.getElementById('try').append(li)
+  }
+  for (const t of [
+    'Any trail: open the app and in the console run <code>__twlt.camera.followTrail(\'Forest Walk\')</code> (or Meadow Trail, Ridge Trail, Shore Path). Or press J to follow a trail, and Shift+J for the next one.',
+    'Switch to Two Forks (<code>__twlt.setLook(\'twoforks\')</code>). The trail edge stays broken and stylised, never a ruler line.',
+    'In the console, <code>__twlt.trailFeatures()</code> lists every switchback, braid, ford and cairn; <code>__twlt.bakeStages()</code> times the bake.',
+  ]) { const li = document.createElement('li'); li.innerHTML = t; document.getElementById('try').append(li) }
+
+  function render() {
+    if (S.theme === 'dark') S.look = 'naturalist'
+    for (const g of document.querySelectorAll('.bar .toggle')) {
+      const k = g.dataset.key
+      for (const b of g.querySelectorAll('button')) {
+        b.setAttribute('aria-pressed', String(b.dataset.v === S[k]))
+        b.disabled = k === 'look' && S.theme === 'dark' && b.dataset.v !== 'naturalist'
+        b.title = b.disabled ? 'The app\'s dark theme was shot in Naturalist only' : ''
+      }
+    }
+    for (const img of document.querySelectorAll('.imgs img')) {
+      const src = `trails-natural/${img.dataset.tag}/${img.dataset.spot}-${S.look}-${S.time}-${S.theme}.webp`
+      if (img.getAttribute('src') === src) continue
+      img.classList.add('loading')
+      img.onload = () => img.classList.remove('loading')
+      img.src = src
+    }
+    try { localStorage.setItem('twlt-natural-trails-shot', JSON.stringify(S)) } catch (e) {}
+  }
+  document.querySelector('.bar').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-v]'); if (!b || b.disabled) return
+    S[b.closest('.toggle').dataset.key] = b.dataset.v; render()
+  })
+  render()
+
+  const K = 'twlt-natural-trails-theme', mq = matchMedia('(prefers-color-scheme: dark)')
+  function applyTheme(v) {
+    document.documentElement.dataset.pref = v
+    document.documentElement.dataset.theme = v === 'dark' || (v === 'system' && mq.matches) ? 'dark' : 'light'
+    for (const b of document.querySelectorAll('header .toggle button')) b.setAttribute('aria-pressed', String(b.dataset.pref === v))
+  }
+  for (const b of document.querySelectorAll('header .toggle button')) b.addEventListener('click', () => {
+    try { localStorage.setItem(K, b.dataset.pref) } catch (e) {}
+    applyTheme(b.dataset.pref)
+  })
+  mq.addEventListener('change', () => document.documentElement.dataset.pref === 'system' && applyTheme('system'))
+  applyTheme(document.documentElement.dataset.pref || 'system')
+</script>
+</body>
+</html>

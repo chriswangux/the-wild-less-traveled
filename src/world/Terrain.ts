@@ -81,6 +81,18 @@ vec3 rockColor(vec3 p, vec3 w, float macro, out float ledge) {
 
 /** micro-normals from any scalar via screen derivatives (Mikkelsen's surface gradient): works on
  *  every face orientation, so cliffs get the same grain as meadows */
+/** the tread's cross profile (m) at a point: sunk between two soft shoulders, with a rut down the
+ *  fall line on steep grades. Read from the 8-bit trail mask, whose bilinear filter steps in
+ *  millimetres, so its slope is taken by finite differences a hand-span apart, never by dFdx
+ *  (screen derivatives of that staircase draw contour rings at the feet) */
+float trProfile(vec4 t, vec2 xz, float graphic) {
+  float tr = 1.0 - smoothstep(-0.22, 0.13, t.x);
+  float s = t.x + 0.08;
+  float h = -0.07 * tr + 0.045 * exp(-s * s * 16.0) * (1.0 - graphic);
+  h -= 0.06 * smoothstep(0.1, 0.3, t.z) * (1.0 - smoothstep(0.0, 0.55, abs(t.w - 0.15 * sin(xz.x * 0.3 + xz.y * 0.2)))) * tr;
+  return h;
+}
+
 vec3 bumpN(vec3 n, vec3 p, float b, float k) {
   vec3 dpdx = dFdx(p), dpdy = dFdy(p);
   vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
@@ -145,27 +157,112 @@ void main() {
   float cliffW = slHeightBlend(cliff, mic, 0.5, 0.2);
   alb = mix(alb, mossy, cliffW);
   alb = mix(alb, grass * 0.9, ledge * cliffW * 0.35 * (1.0 - smoothstep(300.0, 420.0, y)));
-  // hiking trails (trails.ts): a compacted earth tread with a trampled, thinned edge. The worn band
-  // widens with distance so a path still reads as a thread across a far slope; the tread planes the
-  // micro-relief flat, as feet do.
-  float trD = twTrail(vWorld.xz);
-  float trAA = fwidth(trD) * 0.75 + 0.02;
-  float tread = (1.0 - smoothstep(0.6 - trAA, 0.6 + trAA, trD)) * (1.0 - cliff * 0.8);
-  float worn = (1.0 - smoothstep(0.6, 1.9 + dist * 0.004, trD)) * (1.0 - cliff);
-  alb = mix(alb, canopy, canopyK * 0.9 * (1.0 - worn));
-  vec3 trampled = mix(alb, vec3(dot(alb, vec3(0.3333))) * vec3(1.08, 0.98, 0.82) + 0.015, 0.65);
-  alb = mix(alb, trampled, worn * 0.75);
-  vec3 earth = mix(vec3(0.20, 0.165, 0.12), vec3(0.28, 0.26, 0.22), smoothstep(120.0, 380.0, y));
-  earth *= (0.8 + 0.4 * mix(0.5, fineN, fineK * flat_)) * mix(0.88, 1.0, smoothstep(0.0, 0.45, trD));
-  alb = mix(alb, earth, tread);
-  // the trodden lip: crushed sward and a shallow rut along the tread. The graphic looks (uFlatten)
-  // read ink from luminance alone, so there it darkens into a drawn line; a natural look keeps a hint
-  float lip = (1.0 - smoothstep(0.0, 0.3 + trAA * 2.0, abs(trD - 0.62))) * (1.0 - cliff);
+  // hiking trails (trails.ts): a footpath worn into the land, not painted on it. twTread gives a
+  // broken edge (frayed more where the path is faint), wear, grade and the place across the tread.
+  // The soil is the local ground's own, darker and damp in the lows and dusty on trodden crests;
+  // near the eye it carries gravel, set stones on the steep bits and at fords, needles under trees
+  // and a surviving grass crown, and the tread sinks between two soft shoulders. All of it fades
+  // by pixel footprint and distance, and the worn band widens far off so a path still reads.
+  vec4 tt = twTread(vWorld.xz, fineK);
+  float trE = tt.x, trWear = tt.y, trU = tt.w;
+  float trAA = fwidth(trE) * 0.75 + 0.02;
   float graphic = smoothstep(0.5, 0.9, uFlatten);
-  alb *= 1.0 - lip * (0.15 + 0.8 * graphic);
-  // and the tread itself left as bare paper between the two lines
-  alb *= 1.0 + tread * graphic * 1.6;
-  np = normalize(mix(np, n, tread * 0.75));
+  float trSoft = mix(0.22, 0.0, graphic) + trAA;
+  float onPath = 1.0 - cliff * 0.8;
+  float tread = (1.0 - smoothstep(-trSoft, trSoft * 0.6, trE)) * onPath;
+  float worn = (1.0 - smoothstep(-0.1, 1.2 + dist * 0.004, trE)) * (1.0 - cliff);
+  float trGreen = twTreadGreen(vWorld.xz, tt) * flat_;
+  float px = length(fwidth(vWorld.xz));
+  float trNear = (1.0 - smoothstep(25.0, 70.0, dist)) * flat_ * step(trE, 1.2);
+  alb = mix(alb, canopy, canopyK * 0.9 * (1.0 - worn));
+  // the trampled margin: crushed, yellowed sward, patchy rather than a band
+  float scuff = smoothstep(0.3, 0.7, slValueNoise2(vWorld.xz * 1.6 + 2.0) * 0.6 + slValueNoise2(vWorld.xz * 0.4) * 0.4);
+  vec3 trampled = mix(alb, vec3(dot(alb, vec3(0.3333))) * vec3(1.08, 0.98, 0.82) + 0.015, 0.65);
+  alb = mix(alb, trampled, worn * (1.0 - tread) * mix(0.35, 0.8, scuff));
+  // soil: the land's own colour (its rock, its turf) pulled to earth; dark where water lingers,
+  // pale dust where the path is busy and dry; stonier up high and on steep grades
+  float trDamp = smoothstep(0.35, 0.85, moist) * (1.0 - smoothstep(60.0, 200.0, y)) + smoothstep(0.78, 0.92, eco.r) * 0.6;
+  trDamp = clamp(trDamp, 0.0, 1.0);
+  float trDust = smoothstep(0.45, 0.95, trWear) * (1.0 - trDamp) * (1.0 - forestW * 0.6);
+  vec3 earth = mix(vec3(0.215, 0.17, 0.125), rock * vec3(1.05, 0.98, 0.9), 0.3 + 0.4 * smoothstep(120.0, 380.0, y) + 0.25 * smoothstep(0.08, 0.3, tt.z));
+  earth = mix(earth, vec3(dot(grass, vec3(0.3333))) * vec3(1.25, 1.05, 0.75), 0.15);
+  earth = mix(earth, earth * vec3(0.62, 0.6, 0.62), trDamp * 0.75);
+  earth = mix(earth, vec3(0.36, 0.325, 0.27), trDust * 0.55);
+  earth *= 0.82 + 0.36 * mix(0.5, fineN, fineK * flat_);
+  // a few metres of variation along the path: wetter hollows, sandier runs
+  earth *= 0.9 + 0.2 * slValueNoise2(vWorld.xz * 0.23 + 9.0);
+  // gravel: fine grit that only shifts the tone, and sparse pebbles of mixed size; each only
+  // where it spans a couple of pixels, so neither can shimmer
+  float grK = (1.0 - smoothstep(0.012, 0.035, px)) * trNear;
+  float pbK = (1.0 - smoothstep(0.03, 0.08, px)) * trNear;
+  vec3 gq = vec3(8.0, 8.0, 0.0), gp = vec3(8.0, 8.0, 0.0);
+  float trH = 0.0;
+  if (grK > 0.001 && trE < 0.6) gq = slWorley2(vWorld.xz * 14.0, 0.95);
+  // pebbles gather: kicked to the margins, washed into patches; the lookup is warped so none is round
+  float pbClump = smoothstep(0.3, 0.75, slValueNoise2(vWorld.xz * 0.45 + 21.0)) * 0.7 + 0.3 * smoothstep(0.25, 0.9, trU);
+  vec2 pbWarp = vec2(slValueNoise2(vWorld.xz * 3.1 + 2.0), slValueNoise2(vWorld.xz * 3.1 + 11.0)) - 0.5;
+  if (pbK > 0.001 && trE < 0.6 && pbClump > 0.15) gp = slWorley2(vWorld.xz * 4.2 + 7.0 + pbWarp * 0.4, 0.9);
+  float grit = (1.0 - smoothstep(0.15, 0.32, gq.x)) * step(0.45, gq.z) * grK;
+  earth *= 1.0 + (fract(gq.z * 9.1) - 0.45) * 0.4 * grit;
+  float pbR = 0.14 + 0.2 * fract(gp.z * 13.7);
+  float pbD = gp.x / pbR + (slValueNoise2(vWorld.xz * 26.0 + gp.z * 40.0) - 0.5) * 0.3;
+  float trPeb = (1.0 - smoothstep(0.72, 1.0, pbD)) * step(1.0 - pbClump * (0.45 + 0.2 * (1.0 - trWear) + 0.25 * smoothstep(0.08, 0.3, tt.z)), gp.z) * pbK;
+  vec3 pebC = mix(earth * 1.3, rock * vec3(1.1, 1.06, 1.0), smoothstep(0.55, 0.95, fract(gp.z * 5.3))) * (0.7 + 0.45 * fract(gp.z * 7.0));
+  pebC *= 0.88 + 0.22 * (1.0 - pbD * pbD);
+  earth = mix(earth, pebC, trPeb * 0.85);
+  // set stones: flat, rounded slabs bedded in the tread on steep grades and wherever the path
+  // wades; soil drifts over parts of them and a dark crevice rings each
+  float stK = smoothstep(0.12, 0.3, tt.z) + smoothstep(0.8, 0.88, eco.r) + step(y, 1.6) * 0.7;
+  float stoneK = (1.0 - smoothstep(0.03, 0.09, px)) * (1.0 - smoothstep(40.0, 90.0, dist)) * flat_ * clamp(stK, 0.0, 1.0);
+  vec3 sq3 = vec3(8.0, 8.0, 0.0);
+  if (stoneK > 0.001 && trE < 0.3) sq3 = slWorley2(vWorld.xz * 1.6 + 31.0, 0.8);
+  // no two alike: each slab's outline is pushed about at its own scale, so none reads as a disc
+  float slR = 0.2 + 0.16 * fract(sq3.z * 11.3);
+  float slW = sq3.x + (slValueNoise2(vWorld.xz * 2.1 + sq3.z * 30.0) - 0.5) * 0.3 + (slValueNoise2(vWorld.xz * 6.0 + 3.0) - 0.5) * 0.12;
+  float slBury = smoothstep(0.28, 0.55, slValueNoise2(vWorld.xz * 2.6 + 8.0));
+  float slSel = step(0.6 - 0.15 * smoothstep(0.2, 0.4, tt.z), sq3.z) * stoneK * (1.0 - smoothstep(-0.25, 0.05, trE)) * slBury;
+  float slab = (1.0 - smoothstep(slR - 0.04, slR, slW)) * slSel;
+  float crev = (1.0 - smoothstep(0.0, 0.05, abs(slW - slR - 0.02))) * slSel * smoothstep(0.3, 0.7, slValueNoise2(vWorld.xz * 3.0 + 6.0));
+  vec3 slabC = mix(rock * vec3(1.05, 1.03, 1.0), earth * 1.25, 0.4) * (0.72 + 0.3 * fract(sq3.z * 7.7)) * (0.9 + 0.2 * slValueNoise2(vWorld.xz * 9.0));
+  slabC = mix(slabC, vec3(0.31, 0.33, 0.25), smoothstep(0.55, 0.8, slValueNoise2(vWorld.xz * 4.0 + 1.0)) * 0.35 * (1.0 - trWear));
+  slabC = mix(slabC, slabC * 0.6, trDamp * 0.5);
+  earth *= 1.0 - 0.3 * crev * (1.0 - slab);
+  earth = mix(earth, slabC, slab);
+  // the loose margins are paler than the packed line feet follow; scuffs and damp patches mottle it
+  earth *= 0.88 + 0.24 * slValueNoise2(vWorld.xz * 1.3 + 5.0);
+  earth *= 0.93 + 0.1 * smoothstep(0.3, 0.95, trU);
+  // needles and leaf litter blow onto the tread under trees, thickest at its margins
+  float trLit = forestW * (0.25 + 0.75 * smoothstep(0.45, 1.0, trU)) * (1.0 - trWear * 0.55);
+  trLit *= smoothstep(0.35, 0.65, slValueNoise2(vWorld.xz * 2.2 + 13.0) * 0.5 + 0.5 * mix(0.5, fineN, fineK));
+  earth = mix(earth, litter * vec3(1.15, 1.0, 0.9), trLit * (1.0 - slab) * 0.85);
+  // and the sward that survives on it
+  earth = mix(earth, trampled * (0.85 + 0.3 * mic), trGreen * 0.8 * (1.0 - slab));
+  // on pale scree the trodden fines must still read: keep the soil a step darker than its ground
+  float trLa = dot(alb, vec3(0.3333)), trLe = dot(earth, vec3(0.3333));
+  earth *= mix(1.0, min(1.0, trLa * 0.72 / max(trLe, 1e-3)), smoothstep(0.16, 0.32, trLa));
+  // far off the tread is under a pixel: the worn band carries it, so the path still threads the land
+  float trFar = worn * smoothstep(60.0, 260.0, dist) * 0.55 * (1.0 - graphic);
+  alb = mix(alb, earth * mix(1.0, 1.2, trFar), max(tread, trFar));
+  // profile (trProfile): its slope by finite differences; the stones and pebbles on it by bumpN
+  vec3 trG = vec3(0.0);
+  float trPK = (1.0 - smoothstep(30.0, 90.0, dist)) * (1.0 - cliff);
+  if (trPK > 0.001 && trE < 1.6) {
+    const float trD = 0.22;
+    float h0 = trProfile(tt, vWorld.xz, graphic);
+    vec2 px1 = vWorld.xz + vec2(trD, 0.0), pz1 = vWorld.xz + vec2(0.0, trD);
+    trG = vec3(trProfile(twTread(px1, fineK), px1, graphic) - h0, 0.0, trProfile(twTread(pz1, fineK), pz1, graphic) - h0) / trD * trPK;
+  }
+  trH = slab * (0.03 + 0.012 * (1.0 - slW / slR)) + 0.014 * trPeb * (1.0 - pbD * pbD);
+  // the graphic looks read ink from luminance alone: a broken, varying line instead of a ruler,
+  // the tread left as bare paper between; a natural look keeps only a hint of the trodden lip
+  float lipN = slValueNoise2(vWorld.xz * 0.9 + 17.0);
+  float lipW = (0.06 + 0.22 * lipN) + trAA * 2.0;
+  float lip = (1.0 - smoothstep(0.0, lipW, abs(trE + 0.02))) * (1.0 - cliff) * smoothstep(0.22, 0.42, slValueNoise2(vWorld.xz * 0.45 + 4.0));
+  alb *= 1.0 - lip * (0.06 * (1.0 - smoothstep(20.0, 60.0, dist)) + 0.8 * graphic);
+  alb *= 1.0 + tread * graphic * 1.6 * (1.0 - 0.5 * slValueNoise2(vWorld.xz * 0.7));
+  np = normalize(mix(np, n, tread * 0.7));
+  np = normalize(np - (trG - n * dot(trG, n)));
+  np = bumpN(np, vWorld, trH, 1.0 - smoothstep(30.0, 90.0, dist));
 
   // snow: altitude and aspect set the line; it settles on flatter ground and in the lee of the
   // wind, fills the couloirs, and ends in crisp wind-sculpted edges (noise stretched along the wind)
@@ -198,6 +295,8 @@ void main() {
   // occlusion: the baked horizon AO (gullies, couloirs, the foot of every wall) plus the forest
   float ao = mix(1.0, aoT, 0.9 * flat_ + 0.1) * mix(1.0, 0.6, forestW * (1.0 - snowW));
   float rough = mix(0.9, 0.35, wet * (1.0 - snowW));
+  // the tread: dry dust is matte, damp packed soil and bedded slabs are a little smoother
+  rough = mix(rough, mix(0.95, 0.62, max(trDamp, slab * 0.8)), tread * (1.0 - wet) * (1.0 - snowW));
   float spec = wet * 0.6 + snowW * 0.25;
 
   float sunVis = twShadowAt(vWorld, n) * twCloudShadow(vWorld);

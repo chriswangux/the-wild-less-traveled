@@ -18,7 +18,7 @@ import { Life } from '../world/Life'
 import { TerrainShadow } from './TerrainShadow'
 import { FarRanges } from '../world/FarRanges'
 import { buildSpecies } from '../world/TreeGen'
-import type { BakeRequest, BakeResult, Trail } from '../world/bake/terrain.worker'
+import type { BakeRequest, BakeResult, Trail, TrailFeature } from '../world/bake/terrain.worker'
 import { TIERS, type Tier } from './tiers'
 import type { LodGeom } from './Lod'
 
@@ -52,6 +52,8 @@ export class World {
   readonly rocks: Float32Array
   /** the hiking trails (trails.ts): named centrelines on the carved ground */
   readonly trails: Trail[]
+  /** named places on the trails: junctions, ends, cairns, fords, switchbacks, braids, the clearing */
+  readonly trailFeatures: TrailFeature[]
   private readonly trailTex: THREE.DataTexture
 
   constructor(renderer: THREE.WebGLRenderer, b: BakeResult, readonly seed: number, tier: Tier, geom: LodGeom) {
@@ -64,8 +66,9 @@ export class World {
     G.uWorld.value = this.hf.world
     G.tAO.value = this.hf.aoTexture
     this.trails = b.trails
+    this.trailFeatures = b.trailFeatures
     const [tw, th] = b.trailMaskSize
-    this.trailTex = new THREE.DataTexture(b.trailMask as Uint8Array<ArrayBuffer>, tw, th, THREE.RedFormat, THREE.UnsignedByteType)
+    this.trailTex = new THREE.DataTexture(b.trailMask as Uint8Array<ArrayBuffer>, tw, th, THREE.RGBAFormat, THREE.UnsignedByteType)
     this.trailTex.minFilter = this.trailTex.magFilter = THREE.LinearFilter
     this.trailTex.needsUpdate = true
     G.tTrail.value = this.trailTex

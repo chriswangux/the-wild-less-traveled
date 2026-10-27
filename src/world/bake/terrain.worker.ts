@@ -14,8 +14,8 @@
  * Texel convention (shared with sl:terrain/heightfield): texel i's centre is (i + 0.5)·cell − world/2.
  */
 
-import { layTrails, type Trail } from './trails'
-export type { Trail } from './trails'
+import { layTrails, type Trail, type TrailFeature } from './trails'
+export type { Trail, TrailFeature } from './trails'
 
 export interface BakeRequest {
   seed: number
@@ -39,7 +39,7 @@ export interface BakeResult {
   trees: Float32Array
   /** per rock (8): x, y, z, scale, rotY, variant, tiltX, tiltZ */
   rocks: Float32Array
-  /** per log (8): x, y, z, length, rotY, radius, 0, 0 */
+  /** per log (8): x, y, z, length, rotY, radius, root (1 = a tree root across a trail), 0 */
   logs: Float32Array
   /** per fern (8): x, y, z, scale, rotY, hue, 0, 0 */
   ferns: Float32Array
@@ -52,6 +52,8 @@ export interface BakeResult {
   trailMask: Uint8Array
   trailMaskSize: [number, number]
   trailRect: [number, number, number, number]
+  /** junctions, ends, cairns, fords, switchbacks, braids and the camp clearing */
+  trailFeatures: TrailFeature[]
   ms: { relief: number; erosion: number; upsample: number; scatter: number; trails: number }
 }
 
@@ -477,7 +479,7 @@ function bake(req: BakeRequest): BakeResult {
     res, eRes, world, height: out, eco, ao,
     trees: new Float32Array(tr.trees), rocks: new Float32Array(tr.rocks), logs: new Float32Array(tr.logs), ferns: new Float32Array(tr.ferns),
     meadow, fire,
-    trails: tr.trails, trailMask: tr.mask, trailMaskSize: tr.maskSize, trailRect: tr.rect,
+    trails: tr.trails, trailMask: tr.mask, trailMaskSize: tr.maskSize, trailRect: tr.rect, trailFeatures: tr.features,
     ms: { relief: t1 - t0, erosion: t2 - t1, upsample: t3 - t2, scatter: t5 - t4, trails: t6 - t5 },
   }
 }

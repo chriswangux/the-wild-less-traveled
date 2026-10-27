@@ -9,6 +9,7 @@
  *   logs   fallen trunks with bark, moss on top, sawn ring ends
  */
 import * as THREE from 'three'
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { rng } from './rng'
 import { compose } from '../vendor/shader-library/core'
 import { slWind } from '../vendor/shader-library/vegetation/wind'
@@ -36,12 +37,16 @@ void main() {
   float clump = slValueNoise2(xz * 0.13 + 3.0);
   float meadow = (1.0 - smoothstep(0.25, 0.75, eco.a) * 0.85) * smoothstep(0.7, 1.6, y0) * (1.0 - smoothstep(0.3, 0.55, slope)) * (1.0 - smoothstep(220.0, 360.0, y0));
   float keep = step(slHash12(cell + 7.7), meadow * (0.45 + 0.75 * clump));
-  // trails: bare on the tread, short and sparse on the trampled edge
-  float trD = twTrail(xz);
-  keep *= step(slHash12(cell + 3.1), smoothstep(0.55, 1.7, trD));
+  // trails: the sward thins over a broken, noisy edge onto bare tread; a crown of grass survives
+  // down the middle of a faint path and tufts colonise its quiet stretches (twTreadGreen)
+  vec4 tt = twTread(xz, 1.0);
+  float trD = tt.x + 0.6;
+  float onTread = 1.0 - smoothstep(-0.1, 0.2, tt.x);
+  float trKeep = mix(smoothstep(-0.05, 1.0, tt.x), twTreadGreen(xz, tt) * 0.9, onTread);
+  keep *= step(slHash12(cell + 3.1), trKeep);
   float dist = distance(cameraPosition.xz, xz);
   float edge = 1.0 - smoothstep(uRadius * 0.55, uRadius, dist);
-  float hgt = (0.22 + 0.5 * h.y) * (0.55 + 0.9 * clump) * (0.7 + 0.6 * eco.b) * keep * edge * mix(0.45, 1.0, smoothstep(0.6, 2.8, trD));
+  float hgt = (0.22 + 0.5 * h.y) * (0.55 + 0.9 * clump) * (0.7 + 0.6 * eco.b) * keep * edge * mix(0.45, 1.0, smoothstep(0.6, 2.8, trD)) * mix(1.0, 0.6, onTread);
   // blades
   float ang = h.x * 6.2831853 + clump * 3.0;
   vec3 facing = vec3(cos(ang), 0.0, sin(ang));
@@ -86,7 +91,7 @@ void main() {
 
 const PROP_VERT = /* glsl */ `
 attribute vec4 iA; attribute vec4 iB;
-uniform float uFadeR; uniform float uKind;
+uniform float uFadeR; uniform float uKind; uniform float uSmall;
 varying vec3 vWorld; varying vec3 vN; varying vec2 vUv; varying vec3 vLocal; varying float vHue; varying float vFade;
 void main() {
   float c = cos(iB.x), s = sin(iB.x);
@@ -95,6 +100,13 @@ void main() {
   if (uKind > 1.5) {
     // logs: x-aligned cylinder, length in iB.y, radius in iB.z
     p.x *= iB.y; p.yz *= iB.z / 0.5;
+    if (iB.w > 1.5) {
+      // a tree root across a trail: tapers to its tips, snakes, and dives back into the soil
+      float ax = position.x, ph = iB.w * 17.0;
+      p.yz *= 1.0 - 0.82 * smoothstep(0.08, 0.5, abs(ax + 0.12 * sin(ph)));
+      p.z += sin(ax * 7.0 + ph) * iB.y * 0.045;
+      p.y += sin(ax * 4.3 + ph * 0.7) * iB.z * 0.5 - smoothstep(0.3, 0.5, abs(ax)) * iB.z * 1.6;
+    }
   } else {
     p *= iA.w; 
     // rocks lean by tiltX/Z
@@ -113,13 +125,14 @@ void main() {
     vHue = iB.y;
   } else vHue = iB.w;
   vLocal = position;
-  vFade = distance(cameraPosition.xz, root.xz) / uFadeR;
+  // trailside stones: the smallest leave first, before they shrink to a shimmering pixel
+  vFade = distance(cameraPosition.xz, root.xz) / (uFadeR * mix(1.0, clamp(iA.w * 2.6 + 0.1, 0.3, 1.0), uSmall));
   vWorld = wp; vN = n; vUv = uv;
   gl_Position = vFade > 1.0 ? vec4(0.0, 0.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }
 `
 const PROP_FRAG = /* glsl */ `
-uniform float uKind; uniform float uAlphaCut;
+uniform float uKind; uniform float uAlphaCut; uniform float uSmall;
 varying vec3 vWorld; varying vec3 vN; varying vec2 vUv; varying vec3 vLocal; varying float vHue; varying float vFade;
 float fernAlpha(vec2 uv) {
   float x = uv.x, y = abs(uv.y - 0.5) * 2.0;
@@ -141,8 +154,11 @@ void main() {
     float sp = slValueNoise2(vWorld.xz * 9.0 + vWorld.y * 7.0);
     alb = mix(vec3(0.16, 0.155, 0.15), vec3(0.34, 0.32, 0.30), sp * 0.6 + dn.x * 0.4) * (0.8 + 0.4 * vHue);
     float up = smoothstep(0.35, 0.85, n.y);
-    float lichen = smoothstep(0.62, 0.7, slValueNoise2(vWorld.xz * 2.3 + 9.0)) * up;
-    alb = mix(alb, mix(vec3(0.36, 0.34, 0.18), vec3(0.42, 0.22, 0.06), step(0.5, fract(vHue * 13.0))), lichen * 0.7);
+    // (a trailside stone takes its rosettes in its own frame, so one never wears a single blotch)
+    float lichen = smoothstep(0.62, 0.7, slValueNoise2(mix(vWorld.xz * 2.3 + 9.0, vLocal.xz * 3.4 + vHue * 17.0, uSmall))) * up * (1.0 - 0.75 * uSmall);
+    alb = mix(alb, mix(vec3(0.36, 0.34, 0.18), vec3(0.42, 0.22, 0.06), step(0.5, fract(vHue * 13.0)) * (1.0 - uSmall)), lichen * 0.7);
+    // a trailside stone is a cobble of the same soil: darker, browner, dusted where boots pass
+    alb = mix(alb, alb * vec3(0.78, 0.72, 0.64), uSmall);
     float moss = smoothstep(0.45, 0.75, slValueNoise2(vWorld.xz * 0.7)) * smoothstep(0.2, 0.7, n.y) * step(0.0, -n.z + 0.3);
     alb = mix(alb, vec3(0.05, 0.09, 0.025), moss * 0.7);
     float wet = 1.0 - smoothstep(0.1, 0.9, vWorld.y);
@@ -160,8 +176,14 @@ void main() {
   } else {
     // log: bark, moss along the top, pale sawn ends
     float r = length(vLocal.yz);
-    bool cap = abs(vLocal.x) > 0.499;
-    if (cap) {
+    bool cap = abs(vLocal.x) > 0.499 && vHue < 1.5;
+    if (vHue > 1.5) {
+      // root: smoother grey-brown bark, polished pale on top where boots scuff it
+      float f = slValueNoise2(vec2(atan(vLocal.z, vLocal.y) * 2.0, vLocal.x * 18.0));
+      alb = vec3(0.15, 0.115, 0.08) * (0.75 + 0.45 * f);
+      alb = mix(alb, vec3(0.30, 0.25, 0.19), smoothstep(0.55, 0.95, n.y) * 0.55);
+      rough = 0.6; spec = 0.18;
+    } else if (cap) {
       float ring = sin(r * 60.0 + slValueNoise2(vLocal.yz * 8.0) * 3.0) * 0.5 + 0.5;
       alb = mix(vec3(0.30, 0.22, 0.13), vec3(0.42, 0.32, 0.19), ring) * (1.0 - smoothstep(0.42, 0.5, r) * 0.6);
     } else {
@@ -182,8 +204,8 @@ varying vec3 vWorld; varying vec3 vN; varying vec2 vUv; varying vec3 vLocal; var
 void main() { gl_FragColor = vec4(1.0); }
 `
 
-function rockGeometry(seed: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 4)
+function rockGeometry(seed: number, detail = 4): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, detail)
   const p = g.getAttribute('position') as THREE.BufferAttribute
   let s = seed * 9301 + 49297
   const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280)
@@ -201,8 +223,12 @@ function rockGeometry(seed: number): THREE.BufferGeometry {
     v.x *= 1 + seed * 0.08
     p.setXYZ(i, v.x, v.y, v.z)
   }
-  g.computeVertexNormals()
-  return g
+  if (detail >= 4) { g.computeVertexNormals(); return g }
+  // trailside stones are few-faced: share the vertices so they read rounded and water-worn, not cut
+  g.deleteAttribute('normal'); g.deleteAttribute('uv')
+  const m = mergeVertices(g)
+  m.computeVertexNormals()
+  return m
 }
 
 function fernGeometry(): THREE.BufferGeometry {
@@ -313,7 +339,7 @@ export class Ground {
       g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4))
       g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4))
       g.instanceCount = A.length / 4
-      const own = { uKind: { value: kind }, uFadeR: { value: fadeR }, uAlphaCut: { value: opts.msaa ? 0.3 : 0.5 } }
+      const own = { uKind: { value: kind }, uSmall: { value: name.startsWith('stones') ? 1 : 0 }, uFadeR: { value: fadeR }, uAlphaCut: { value: opts.msaa ? 0.3 : 0.5 } }
       const mat = new THREE.ShaderMaterial({
         name: `tw-${name}`,
         uniforms: Object.assign({}, G, own),
@@ -349,14 +375,26 @@ export class Ground {
         (o) => [[rocks[o], rocks[o + 1], rocks[o + 2], rocks[o + 3]], [rocks[o + 4], rocks[o + 6], rocks[o + 7], (o * 0.618) % 1]],
         opts.propRadius * 2.2, true, true, `rocks-${v}`)
     }
+    // trailside stones and cobbles (trails.ts, variants 4–7): low-poly, sunk in the soil, near only
+    for (let v = 4; v < 8; v++) {
+      addProps(rockGeometry(v + 7, 2), rocks, 0, (o) => rocks[o + 5] === v,
+        (o) => [[rocks[o], rocks[o + 1], rocks[o + 2], rocks[o + 3]], [rocks[o + 4], rocks[o + 6], rocks[o + 7], (o * 0.618) % 1]],
+        opts.propRadius * 0.34, false, false, `stones-${v - 4}`)
+    }
     addProps(fernGeometry(), ferns, 1, () => true,
       (o) => [[ferns[o], ferns[o + 1], ferns[o + 2], ferns[o + 3]], [ferns[o + 4], ferns[o + 5], 0, 0]],
       opts.propRadius, false, false, 'ferns')
     const logGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 14, 1, false)
     logGeo.rotateZ(Math.PI / 2)
-    addProps(logGeo, logs, 2, () => true,
+    addProps(logGeo, logs, 2, (o) => logs[o + 6] !== 1,
       (o) => [[logs[o], logs[o + 1] + logs[o + 5] * 0.5, logs[o + 2], 1], [logs[o + 4], logs[o + 3], logs[o + 5], (o * 0.618) % 1]],
       opts.propRadius * 1.5, true, false, 'logs')
+    // roots across the forest trails (logs flagged 1): a tapering, snaking open tube, hue ≥ 2 marks it
+    const rootGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 7, 12, true)
+    rootGeo.rotateZ(Math.PI / 2)
+    addProps(rootGeo, logs, 2, (o) => logs[o + 6] === 1,
+      (o) => [[logs[o], logs[o + 1] + logs[o + 5] * 0.5, logs[o + 2], 1], [logs[o + 4], logs[o + 3], logs[o + 5], 2 + ((o * 0.618) % 1)]],
+      opts.propRadius * 0.45, false, false, 'roots')
     void hf
   }
 

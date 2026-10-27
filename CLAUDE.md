@@ -277,11 +277,36 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 - **Trails** (`src/world/bake/trails.ts`, run inside the terrain bake worker, deterministic from the seed):
   five named footpaths (Meadow Trail, Shore Path, Ridge Trail, Horn Approach, Forest Walk). Each is an A*
   least-cost path whose cost climbs steeply past a hiker's grade, so it switchbacks, keeps to contours, and
-  crosses water at its narrowest, ending at a destination. The bake emits a trail-distance texture
-  (`tTrail` + `uTrailRect`, read via `twTrail(xz)` in the `twField` chunk of `globals.ts`). `Terrain.ts`
-  draws a compacted tread, a worn edge and a flattened normal from it, and graphic looks (`uFlatten` > 0.5)
-  add a trodden edge line and a pale tread. `Ground.ts` clears grass on the tread. `__twlt.trails()` returns
-  `{name, to, length, points:[[x,y,z]…]}` (every 2 m).
+  crosses water at its narrowest, ending at a destination. **They read as worn footpaths, not painted
+  ribbons** (2026-10-27, review `_design-reviews/2026-10-27-twlt-natural-trails.html`):
+  - **Shape (bake).** The A* line meanders inside its corridor. The width varies along each lane: narrower
+    on grades and in the forest, wider at bends, junctions and ends. Shortcuts braid the switchbacks.
+    `trailFeatures` lists `switchback | braid | junction | end | clearing | ford | cairn`
+    (`__twlt.trailFeatures()`; `__twlt.bakeStages()` times the bake, trails ≈ 200 ms of ~1.3 s).
+  - **Mask.** `tTrail` is RGBA8 at 1 m/texel: R = broken edge distance, G = wear, B = grade, A = position across
+    the tread. In GLSL (`globals.ts`), `twTread(xz, fine)` returns (edge < 0 on the tread, wear, grade, across 0–1),
+    `twTreadGreen(xz, tt)` returns the surviving grass crown, `twTrailX` the raw decode, and `twTrail` the edge distance.
+  - **`Terrain.ts`.**
+    - Packed dirt is tinted from the local soil: darker in lows and paler on crests.
+    - Fine gravel, warped pebbles, flat stones set on steep stretches and at fords, and needles or
+      litter under trees fade out with distance.
+    - The scree soil is clamped to 0.72× the surrounding ground.
+    - `trFar` keeps the network legible from Fly.
+    - The tread sinks, with soft shoulders and a rut on steep grades, through `trProfile()`. Its normal is
+      **finite differences at 0.22 m, never `dFdx`/bump of the 8-bit mask**, which draws contour rings
+      near the camera.
+  - **`Ground.ts`.**
+    - Grass thins over the noisy edge, survives as a crown on little-used stretches, and is cleared at the
+      campfire clearing.
+    - It draws the trail stones: variants 4–7 are low-poly, rounded and drawn near only.
+    - It also draws roots, contour water bars and cairns.
+    - Rocks with scale > 0.9 are walk obstacles.
+  - **Graphic looks** (`uFlatten` > 0.5) keep a trodden edge line and a pale tread, but on the broken
+    `twTread` edge. Two Forks' band widens with distance, and the grass crown cuts holes in it near the camera.
+  - `__twlt.trails()` returns `{name, to, length, points:[[x,y,z]…]}` (every 2 m).
+  - QA: `node tools/trail-natural-shots.mjs --tag <t> [--looks a,b] [--quick]` shoots Walk on meadow,
+    forest, switchback, shore and ford, plus Fly, at noon/sunset/night in both themes. It also writes the
+    bake time and Walk fps to `.scratch/trails-natural/<t>/`. The poses are pinned in `poses.json`.
 - **Walk and Fly** (`CameraRig.ts` nav modes; `X` toggles, the rail's walker/glider buttons,
   `?cam=walk|fly`). **Walk**: the eye is 1.7 m up on a height spring, with a ~2.5 cm head bob (off under
   reduced motion). It can't step onto faces steeper than 1:1, trunks and rocks push it aside at body height

@@ -256,6 +256,10 @@ function boot(): void {
       for (let i = 0; i < t.points.length; i += 3) pts.push([+t.points[i].toFixed(2), +t.points[i + 1].toFixed(2), +t.points[i + 2].toFixed(2)])
       return { name: t.name, to: t.to, length: Math.round(t.length), points: pts }
     }),
+    /** named places on the trails (junction, end, cairn, ford, switchback, braid, clearing) with x, z and ground y */
+    trailFeatures: () => (engine.world?.trailFeatures ?? []).map((f) => ({ ...f, x: +f.x.toFixed(2), z: +f.z.toFixed(2), y: +(engine.world?.heightAt(f.x, f.z) ?? 0).toFixed(2) })),
+    /** per-stage bake times (ms) of the current world */
+    bakeStages: () => ({ ...(engine.world?.bakeMs ?? {}) }),
     camera: {
       mode: () => engine.cam.mode,
       setMode: (m: CameraMode) => {

@@ -48,7 +48,7 @@ export const G = {
   tEco: { value: blank as THREE.Texture },
   /** baked horizon AO (R8) */
   tAO: { value: blankW as THREE.Texture },
-  /** hiking trails (R8): distance past the tread edge ×40 over uTrailRect (minX, minZ, sizeX, sizeZ) */
+  /** hiking trails (RGBA8, trails.ts): edge distance, wear, grade, centreline distance over uTrailRect (minX, minZ, sizeX, sizeZ) */
   tTrail: { value: blankW as THREE.Texture },
   uTrailRect: { value: new THREE.Vector4(0, 0, 1, 1) },
   /** the land's own shadow, marched through the heightfield toward the key light:
@@ -242,10 +242,41 @@ float twTrail(vec2 xz) {
   vec2 uv = (xz - uTrailRect.xy) / uTrailRect.zw;
   if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 99.0;
   float r = texture(tTrail, uv).r;
-  return r * 6.375 + step(0.999, r) * 92.0;
+  return r * 6.375 - 1.6 + step(0.999, r) * 92.0;
+}
+/** the whole trail sample: x edge distance as twTrail, y wear (0 a faint path … 1 trodden bare),
+ *  z grade along the path (rise over run), w distance to the centreline (m); the tread's half-width
+ *  is w − x + 0.6 */
+vec4 twTrailX(vec2 xz) {
+  vec2 uv = (xz - uTrailRect.xy) / uTrailRect.zw;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(99.0, 0.0, 0.0, 99.0);
+  vec4 t = texture(tTrail, uv);
+  float far = step(0.999, t.r) * 92.0;
+  return vec4(t.r * 6.375 - 1.6 + far, t.g, t.b * 0.6, t.a * 6.375 + far);
+}
+/** the footpath as every ground shader draws it, so turf, grass blades and looks agree:
+ *  x metres past a broken, organic tread edge (< 0 on the tread; the line wanders and frays more
+ *  where the path is faint), y wear, z grade, w the place across the tread (0 centreline … 1 edge).
+ *  \`fine\` (0..1) fades the small fraying for distant or filtered callers. */
+vec4 twTread(vec2 xz, float fine) {
+  vec4 t = twTrailX(xz);
+  if (t.x > 8.0) return vec4(t.x, 0.0, 0.0, 9.0);
+  float hw = max(t.w - t.x + 0.6, 0.3);
+  float n = slValueNoise2(xz * 0.62 + 3.7) * 0.6 + mix(0.5, slValueNoise2(xz * 2.4 + 1.1), fine) * 0.4;
+  float e = t.x - 0.6 + (n - 0.5) * (0.5 + 0.6 * (1.0 - t.y));
+  return vec4(e, t.y, t.z, t.w / hw);
+}
+/** plant cover surviving on the tread (0 bare … 1 sward): a grass crown down the middle of a
+ *  faint path, and tufts colonising its quieter stretches. Zero off the tread. */
+float twTreadGreen(vec2 xz, vec4 tt) {
+  if (tt.x > 0.5) return 0.0;
+  float faint = 1.0 - smoothstep(0.22, 0.55, tt.y);
+  float crown = (1.0 - smoothstep(0.1, 0.32, tt.w)) * faint * smoothstep(0.38, 0.62, slValueNoise2(xz * 0.18 + 11.0));
+  float tuft = smoothstep(0.68, 0.86, slValueNoise2(xz * 1.25 + 5.0)) * (1.0 - smoothstep(0.35, 0.8, tt.y)) * smoothstep(0.25, 0.75, tt.w);
+  return max(crown, tuft * 0.8);
 }
 vec4 twEco(vec2 xz) { return texture(tEco, xz / uWorld + 0.5); }
-`, [twUniforms, slHeightfield])
+`, [twUniforms, slHeightfield, slValue])
 
 /** discards the underwater half of the world while the lake's mirror is drawn */
 /** prefix for vertex shaders that share a fragment-side chunk library */

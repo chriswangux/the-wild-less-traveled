@@ -495,11 +495,18 @@ vec3 tfLand(vec3 wp, vec3 rd, float d, vec2 uv, bool marks) {
   float fo = eco.a;
   float fw = max(fwidth(fo), 0.02);
   band = mix(band, band * vec3(0.74, 0.8, 0.78), smoothstep(0.45 - fw, 0.45 + fw, fo) * (1.0 - far) * 0.9);
-  // the trail: a dusty worn path in the key light's colour
+  // the trail: a dusty worn path in the key light's colour, cut as one flat shape with a broken,
+  // wandering edge (twTread); faint stretches keep a flat strip of turf, busy ones read paler, and
+  // far off it holds a pixel or two so it still threads through the land
   if (inField && d < 2200.0) {
-    float tr = twTrail(wp.xz);
-    float ta = max(fwidth(tr), 0.05);
-    band = mix(band, mix(band, P[12], 0.75), (1.0 - smoothstep(0.6 - ta, 0.6 + ta, tr)) * (1.0 - smoothstep(900.0, 2200.0, d)));
+    vec4 tt = twTread(wp.xz, 1.0 - smoothstep(40.0, 260.0, d));
+    float te = tt.x - min(d * 0.0016, 1.2);
+    float ta = max(fwidth(te), 0.05);
+    float on = 1.0 - smoothstep(-ta, ta, te);
+    float tg = twTreadGreen(wp.xz, tt);
+    float tga = max(fwidth(tg), 0.02);
+    on *= 1.0 - smoothstep(0.5 - tga, 0.5 + tga, tg) * (1.0 - smoothstep(30.0, 140.0, d));
+    band = mix(band, mix(band, P[12], 0.5 + 0.3 * tt.y), on * (1.0 - smoothstep(900.0, 2200.0, d)));
   }
   // graphic snow: a high line wavering in long, slow shapes, held only on gentle slopes
   float sl = uTfSnow + (slValueNoise2(wp.xz / 520.0) - 0.5) * 220.0 + (slValueNoise2(wp.xz / 170.0 + 9.0) - 0.5) * 50.0;
