@@ -1,13 +1,26 @@
 import * as THREE from 'three'
-import type { SceneManager } from '../scene/SceneManager'
-import type { PostProcessing } from '../postprocessing/PostProcessing'
-import type { CameraMode } from '../scene/Camera'
-import { QUALITY_PRESETS } from '../config'
+import type { DayNightCycle } from '../scene/DayNightCycle'
+import type { CameraMode } from '../render/CinematicCamera'
+import { QUALITY_PRESETS } from '../render/tiers'
+
+/** What the panel drives. `main.ts` implements it over the Engine. */
+export interface ControlHost {
+  dayNight: DayNightCycle
+  cameraController: { mode: CameraMode; orbitSpeed: number; baseRadius: number; baseHeight: number; fov: number }
+  fogDensityMultiplier: number
+  exposure: number
+  grainAmount: number
+  moonScale: number
+  moonIntensityMultiplier: number
+  pixelRatio: number
+  quality: string
+  readonly scene: THREE.Object3D | null
+  regenerate(): void
+  setQualityAndRebuild(key: string): void
+}
 
 interface ControlConfig {
-  sceneManager: SceneManager
-  renderer: THREE.WebGLRenderer
-  postProcessing: PostProcessing
+  sceneManager: ControlHost
 }
 
 // SVG icons — inline, no emoji
@@ -130,32 +143,32 @@ export class Controls {
         <div class="cp-row cp-row--inline">
           <label class="cp-label">Mode</label>
           <div class="cp-toggle-pair" id="cp-camera-mode">
-            <button class="cp-pill" data-mode="orbit">Orbit</button>
-            <button class="cp-pill cp-pill--active" data-mode="free">Free</button>
+            <button class="cp-pill${sm.cameraController.mode === 'orbit' ? ' cp-pill--active' : ''}" data-mode="orbit">Cinematic</button>
+            <button class="cp-pill${sm.cameraController.mode === 'free' ? ' cp-pill--active' : ''}" data-mode="free">Free</button>
           </div>
         </div>
 
-        <div class="cp-row" id="cp-orbit-speed-row" style="display:none">
-          <label class="cp-label">Orbit Speed</label>
+        <div class="cp-row" id="cp-orbit-speed-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
+          <label class="cp-label">Drift Speed</label>
           <input type="range" class="cp-slider" id="cp-orbit-speed" min="0" max="0.15" step="0.001" value="${sm.cameraController.orbitSpeed}" />
           <span class="cp-value" id="cp-orbit-speed-val">${sm.cameraController.orbitSpeed.toFixed(2)}</span>
         </div>
 
-        <div class="cp-row" id="cp-distance-row" style="display:none">
-          <label class="cp-label">Distance</label>
-          <input type="range" class="cp-slider" id="cp-distance" min="30" max="200" step="1" value="${sm.cameraController.baseRadius}" />
+        <div class="cp-row" id="cp-distance-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
+          <label class="cp-label">Drift Range</label>
+          <input type="range" class="cp-slider" id="cp-distance" min="0" max="160" step="1" value="${sm.cameraController.baseRadius}" />
           <span class="cp-value" id="cp-distance-val">${sm.cameraController.baseRadius}</span>
         </div>
 
-        <div class="cp-row" id="cp-height-row" style="display:none">
+        <div class="cp-row" id="cp-height-row"${sm.cameraController.mode === 'free' ? ' style="display:none"' : ''}>
           <label class="cp-label">Height</label>
-          <input type="range" class="cp-slider" id="cp-height" min="5" max="80" step="1" value="${sm.cameraController.baseHeight}" />
+          <input type="range" class="cp-slider" id="cp-height" min="4" max="80" step="1" value="${sm.cameraController.baseHeight}" />
           <span class="cp-value" id="cp-height-val">${sm.cameraController.baseHeight}</span>
         </div>
 
         <div class="cp-row">
           <label class="cp-label">FOV</label>
-          <input type="range" class="cp-slider" id="cp-fov" min="30" max="90" step="1" value="${sm.cameraController.fov}" />
+          <input type="range" class="cp-slider" id="cp-fov" min="24" max="90" step="1" value="${sm.cameraController.fov}" />
           <span class="cp-value" id="cp-fov-val">${sm.cameraController.fov}</span>
         </div>
       </div>
@@ -177,8 +190,8 @@ export class Controls {
 
         <div class="cp-row">
           <label class="cp-label">Film Grain</label>
-          <input type="range" class="cp-slider" id="cp-grain" min="0" max="0.5" step="0.005" value="${this.config.postProcessing.grainAmount.toFixed(3)}" />
-          <span class="cp-value" id="cp-grain-val">${this.config.postProcessing.grainAmount.toFixed(2)}</span>
+          <input type="range" class="cp-slider" id="cp-grain" min="0" max="3" step="0.05" value="${sm.grainAmount.toFixed(2)}" />
+          <span class="cp-value" id="cp-grain-val">${sm.grainAmount.toFixed(2)}</span>
         </div>
       </div>
 
@@ -215,15 +228,15 @@ export class Controls {
           <label class="cp-label">Detail</label>
           <div class="cp-speed-pills" id="cp-quality-pills">
             ${Object.entries(QUALITY_PRESETS).map(([key, q]) =>
-              `<button class="cp-pill${key === 'high' ? ' cp-pill--active' : ''}" data-quality="${key}">${q.label}</button>`
+              `<button class="cp-pill${key === sm.quality ? ' cp-pill--active' : ''}" data-quality="${key}">${q.label}</button>`
             ).join('')}
           </div>
         </div>
 
         <div class="cp-row">
           <label class="cp-label">Pixel Ratio</label>
-          <input type="range" class="cp-slider" id="cp-pixelratio" min="0.5" max="${Math.min(window.devicePixelRatio, 3).toFixed(1)}" step="0.25" value="${Math.min(window.devicePixelRatio, 2).toFixed(2)}" />
-          <span class="cp-value" id="cp-pixelratio-val">${Math.min(window.devicePixelRatio, 2).toFixed(1)}</span>
+          <input type="range" class="cp-slider" id="cp-pixelratio" min="0.5" max="${Math.min(window.devicePixelRatio, 3).toFixed(1)}" step="0.25" value="${sm.pixelRatio.toFixed(2)}" />
+          <span class="cp-value" id="cp-pixelratio-val">${sm.pixelRatio.toFixed(1)}</span>
         </div>
 
         <div class="cp-row cp-row--inline">
@@ -236,14 +249,13 @@ export class Controls {
       </div>
 
       <div class="cp-footer">
-        <span class="cp-hint">C toggle / Space pause / R regen / V view</span>
+        <span class="cp-hint">C panel · Space pause · R regen · V view · 1–7 looks · ⇧1–6 time</span>
       </div>
     `
   }
 
   private bindControls() {
     const sm = this.config.sceneManager
-    const { renderer } = this.config
 
     // Close button
     this.panel.querySelector('#cp-close')!
@@ -313,11 +325,11 @@ export class Controls {
     }, 1)
 
     this.bindSlider('cp-exposure', 'cp-exposure-val', (v) => {
-      this.config.postProcessing.exposure = v
+      sm.exposure = v
     }, 1)
 
     this.bindSlider('cp-grain', 'cp-grain-val', (v) => {
-      this.config.postProcessing.grainAmount = v
+      sm.grainAmount = v
     }, 2)
 
     // --- Moon ---
@@ -347,14 +359,13 @@ export class Controls {
     })
 
     this.bindSlider('cp-pixelratio', 'cp-pixelratio-val', (v) => {
-      renderer.setPixelRatio(v)
-      renderer.setSize(window.innerWidth, window.innerHeight)
+      sm.pixelRatio = v
     }, 1)
 
     // --- Rendering ---
     const wireframeCheck = this.panel.querySelector('#cp-wireframe') as HTMLInputElement
     wireframeCheck.addEventListener('change', () => {
-      sm.scene.traverse((obj) => {
+      sm.scene?.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const mat = (obj as THREE.Mesh).material
           if (Array.isArray(mat)) {
@@ -380,12 +391,28 @@ export class Controls {
   private togglePause() {
     const sm = this.config.sceneManager
     sm.dayNight.paused = !sm.dayNight.paused
-    this.playPauseBtn.innerHTML = sm.dayNight.paused ? ICON_PLAY : ICON_PAUSE
+    this.syncPause()
+  }
+
+  syncPause() {
+    this.playPauseBtn.innerHTML = this.config.sceneManager.dayNight.paused ? ICON_PLAY : ICON_PAUSE
+  }
+
+  /** reflect a quality change made elsewhere (governor, agent API) */
+  syncQuality(key: string) {
+    this.panel.querySelectorAll<HTMLElement>('#cp-quality-pills .cp-pill').forEach(p =>
+      p.classList.toggle('cp-pill--active', p.dataset.quality === key))
   }
 
   private setupKeyboard() {
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) {
+        const idx = parseInt(e.code.slice(5)) - 1
+        if (TIME_PRESETS[idx]) this.config.sceneManager.dayNight.timeOfDay = TIME_PRESETS[idx].value
+        return
+      }
       switch (e.key.toLowerCase()) {
         case 'c':
           this.toggle()
@@ -402,12 +429,6 @@ export class Controls {
           {
             const current = (window as any).__getActiveView?.() ?? '3d'
             ;(window as any).__setActiveView?.(current === '3d' ? '2d' : '3d')
-          }
-          break
-        case '1': case '2': case '3': case '4': case '5': case '6':
-          const idx = parseInt(e.key) - 1
-          if (TIME_PRESETS[idx]) {
-            this.config.sceneManager.dayNight.timeOfDay = TIME_PRESETS[idx].value
           }
           break
       }

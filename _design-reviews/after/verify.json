@@ -1,0 +1,400 @@
+{
+  "base": "http://localhost:5242/",
+  "at": "2026-10-27T02:15:16.347Z",
+  "shots": [
+    {
+      "look": "naturalist",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.43927519740194787,
+      "sd": 0.12220788546692667,
+      "file": "_design-reviews/after/naturalist-dark-03.webp"
+    },
+    {
+      "look": "naturalist",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.36936217578431046,
+      "sd": 0.08956792161396215,
+      "file": "_design-reviews/after/naturalist-dark-05.webp"
+    },
+    {
+      "look": "naturalist",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.43470955377453685,
+      "sd": 0.12835497886891484,
+      "file": "_design-reviews/after/naturalist-dark-0735.webp"
+    },
+    {
+      "look": "naturalist",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.3002319573529493,
+      "sd": 0.12033882194406843,
+      "file": "_design-reviews/after/naturalist-dark-002.webp"
+    },
+    {
+      "look": "naturalist",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.4467235978431617,
+      "sd": 0.1283170496716227,
+      "file": "_design-reviews/after/naturalist-light-0735.webp"
+    },
+    {
+      "look": "firewatch",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.45807964740194557,
+      "sd": 0.09591958394927788,
+      "file": "_design-reviews/after/firewatch-dark-03.webp"
+    },
+    {
+      "look": "firewatch",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.3812825354412063,
+      "sd": 0.07429503116938566,
+      "file": "_design-reviews/after/firewatch-dark-05.webp"
+    },
+    {
+      "look": "firewatch",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.4585617073039283,
+      "sd": 0.10222916368760311,
+      "file": "_design-reviews/after/firewatch-dark-0735.webp"
+    },
+    {
+      "look": "firewatch",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.30883089514704914,
+      "sd": 0.09949716792656431,
+      "file": "_design-reviews/after/firewatch-dark-002.webp"
+    },
+    {
+      "look": "firewatch",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.4717849826960869,
+      "sd": 0.10177564389053027,
+      "file": "_design-reviews/after/firewatch-light-0735.webp"
+    },
+    {
+      "look": "pyrograph",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.6254942795588233,
+      "sd": 0.15401114721436462,
+      "file": "_design-reviews/after/pyrograph-dark-03.webp"
+    },
+    {
+      "look": "pyrograph",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.6083439743136985,
+      "sd": 0.1512206349480716,
+      "file": "_design-reviews/after/pyrograph-dark-05.webp"
+    },
+    {
+      "look": "pyrograph",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.6180526323039118,
+      "sd": 0.15776695222032555,
+      "file": "_design-reviews/after/pyrograph-dark-0735.webp"
+    },
+    {
+      "look": "pyrograph",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.5498425396077871,
+      "sd": 0.18511930000977167,
+      "file": "_design-reviews/after/pyrograph-dark-002.webp"
+    },
+    {
+      "look": "pyrograph",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.6311891943137201,
+      "sd": 0.14770115255378433,
+      "file": "_design-reviews/after/pyrograph-light-0735.webp"
+    },
+    {
+      "look": "sumi",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.7244722174509887,
+      "sd": 0.18003890261474087,
+      "file": "_design-reviews/after/sumi-dark-03.webp"
+    },
+    {
+      "look": "sumi",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.701311398725492,
+      "sd": 0.17730299401613228,
+      "file": "_design-reviews/after/sumi-dark-05.webp"
+    },
+    {
+      "look": "sumi",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.7183607950490217,
+      "sd": 0.18422000386698692,
+      "file": "_design-reviews/after/sumi-dark-0735.webp"
+    },
+    {
+      "look": "sumi",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.6937499450490128,
+      "sd": 0.1821632928911612,
+      "file": "_design-reviews/after/sumi-dark-002.webp"
+    },
+    {
+      "look": "sumi",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.7307123486764788,
+      "sd": 0.17238593426226273,
+      "file": "_design-reviews/after/sumi-light-0735.webp"
+    },
+    {
+      "look": "benday",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.40659313372549294,
+      "sd": 0.16673681274572996,
+      "file": "_design-reviews/after/benday-dark-03.webp"
+    },
+    {
+      "look": "benday",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.3266934585294101,
+      "sd": 0.15199330190451216,
+      "file": "_design-reviews/after/benday-dark-05.webp"
+    },
+    {
+      "look": "benday",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.4019861625490208,
+      "sd": 0.19001285209442606,
+      "file": "_design-reviews/after/benday-dark-0735.webp"
+    },
+    {
+      "look": "benday",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.25559069823529323,
+      "sd": 0.1608022116179734,
+      "file": "_design-reviews/after/benday-dark-002.webp"
+    },
+    {
+      "look": "benday",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.4141263676960818,
+      "sd": 0.19047449107258604,
+      "file": "_design-reviews/after/benday-light-0735.webp"
+    },
+    {
+      "look": "fieldguide",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.5212734921078424,
+      "sd": 0.11316654113398152,
+      "file": "_design-reviews/after/fieldguide-dark-03.webp"
+    },
+    {
+      "look": "fieldguide",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.42991638598038745,
+      "sd": 0.0864670556940655,
+      "file": "_design-reviews/after/fieldguide-dark-05.webp"
+    },
+    {
+      "look": "fieldguide",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.5186703505391657,
+      "sd": 0.1174660142036144,
+      "file": "_design-reviews/after/fieldguide-dark-0735.webp"
+    },
+    {
+      "look": "fieldguide",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.37821375465688273,
+      "sd": 0.11262123371704635,
+      "file": "_design-reviews/after/fieldguide-dark-002.webp"
+    },
+    {
+      "look": "fieldguide",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.5316266675489734,
+      "sd": 0.11282330466061587,
+      "file": "_design-reviews/after/fieldguide-light-0735.webp"
+    },
+    {
+      "look": "topo",
+      "theme": "dark",
+      "t": 0.3,
+      "mean": 0.36356316000001193,
+      "sd": 0.10254189999860955,
+      "file": "_design-reviews/after/topo-dark-03.webp"
+    },
+    {
+      "look": "topo",
+      "theme": "dark",
+      "t": 0.5,
+      "mean": 0.3247357644607913,
+      "sd": 0.1057989816362499,
+      "file": "_design-reviews/after/topo-dark-05.webp"
+    },
+    {
+      "look": "topo",
+      "theme": "dark",
+      "t": 0.735,
+      "mean": 0.3604309900980332,
+      "sd": 0.10397595737714105,
+      "file": "_design-reviews/after/topo-dark-0735.webp"
+    },
+    {
+      "look": "topo",
+      "theme": "dark",
+      "t": 0.02,
+      "mean": 0.2808834922058753,
+      "sd": 0.106552884407976,
+      "file": "_design-reviews/after/topo-dark-002.webp"
+    },
+    {
+      "look": "topo",
+      "theme": "light",
+      "t": 0.735,
+      "mean": 0.3727986195588186,
+      "sd": 0.10987907301913166,
+      "file": "_design-reviews/after/topo-light-0735.webp"
+    }
+  ],
+  "perf": [
+    {
+      "look": "naturalist",
+      "fps": 60.4,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 61,
+      "triangles": 9383381
+    },
+    {
+      "look": "firewatch",
+      "fps": 60.3,
+      "p50": 16.7,
+      "p95": 16.8,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 61,
+      "triangles": 9381173
+    },
+    {
+      "look": "pyrograph",
+      "fps": 60.5,
+      "p50": 16.7,
+      "p95": 16.8,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 59,
+      "triangles": 9381171
+    },
+    {
+      "look": "sumi",
+      "fps": 60.4,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 49,
+      "triangles": 7035831
+    },
+    {
+      "look": "benday",
+      "fps": 60.5,
+      "p50": 16.7,
+      "p95": 16.8,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 61,
+      "triangles": 9381173
+    },
+    {
+      "look": "fieldguide",
+      "fps": 60.5,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 51,
+      "triangles": 7035833
+    },
+    {
+      "look": "topo",
+      "fps": 60.4,
+      "p50": 16.7,
+      "p95": 16.7,
+      "tier": "high",
+      "scale": 1,
+      "internal": [
+        1440,
+        900
+      ],
+      "calls": 61,
+      "triangles": 9381173
+    }
+  ],
+  "leak": {
+    "swaps": 20,
+    "base": {
+      "geometries": 33,
+      "textures": 32,
+      "programs": 26
+    },
+    "after": {
+      "geometries": 33,
+      "textures": 32,
+      "programs": 26
+    }
+  },
+  "fails": []
+}

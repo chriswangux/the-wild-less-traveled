@@ -125,7 +125,11 @@ float twShadowAt(vec3 wp, vec3 n) {
   vec3 c0p = wp + n * (0.05 + 0.25 * (1.0 - abs(nl)));
   vec4 c0 = uShadowM0 * vec4(c0p, 1.0);
   vec3 s0 = c0.xyz;
+#ifdef TW_VERTEX
+  float rot = 0.0;
+#else
   float rot = slIGN(gl_FragCoord.xy) * 6.2831853;
+#endif
   float edge0 = max(abs(s0.x - 0.5), abs(s0.y - 0.5));
   float sh1 = 1.0;
   float w0 = 1.0 - smoothstep(0.42, 0.49, edge0);
@@ -176,6 +180,9 @@ vec4 twEco(vec2 xz) { return texture(tEco, xz / uWorld + 0.5); }
 `, [twUniforms, slHeightfield])
 
 /** discards the underwater half of the world while the lake's mirror is drawn */
+/** prefix for vertex shaders that share a fragment-side chunk library */
+export const TW_VERT = '#define TW_VERTEX\n'
+
 export const twClip = /* glsl */ `if (uClipWater > 0.5 && vWorld.y < -0.05) discard;`
 
 /** shares the G uniform objects (not copies) with a material's own uniforms */

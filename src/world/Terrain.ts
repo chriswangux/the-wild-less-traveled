@@ -40,14 +40,16 @@ const FRAG = /* glsl */ `
 varying vec3 vWorld;
 uniform float uLodFar;
 
-vec3 rockColor(vec3 p, vec3 n, out float ledge) {
+vec3 rockColor(vec3 p, vec3 n, float k, out float ledge) {
+  // k fades the bedding with distance: a 7 m band is sub-pixel past a kilometre and would alias
   vec3 st = slStrata(p, 7.0, 40.0);
-  ledge = st.z;
+  ledge = st.z * k;
   vec3 warm = vec3(0.30, 0.25, 0.20), cool = vec3(0.20, 0.205, 0.21), dark = vec3(0.12, 0.112, 0.105), pale = vec3(0.40, 0.37, 0.33);
-  vec3 c = mix(cool, warm, smoothstep(0.2, 0.8, st.y));
-  c = mix(c, dark, step(0.82, st.y) * 0.8);
-  c = mix(c, pale, step(st.y, 0.12) * 0.6);
-  c *= 0.82 + 0.36 * st.x;
+  float y = mix(0.5, st.y, k);
+  vec3 c = mix(cool, warm, smoothstep(0.2, 0.8, y));
+  c = mix(c, dark, smoothstep(0.78, 0.88, y) * 0.7);
+  c = mix(c, pale, smoothstep(0.16, 0.08, y) * 0.5);
+  c *= 0.82 + 0.36 * mix(0.5, st.x, k);
   return c;
 }
 
@@ -70,11 +72,14 @@ void main() {
   float slope = slSlope(n);
   float y = vWorld.y;
   float macro = slValueNoise2(vWorld.xz * 0.012) * 0.6 + slValueNoise2(vWorld.xz * 0.05) * 0.4;
-  float mic = mix(0.5, dn.x, flat_);
+  // fine noise only where a pixel can resolve it; a mid-scale field takes over in the distance
+  float fineK = 1.0 - smoothstep(70.0, 520.0, dist);
+  float midN = slValueNoise2(vWorld.xz * 0.07 + 11.0);
+  float mic = mix(0.5, mix(mix(0.5, midN, 0.8), dn.x, fineK), flat_);
 
   // layers
   float ledge;
-  vec3 rock = rockColor(vWorld, n, ledge);
+  vec3 rock = rockColor(vWorld, n, 0.35 + 0.65 * (1.0 - smoothstep(250.0, 1400.0, dist)), ledge);
   float cliff = smoothstep(0.30, 0.52, slope + (macro - 0.5) * 0.18);
   vec3 scree = vec3(0.27, 0.26, 0.245) * (0.75 + 0.5 * mic);
   float screeW = smoothstep(0.25, 0.7, eco.g) * smoothstep(40.0, 160.0, y) * (1.0 - cliff);
@@ -99,9 +104,12 @@ void main() {
 
   // snow: altitude, aspect, slope, wind
   float north = slNorthness(n);
-  float line = 430.0 + (macro - 0.5) * 120.0 - (1.0 - north) * 70.0;
+  float line = 640.0 + (macro - 0.5) * 140.0 - (1.0 - north) * 90.0;
   float snowW = smoothstep(line - 25.0, line + 25.0, y) * (1.0 - smoothstep(0.42 + ledge * 0.25, 0.62 + ledge * 0.25, slope));
-  snowW = slHeightBlend(snowW, mic, 0.5, 0.3);
+  // its own breakup: two rotated octaves, so thresholding never exposes the noise lattice as squares
+  vec2 sp = mat2(0.8, -0.6, 0.6, 0.8) * vWorld.xz;
+  float snowN = slValueNoise2(sp * 0.09) * 0.55 + slValueNoise2(mat2(0.8, 0.6, -0.6, 0.8) * sp * 0.31 + 5.0) * 0.3 * fineK + midN * (0.15 + 0.3 * (1.0 - fineK));
+  snowW = slHeightBlend(snowW, mix(0.5, snowN, flat_), 0.5, 0.3);
   alb = mix(alb, vec3(0.80, 0.83, 0.88), snowW);
 
   // shore: wet band, pebbles, then silt under the water
@@ -236,6 +244,11 @@ export class Terrain {
     P.clearUpdateRanges(); P.addUpdateRange(0, count * 4)
     M.clearUpdateRanges(); M.addUpdateRange(0, count * 2)
     return count
+  }
+
+  /** the mirror sees peaks above the main frame, so it draws the unculled selection */
+  setPass(main: boolean): void {
+    this.mesh.geometry = main ? this.geo : this.sgeo
   }
 
   dispose(): void {

@@ -16,7 +16,7 @@ import { slWind } from '../vendor/shader-library/vegetation/wind'
 import { slLod } from '../vendor/shader-library/vegetation/lod'
 import { slValue } from '../vendor/shader-library/noise/value'
 import { slHash } from '../vendor/shader-library/noise/hash'
-import { G, twUniforms, twLighting, twClouds, twClip } from '../render/globals'
+import { G, twUniforms, twLighting, twClouds, twClip, TW_VERT } from '../render/globals'
 import type { Species } from './TreeGen'
 
 const VIEWS = 8
@@ -240,7 +240,7 @@ export class Forest {
       const mat = new THREE.ShaderMaterial({
         name: `tw-tree-${i}`,
         uniforms: Object.assign({}, G, this.common, own),
-        vertexShader: lib + TREE_COMMON + NEAR_VERT,
+        vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
         fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
         side: THREE.DoubleSide,
         alphaToCoverage: opts.msaa,
@@ -248,7 +248,7 @@ export class Forest {
       const dmat = new THREE.ShaderMaterial({
         name: `tw-tree-depth-${i}`,
         uniforms: Object.assign({}, G, this.common, own),
-        vertexShader: lib + TREE_COMMON + NEAR_VERT,
+        vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
         fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
         defines: { DEPTH: 1 },
         side: THREE.DoubleSide,
@@ -292,7 +292,7 @@ export class Forest {
     const imp = new THREE.ShaderMaterial({
       name: 'tw-impostor',
       uniforms: Object.assign({}, G, this.common, impU),
-      vertexShader: impLib + IMP_VERT,
+      vertexShader: TW_VERT + impLib + IMP_VERT,
       fragmentShader: impLib + IMP_FRAG,
       side: THREE.DoubleSide,
       alphaToCoverage: opts.msaa,
@@ -300,7 +300,7 @@ export class Forest {
     const impD = new THREE.ShaderMaterial({
       name: 'tw-impostor-depth',
       uniforms: Object.assign({}, G, this.common, impU, { uAlphaCut: { value: 0.5 } }),
-      vertexShader: impLib + IMP_VERT,
+      vertexShader: TW_VERT + impLib + IMP_VERT,
       fragmentShader: impLib + IMP_FRAG,
       defines: { DEPTH: 1 },
       side: THREE.DoubleSide,
@@ -317,7 +317,7 @@ export class Forest {
     const imr = new THREE.Mesh(ig, new THREE.ShaderMaterial({
       name: 'tw-impostor-mirror',
       uniforms: Object.assign({}, G, impU, { uLodCam: { value: new THREE.Vector3(1e9, 0, 0) }, uNearR: { value: 0 }, uBand: { value: 1 }, uAlphaCut: { value: 0.4 }, uFaceDir: this.common.uFaceDir }),
-      vertexShader: impLib + IMP_VERT,
+      vertexShader: TW_VERT + impLib + IMP_VERT,
       fragmentShader: impLib + IMP_FRAG,
       side: THREE.DoubleSide,
     }))
@@ -335,7 +335,7 @@ export class Forest {
     const prevAlpha = renderer.getClearAlpha()
     const mats = [false, true].map((normal) => new THREE.ShaderMaterial({
       uniforms: Object.assign({}, G, this.common, { uLeaf: { value: new THREE.Color() }, uBark: { value: new THREE.Color() }, uTreeH: { value: 10 } }, { uAlphaCut: { value: 0.5 } }),
-      vertexShader: lib + TREE_COMMON + NEAR_VERT,
+      vertexShader: TW_VERT + lib + TREE_COMMON + NEAR_VERT,
       fragmentShader: lib + TREE_COMMON + NEAR_FRAG,
       defines: normal ? { BAKE: 1, BAKE_NORMAL: 1 } : { BAKE: 1 },
       side: THREE.DoubleSide,

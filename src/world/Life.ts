@@ -7,7 +7,8 @@ import * as THREE from 'three'
 import { compose } from '../vendor/shader-library/core'
 import { slValue } from '../vendor/shader-library/noise/value'
 import { slHash } from '../vendor/shader-library/noise/hash'
-import { G, twUniforms, twLighting, twClouds } from '../render/globals'
+import { rng, smooth } from './rng'
+import { G, twUniforms, twLighting, twClouds, TW_VERT } from '../render/globals'
 import type { Heightfield } from './Heightfield'
 
 const lib = compose(twUniforms, twLighting, twClouds, slValue, slHash)
@@ -181,8 +182,10 @@ export class Life {
   private readonly flyU = { uFlyCenter: { value: new THREE.Vector3() }, uFlyOn: { value: 0 }, uPx: { value: 900 } }
   private readonly fireU = { uFirePos3: { value: new THREE.Vector3() }, uFireOn: { value: 0 } }
   readonly firePos: THREE.Vector3
+  private rand: () => number
 
-  constructor(hf: Heightfield, meadow: [number, number, number], fire: [number, number, number]) {
+  constructor(hf: Heightfield, meadow: [number, number, number], fire: [number, number, number], seed = 1) {
+    this.rand = rng(seed + 0.731)
     this.firePos = new THREE.Vector3(...fire)
     this.fireU.uFirePos3.value.copy(this.firePos)
     G.uFirePos.value.copy(this.firePos)
@@ -210,13 +213,13 @@ export class Life {
     g.setAttribute('aWing', new THREE.Float32BufferAttribute(W, 1))
     const n = 16
     const a = new Float32Array(n * 4)
-    for (let i = 0; i < n; i++) a.set([40 + Math.random() * 90, Math.random(), 50 + Math.random() * 60, 0.06 + Math.random() * 0.05], i * 4)
+    for (let i = 0; i < n; i++) a.set([40 + this.rand() * 90, this.rand(), 50 + this.rand() * 60, 0.06 + this.rand() * 0.05], i * 4)
     g.setAttribute('iBird', new THREE.InstancedBufferAttribute(a, 4))
     g.instanceCount = n
     const mat = new THREE.ShaderMaterial({
       name: 'tw-birds',
       uniforms: Object.assign({}, G, { uFlock: { value: new THREE.Vector3(-60, 30, -420) } }),
-      vertexShader: lib + BIRD_VERT, fragmentShader: lib + BIRD_FRAG, side: THREE.DoubleSide,
+      vertexShader: TW_VERT + lib + BIRD_VERT, fragmentShader: lib + BIRD_FRAG, side: THREE.DoubleSide,
     })
     this.add(g, mat, 'birds')
   }
@@ -261,13 +264,13 @@ export class Life {
     for (let i = 0; i < herd; i++) {
       const a = i * 2.1 + 0.4, r = 4 + i * 5
       const x = meadow[0] + Math.cos(a) * r, z = meadow[1] + Math.sin(a) * r
-      D.set([x, hf.heightAt(x, z) - 0.05, z, Math.random() * 6.28], i * 4)
-      ph[i] = Math.random()
+      D.set([x, hf.heightAt(x, z) - 0.05, z, this.rand() * 6.28], i * 4)
+      ph[i] = this.rand()
     }
     g.setAttribute('iDeer', new THREE.InstancedBufferAttribute(D, 4))
     g.setAttribute('iPhase', new THREE.InstancedBufferAttribute(ph, 1))
     g.instanceCount = herd
-    const mat = new THREE.ShaderMaterial({ name: 'tw-deer', uniforms: Object.assign({}, G), vertexShader: lib + DEER_VERT, fragmentShader: lib + DEER_FRAG })
+    const mat = new THREE.ShaderMaterial({ name: 'tw-deer', uniforms: Object.assign({}, G), vertexShader: TW_VERT + lib + DEER_VERT, fragmentShader: lib + DEER_FRAG })
     this.add(g, mat, 'deer')
   }
 
@@ -277,15 +280,15 @@ export class Life {
     g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0], 3))
     const a = new Float32Array(n * 4)
     for (let i = 0; i < n; i++) {
-      const r = Math.sqrt(Math.random()) * 140, t = Math.random() * 6.28
-      a.set([Math.cos(t) * r, Math.random(), Math.sin(t) * r, Math.random()], i * 4)
+      const r = Math.sqrt(this.rand()) * 140, t = this.rand() * 6.28
+      a.set([Math.cos(t) * r, this.rand(), Math.sin(t) * r, this.rand()], i * 4)
     }
     g.setAttribute('iFly', new THREE.InstancedBufferAttribute(a, 4))
     g.instanceCount = n
     this.flyU.uFlyCenter.value.set((meadow[0] + this.firePos.x) / 2, 0, (meadow[1] + this.firePos.z) / 2)
     const mat = new THREE.ShaderMaterial({
       name: 'tw-fireflies', uniforms: Object.assign({}, G, this.flyU),
-      vertexShader: lib + FLY_VERT, fragmentShader: FLY_FRAG,
+      vertexShader: TW_VERT + lib + FLY_VERT, fragmentShader: FLY_FRAG,
       blending: THREE.AdditiveBlending, depthWrite: false, transparent: true,
     })
     const pts = new THREE.Points(g, mat)
@@ -300,12 +303,12 @@ export class Life {
     fg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3))
     fg.setIndex([0, 1, 2, 2, 1, 3])
     const fl = new Float32Array(4 * 2)
-    for (let i = 0; i < 4; i++) fl.set([(i / 4) * Math.PI, Math.random()], i * 2)
+    for (let i = 0; i < 4; i++) fl.set([(i / 4) * Math.PI, this.rand()], i * 2)
     fg.setAttribute('iFlame', new THREE.InstancedBufferAttribute(fl, 2))
     fg.instanceCount = 4
     const fm = new THREE.ShaderMaterial({
       name: 'tw-fire', uniforms: Object.assign({}, G, this.fireU),
-      vertexShader: lib + FIRE_VERT, fragmentShader: lib + FIRE_FRAG,
+      vertexShader: TW_VERT + lib + FIRE_VERT, fragmentShader: lib + FIRE_FRAG,
       blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
     })
     this.add(fg, fm, 'fire').renderOrder = 11
@@ -314,12 +317,12 @@ export class Life {
     sg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, -0.5, 0.5, 0, 0.5, 0.5, 0], 3))
     sg.setIndex([0, 1, 2, 2, 1, 3])
     const sp = new Float32Array(14 * 2)
-    for (let i = 0; i < 14; i++) sp.set([i / 14, Math.random()], i * 2)
+    for (let i = 0; i < 14; i++) sp.set([i / 14, this.rand()], i * 2)
     sg.setAttribute('iPuff', new THREE.InstancedBufferAttribute(sp, 2))
     sg.instanceCount = 14
     const sm = new THREE.ShaderMaterial({
       name: 'tw-smoke', uniforms: Object.assign({}, G, this.fireU),
-      vertexShader: lib + SMOKE_VERT, fragmentShader: lib + SMOKE_FRAG,
+      vertexShader: TW_VERT + lib + SMOKE_VERT, fragmentShader: lib + SMOKE_FRAG,
       depthWrite: false, transparent: true,
     })
     this.add(sg, sm, 'smoke').renderOrder = 12
@@ -345,15 +348,12 @@ export class Life {
 
   /** fire and fireflies follow the light: lit from dusk until morning */
   update(timeOfDay: number, camera: THREE.PerspectiveCamera, pxHeight: number): void {
-    const night = timeOfDay < 0.27 || timeOfDay > 0.74
-    const k = night ? 1 : 0
-    const on = this.fireU.uFireOn.value
-    this.fireU.uFireOn.value = on + (k - on) * 0.03
+    // absolute in time of day: lit from dusk until morning, no accumulated easing
+    this.fireU.uFireOn.value = Math.max(1 - smooth(0.24, 0.29, timeOfDay), smooth(0.72, 0.77, timeOfDay))
     const t = G.uTime.value
     const flicker = 0.75 + 0.15 * Math.sin(t * 13.1) + 0.1 * Math.sin(t * 23.7 + 1.3) + 0.08 * Math.sin(t * 7.3)
     G.uFireI.value = this.fireU.uFireOn.value * flicker * 9
-    const dusk = timeOfDay > 0.76 || timeOfDay < 0.22 ? 1 : 0
-    this.flyU.uFlyOn.value += (dusk - this.flyU.uFlyOn.value) * 0.02
+    this.flyU.uFlyOn.value = Math.max(1 - smooth(0.19, 0.24, timeOfDay), smooth(0.75, 0.8, timeOfDay))
     this.flyU.uPx.value = pxHeight / Math.tan((camera.fov * Math.PI) / 360)
   }
 

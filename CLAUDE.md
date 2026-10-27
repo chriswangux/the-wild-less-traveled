@@ -43,16 +43,69 @@ Top-level dirs:
 - `deploy.manifest.json` — standalone-deploy marker
 - `.chrisos.json` — port config (`{"ports":{"vite":5242}}`)
 
-### 3D Landing (`src/main.ts`)
-Single canvas + secondary 2D canvas overlay. Pipeline: `SceneManager` → `PostProcessing` (HDR-aware tone-mapping pass after bloom) → `Scene2D` (DOM-canvas, day/night-aware), `Overlay`, `Controls`.
+### 3D Landing (`src/main.ts`) — procedural world + live looks
 
-- `src/scene/` — `SceneManager`, `Camera`, `Atmosphere`, `DayNightCycle`, `Sky`, `Mountains`, `Terrain`, `Forest`, `Water`, `Wildlife`
-- `src/scene2d/Scene2D.ts` — 2D overlay
-- `src/postprocessing/` — `PostProcessing.ts` (EffectComposer), `ColorGradePass`, `FirewatchFogPass`, `ToneMapPass`
-- `src/shaders/` — GLSL pairs: `clouds`, `mountain`, `sky`, `stars`, `terrain`, `tree`, `water`, plus `colorgrade.frag`, `fog.frag`, `tonemap.frag`, `glsl.d.ts`, `lib/`
-- `src/ui/` — `Overlay.ts`, `Controls.ts` (DOM-based UI)
-- `src/utils/` — `math.ts`, `noise.ts`
-- `src/config.ts`, `src/style.css`
+Rebuilt 2026-10-27 (the old `SceneManager`/`EffectComposer` landing is archived in
+`_iterations/2026-10-26-legacy-landing/`). One generated world is drawn by one engine, then
+re-interpreted by one of seven **looks** that swap live with a dissolve.
+
+- `src/world/` — the land, generated from a seed: `Heightfield` (4096 m, lake at the origin, hero
+  peak ≈ (180, −1300); hydraulic erosion + eco maps baked off-thread in `bake/terrain.worker.ts`),
+  `Terrain` (layered rock strata / scree / meadow / forest litter / snow / shore, `setPass` for
+  depth & shadow passes), `Ground` (grass), `Forest` + `TreeGen` (generated conifers and birches,
+  impostors beyond `treeNear`), `Life` (a flock, deer, fireflies, the campfire whose light reaches every material), `rng.ts`.
+- `src/render/` — `Engine` (frame orchestrator: internal-res HDR target → `Composite` (Hillaire sky LUT,
+  stars and moon, cloud deck, the lake as an analytic plane with a planar mirror, aerial perspective,
+  valley fog) → `Post` (the look) → canvas; dissolve between looks via `prevFinal`
+  → `prevRT`), `sky.ts` (sun/moon, physically based sky, `exposureFor` auto-exposure with partial
+  night adaptation), `Shadows`, `CinematicCamera` (authored drift over the south slope + pointer
+  parallax; `free` mode = OrbitControls), `tiers.ts` (Low/Medium/High/Ultra + `Governor`, which only
+  ever steps down), `World`, `globals.ts`.
+- `src/look/` — `looks.ts` (the 7 looks: GLSL post body, per-look params, air/fog multipliers, pass
+  flags, cost), `Picker.ts` (right-edge look picker with posters + theme), `design.ts` (Cmd+Shift+D
+  controller: base sections + per-look params).
+- `src/vendor/shader-library/` — **vendored** copy of `_OS/lib/shader-library/` (noise, lighting,
+  terrain, water, vegetation, post, stylize). Never edit it here: edit the library, then
+  `npm run sync:shaders` (`-- --check` exits 1 on drift). Each file is stamped with origin, version
+  and hash; see `VENDORED.md`.
+- `src/scene/DayNightCycle.ts` (time of day, 0 = midnight, 0.25 sunrise, 0.5 noon, 0.75 sunset),
+  `src/scene2d/Scene2D.ts` (the 2D view, `V`), `src/ui/` (`Overlay`, `Controls` panel), `src/utils/`.
+- Fallbacks: WebGL context loss is handled in `main.ts`; without WebGL2 the poster veil
+  (`public/looks/<id>.webp`) stays up. `prefers-reduced-motion` freezes the camera drift.
+
+**The seven looks** (keys `1`–`7`, `[`/`]` to step, `?look=<id>`):
+
+| # | id | Name | Idea |
+|---|---|---|---|
+| 1 | `naturalist` | Naturalist | Physically lit sky, aerial perspective, mirror lake, AgX |
+| 2 | `firewatch` | Lookout | Poster flats: posterised luma, plum→ember print palette |
+| 3 | `pyrograph` | Pyrograph | Burned into birch: scorch shading, hot-tip edges, wood grain |
+| 4 | `sumi` | Sumi | Ink and wash on rice paper, diluted with distance |
+| 5 | `benday` | Ben-Day | Four-plate halftone, slipped register, keyline |
+| 6 | `fieldguide` | Field Guide | Watercolour plate, pooled pigment, graphite underdrawing |
+| 7 | `topo` | Survey | Moonlit contour sheet, 10 m isolines, lake soundings |
+
+Add a look by adding an entry to `LOOKS` in `looks.ts` (Post auto-declares its param uniforms and
+the design controller picks them up), then `npm run posters`.
+
+**Keyboard:** `1`–`7` look · `[` `]` prev/next look · `Shift+1`–`6` time presets · `C` controls ·
+`Space` pause time · `R` regenerate · `V` 2D/3D · `Cmd+Shift+D` design controller.
+
+**Agent API — `window.__twlt`:** `looks()`, `look`, `setLook(id, instant?)`, `time`, `setTime(t)`,
+`setPaused(b)`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
+fps, p50, calls, triangles, geometries/textures/programs, bakeMs…), `regenerate()`, `setView()`,
+`ready()`, `engine`.
+
+**QA tools** (`tools/`, all via one headless Chrome from `_OS/lib/headless-chrome/`, dev server on 5242):
+
+| Command | What it does |
+|---|---|
+| `npm run verify` | every look × dark (dawn, noon, sunset, night) + light sunset → `_design-reviews/after/`; non-blank luma check, 90-frame perf, 20-swap leak check → `verify.json`; prints `VERIFY PASS`/`FAIL` |
+| `npm run posters` | per-look poster at its best hour → `public/looks/<id>.webp` (picker + no-WebGL veil) |
+| `node tools/closeups.mjs` | terrain / trees / water / sky close-ups per look → `_design-reviews/closeups/` |
+| `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
+
+Review page: `_design-reviews/2026-10-27-twlt-looks.html`.
 
 ### Pyrography Gallery (`src/wood/`)
 - `main.ts` — orchestrator, renders HTML, init modules
@@ -84,6 +137,9 @@ Scripts (`package.json`):
 | `npm run dev` | `vite` |
 | `npm run build` | `tsc && vite build` |
 | `npm run preview` | `vite preview` |
+| `npm run sync:shaders` | vendor `_OS/lib/shader-library/` → `src/vendor/shader-library/` (`-- --check` for drift) |
+| `npm run verify` | look QA: screenshots, perf, leak check (dev server must be up) |
+| `npm run posters` | regenerate `public/looks/*.webp` |
 
 ## Ports
 
@@ -96,14 +152,17 @@ Scripts (`package.json`):
 
 ## Data Schemas
 
-No `data/` directory, no localStorage persistence beyond a single theme key:
-- **`localStorage['twlt-theme']`** — `'dark' | 'light' | 'system'` (`src/wood/main.ts:18-26`).
+No `data/` directory. localStorage only:
+- **`twlt-theme`** — `'dark' | 'light' | 'system'`, shared by the gallery (`src/wood/main.ts`) and the landing picker (`src/look/Picker.ts`).
+- **`twlt-look`** — the landing's look id (`src/look/Picker.ts`).
+- **`twlt-design-params`** — the landing's Cmd+Shift+D values (`src/look/design.ts`).
+- **`twlt-design-config`** — the gallery's design panel (`src/wood/`).
 
 No sqlite, no Electron userData, no server-side state.
 
 ## API / Tool Surface
 
-No external interface — UI only. No HTTP server, no MCP, no Electron IPC, no WebSocket.
+No HTTP server, MCP, IPC or WebSocket. The landing exposes `window.__twlt` (see 3D Landing) so agents and the QA tools can drive looks, time, quality and the camera.
 
 ## Cross-Project References
 
@@ -111,8 +170,9 @@ No external interface — UI only. No HTTP server, no MCP, no Electron IPC, no W
 |---|---|---|---|
 | synced-with | `chriswangux/the-wild-less-traveled` (GitHub) | Standalone repo mirror via `git subtree push --prefix=TheWildLessTraveled twlt main` | Vercel deploys from this standalone repo |
 | deployed-through | Vercel project `the-wild-less-traveled` | Standalone Vercel project — NOT routed through `_deploy/chrisos` | Domain `thewildlesstraveled.com` |
-
-No imports from `_OS/lib/*`. No other ChrisOS project depends on this one.
+| depends-on | `_OS/lib/shader-library/` | Shared GLSL library, **vendored** | Copied into `src/vendor/shader-library/` by `npm run sync:shaders` (standalone Vercel builds cannot reach `../_OS`). TWLT is its first consumer. |
+| depends-on | `_OS/lib/headless-chrome/` | QA screenshots | `tools/lib.mjs` launches the one browser `verify`/`posters`/`closeups`/`shot` use. |
+| depends-on | `ChrisWangDesign/_iterations/briefs/2026-10-26-twlt-opus-brief.md` | The rebuild brief | Requirements for the procedural world, looks, quality tiers and QA. |
 
 ## Design Language
 
@@ -154,7 +214,11 @@ Both pushes should happen whenever saving or shipping TWLT work.
 
 ## Gotchas
 
-- Default theme: light (`src/wood/main.ts:18`).
+- Default theme: light on `/wood/` (`src/wood/main.ts:18`), dark on `/` (`src/look/Picker.ts`).
+- Never edit `src/vendor/shader-library/` — `sync:shaders -- --check` will flag it and the next sync refuses to overwrite.
+- Vertex shaders that include `twLighting`/`globals` must prepend `TW_VERT` (`#define TW_VERTEX`), or fragment-only helpers fail to compile there.
+- `three` counts a render target's texture only once it is first rendered to: the dissolve's hold target (`prevRT`) appears after the first animated look swap, so leak checks must warm up with one.
+- Close-range snow breakup uses rotated two-octave noise: thresholding plain value noise exposes its lattice as square patches.
 - DepthTexture constructor requires `(width, height)` args in Three.js r170+.
 - Touch event listeners need explicit `as TouchEvent` cast for `getTimeFromEvent`.
 - Vite uses `appType: 'mpa'` with `strictPort: true` — port 5242 must be free or dev server fails.

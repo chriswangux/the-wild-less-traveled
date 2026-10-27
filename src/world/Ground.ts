@@ -9,11 +9,12 @@
  *   logs   fallen trunks with bark, moss on top, sawn ring ends
  */
 import * as THREE from 'three'
+import { rng } from './rng'
 import { compose } from '../vendor/shader-library/core'
 import { slWind } from '../vendor/shader-library/vegetation/wind'
 import { slValue } from '../vendor/shader-library/noise/value'
 import { slHash } from '../vendor/shader-library/noise/hash'
-import { G, twUniforms, twLighting, twClouds, twField, twClip } from '../render/globals'
+import { G, twUniforms, twLighting, twClouds, twField, twClip, TW_VERT } from '../render/globals'
 import type { Heightfield } from './Heightfield'
 
 const GRASS_VERT = /* glsl */ `
@@ -265,7 +266,8 @@ export class Ground {
     blade.setIndex(bi)
     const n = opts.grassGrid * opts.grassGrid
     const seeds = new Float32Array(n)
-    for (let i = 0; i < n; i++) seeds[i] = Math.random()
+    const rand = rng(1.618)
+    for (let i = 0; i < n; i++) seeds[i] = rand()
     blade.setAttribute('iSeed', new THREE.InstancedBufferAttribute(seeds, 1))
     blade.instanceCount = n
     this.grassBlades = n
@@ -276,7 +278,7 @@ export class Ground {
     const grassMat = new THREE.ShaderMaterial({
       name: 'tw-grass',
       uniforms: Object.assign({}, G, this.grassU),
-      vertexShader: glib + GRASS_VERT,
+      vertexShader: TW_VERT + glib + GRASS_VERT,
       fragmentShader: glib + GRASS_FRAG,
       side: THREE.DoubleSide,
       defines: { TW_TAPS: 4 },
@@ -307,7 +309,7 @@ export class Ground {
       const mat = new THREE.ShaderMaterial({
         name: `tw-${name}`,
         uniforms: Object.assign({}, G, own),
-        vertexShader: plib + PROP_VERT,
+        vertexShader: TW_VERT + plib + PROP_VERT,
         fragmentShader: plib + PROP_FRAG,
         side: kind === 1 ? THREE.DoubleSide : THREE.FrontSide,
         alphaToCoverage: kind === 1 && opts.msaa,
@@ -318,7 +320,7 @@ export class Ground {
       this.group.add(m)
       this.disposables.push(g, mat, geo)
       if (castShadow) {
-        const dm = new THREE.ShaderMaterial({ uniforms: Object.assign({}, G, own), vertexShader: plib + PROP_VERT, fragmentShader: PROP_DEPTH_FRAG, colorWrite: false })
+        const dm = new THREE.ShaderMaterial({ uniforms: Object.assign({}, G, own), vertexShader: TW_VERT + plib + PROP_VERT, fragmentShader: PROP_DEPTH_FRAG, colorWrite: false })
         const sm = new THREE.Mesh(g, dm)
         sm.frustumCulled = false
         this.shadowGroup.add(sm)
