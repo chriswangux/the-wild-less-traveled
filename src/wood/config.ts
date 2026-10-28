@@ -27,7 +27,7 @@ export const DEFAULTS = {
   rowGap: 16, // vh between hung pieces
   // Light & atmosphere
   lamp: 1, // picture-light intensity
-  grainLines: 1, // woodgrain contrast in the wall shader
+  grain: 0.5, // wall woodgrain amount (1 = the original contrast; quieter so the work leads)
   smoke: 1,
   embers: 1,
   vignette: 1,
@@ -76,7 +76,7 @@ const SECTIONS = [
     title: 'Light & atmosphere',
     controls: [
       sl('lamp', 'Picture light', 0, 1.6, 0.05),
-      sl('grainLines', 'Wall grain', 0, 2, 0.05),
+      sl('grain', 'Grain', 0, 1.5, 0.05),
       sl('smoke', 'Smoke', 0, 2, 0.05),
       sl('embers', 'Embers', 0, 2, 0.05),
       sl('vignette', 'Vignette', 0, 2, 0.05),

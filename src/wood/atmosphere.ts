@@ -42,18 +42,23 @@ void main(){
   vec2 d = (v - uLampPos) * vec2(aspect, 1.55);
   float pool = exp(-dot(d, d) * 2.4) * uWarm * (1. - uDim * .75);
 
+  // uGrain is the one "Grain" amount (1 = the original, contrasty wall; default .5). The latewood
+  // lines and fibre scale with it; the broad figure only partly, so a quiet wall still reads as wood.
+  float fig = .3 + .7 * uGrain;
   // basswood wall (light)
   vec3 lw = vec3(.953, .929, .890);
-  lw = mix(lw, vec3(.925, .885, .826), figure * .55);
+  lw = mix(lw, vec3(.925, .885, .826), figure * .55 * fig);
   lw = mix(lw, vec3(.78, .675, .54), late * .13 * uGrain);
   lw -= fibre * .018 * uGrain;
   lw += vec3(.045, .03, .008) * pool * uLamp;
-  // charred walnut wall (dark): lamp rakes the grain out of the dark
+  // charred walnut wall (dark): lamp rakes the grain out of the dark. Tuned on its own: char reads
+  // louder than basswood at the same amount, so its lines sit a little lower under the default.
   vec3 dw = vec3(.082, .066, .054);
-  dw = mix(dw, vec3(.105, .082, .064), figure * .7);
+  dw = mix(dw, vec3(.105, .082, .064), figure * .7 * fig);
   float rake = .55 + pool * 1.6 * uLamp;
-  dw = mix(dw, vec3(.19, .13, .085), late * .3 * uGrain * rake);
-  dw += fibre * .012 * uGrain * rake;
+  float gd = uGrain * mix(.8, 1., clamp(uGrain, 0., 1.));
+  dw = mix(dw, vec3(.19, .13, .085), late * .3 * gd * rake);
+  dw += fibre * .012 * gd * rake;
   dw += vec3(.11, .062, .028) * pool * uLamp;
   vec3 col = mix(lw, dw, uDark);
 
@@ -221,7 +226,7 @@ export function initAtmosphere(canvas: HTMLCanvasElement): Atmosphere {
     gl!.uniform1f(u.warm, warm.value)
     gl!.uniform1f(u.dim, state.dim)
     gl!.uniform1f(u.lampI, p.lamp)
-    gl!.uniform1f(u.grain, p.grainLines)
+    gl!.uniform1f(u.grain, p.grain)
     gl!.uniform1f(u.smoke, p.smoke)
     gl!.uniform1f(u.embers, p.embers)
     gl!.uniform1f(u.vig, p.vignette)
