@@ -27,6 +27,8 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         wood: resolve(__dirname, 'wood/index.html'),
+        // wood v1: the pre-2026-10-28 gallery, frozen at /wood/v1/ for comparison (sources in src/wood-v1/)
+        woodV1: resolve(__dirname, 'wood/v1/index.html'),
         app: resolve(__dirname, 'app/index.html'),
         privacy: resolve(__dirname, 'app/privacy/index.html'),
         // v1 · Opus 4.6: the archived spring-2026 landing, served at /v1/ (copy of _iterations/2026-10-26-legacy-landing/)
