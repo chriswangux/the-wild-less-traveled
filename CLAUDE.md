@@ -9,7 +9,7 @@ Chris's pyrography art showcase — "Reverence for Wood." Brand website at thewi
 - **Three.js** (r170) + TypeScript + Vite (3D landing page)
 - **GLSL shaders** via `vite-plugin-glsl`
 - No React, no Tailwind — pure Three.js + DOM overlays
-- `/wood/` — pyrography gallery (pure TS + CSS, no Three.js)
+- `/wood/` — pyrography gallery, "The Burning Room" (pure TS + CSS + one raw-WebGL1 wall shader, no Three.js); the pre-2026-10-28 gallery is frozen at `/wood/v1/`
 
 **Dependencies** (`package.json`):
 
@@ -28,7 +28,8 @@ Vite MPA with four HTML entry points (`vite.config.ts:24-31`):
 | Entry | URL | Script | Role |
 |---|---|---|---|
 | `index.html` | `/` | `src/main.ts` | 3D procedural landscape (Three.js) |
-| `wood/index.html` | `/wood/` | `src/wood/main.ts` | Pyrography gallery (DOM + canvas) |
+| `wood/index.html` | `/wood/` | `src/wood/main.ts` | Pyrography gallery (DOM + canvas + WebGL1 wall) |
+| `wood/v1/index.html` | `/wood/v1/` | `src/wood-v1/main.ts` | Frozen archive of the old gallery, for comparison. Never develop it. |
 | `app/index.html` | `/app/` | inline | iOS app marketing page |
 | `app/privacy/index.html` | `/app/privacy/` | inline | Privacy policy |
 
@@ -537,21 +538,41 @@ over "LESS TRAVELED", the W climbs out of the cap line as a peak, and a snowline
 - **Known weak spots:** edge contrast dips (p5 ≈2.7–3.4) where white topo contour lines and Ben-Day
   dots cross the letters in day light. Medians are ≥4.4 everywhere.
 
-### Pyrography Gallery (`src/wood/`)
-- `main.ts` — orchestrator, renders HTML, init modules
-- `gallery.ts` — scroll-driven 3D perspective reveal + hover tilt + dampened scroll
-- `cursor.ts` — custom fire orb cursor with ember particles
-- `design-panel.ts` — Cmd+Shift+D design controls (layout, gap, perspective, damping, etc.)
-- `motion.ts` — scroll reveals, parallax, nav state
-- `woodgrain.ts` — procedural canvas wood grain background
-- `style.css` — full design system, two layout modes (staggered + grid)
-- `wood/index.html` — gallery entry point
-- `wood/images/` — pyrography photographs
+### Pyrography Gallery (`src/wood/`) — "The Burning Room" (Opus 5.5, 2026-10-28)
+
+A candlelit museum of burned wood. Each piece hangs in its own pool of picture light under a brass
+picture lamp, on a living wall of basswood (light) or charred walnut (dark). Each piece burns in from
+its blurred placeholder behind an ember front, the way a pyrography pen draws it. The review, with
+before/after stills, video and a critique log, is in `_design-reviews/2026-10-28-wood-opus.html`.
+
+| File | Role |
+|---|---|
+| `main.ts` | Orchestrator: renders the page from `data.ts`, runs the entrance, exposes `window.__wood` |
+| `data.ts` | All copy, **verbatim**, and slugs (= deep links). Never reword. |
+| `images.generated.json` | Manifest written by `tools/wood-images.mjs` (sizes, LQIP data URIs, original) |
+| `atmosphere.ts` | The wall: one raw-WebGL1 fragment shader (grain, lamp pool leaning to the pointer, hero smoke, dark-only embers). Below CSS resolution, DPR-capped, paused when hidden, a single still under reduced motion; `.no-webgl` CSS poster fallback |
+| `gallery.ts` | The hang: mounted pieces sized from the manifest (no CLS), LQIP → burn-in on first sight (permanent), staggered ↔ grid FLIP |
+| `burn.ts` | Burn-in canvas: a low-res noise threshold front, a scorch ahead of it and an ember line on it; hands off to the `<img>` invisibly |
+| `textburn.ts` | Words burned in by a travelling ember front (CSS masks, `--x` per word); reversible |
+| `viewer.ts` | The viewing room (lightbox): FLIP lift from the wall, one retargetable progress value, ←/→, Z detail, L loupe, +/−/0 zoom, wheel/pinch/double-tap/drag, swipe, layered Esc (loupe → fit → close), deep links `/wood/#<slug>`, browser Back closes |
+| `scroll.ts` | One smoothed scroll value (hero handoff, nav glass, parallax, lamp travel, rings) + IntersectionObserver reveals that rewind below the fold |
+| `rings.ts` | The Craft illustration: a log cross-section whose rings are drawn as you scroll (seeded SVG) |
+| `cursor.ts` | The pen tip (fine pointers only): brass nib, cooling scorch trail, resting smoke; verbs come from `[data-cursor]` (View, Zoom, Fit, Close) |
+| `config.ts` | ⌘⇧D params and sections (Hang, Light & atmosphere, Motion, Pen tip, Loupe) |
+| `theme.ts` | Light/Dark/System on `twlt-theme`, light by default; `is-theming` for 700ms during the swap |
+| `ease.ts`, `loop.ts` | Named cubic-bezier eases, retargetable tweens, a critically damped follower; one rAF for the page that stops while hidden |
+| `vendor/design-controller.js` | Vendored `_OS/lib/design-controller` vanilla build (the standalone Vercel build cannot reach `../_OS`) |
+| `style.css` | All styling and tokens, with light and dark tuned independently |
+
+- `wood/index.html` is the entry, with a pre-paint theme script. `wood/images/` holds the originals; never modify them.
+- **Web images:** run `node tools/wood-images.mjs` after adding or changing a photo. It writes `public/wood/images/web/<slug>-<w>.webp` (capped at native width) and the manifest. A new piece also needs an entry in `data.ts`.
+- `Guardian.jpeg` and `wildlife-trio.png` are in `wood/images/` but unpublished: they have no title or details. Never invent them.
+- **Archive:** `/wood/v1/` = `wood/v1/index.html` + `src/wood-v1/*` (a frozen copy of the old gallery). It still reads `twlt-design-config`'s v1 keys, which `config.ts` keeps.
 
 ### Gallery Layout Modes
-- **Staggered**: one piece at a time, alternating left/right, info beside card
-- **Grid**: 2-column masonry with offset right column, info below cards
-- Toggle via nav button or design panel (Cmd+Shift+D)
+- **Staggered**: one piece per row, alternating left/right, with a placard beside it
+- **Grid**: a salon hang of two columns, with placards below
+- Toggle via the nav, ⌘⇧D (Hang → Layout) or `__wood.setLayout()`; the switch FLIPs, anchored on the piece at the viewport centre
 
 ## Run / Quick Start
 
@@ -583,16 +604,25 @@ Scripts (`package.json`):
 ## Data Schemas
 
 No `data/` directory. localStorage only:
-- **`twlt-theme`** — `'dark' | 'light' | 'system'`, shared by the gallery (`src/wood/main.ts`) and the landing picker (`src/look/Picker.ts`).
+- **`twlt-theme`** — `'dark' | 'light' | 'system'`, shared by the gallery (`src/wood/theme.ts`, plus the pre-paint script in `wood/index.html`) and the landing picker (`src/look/Picker.ts`).
 - **`twlt-look`** — the landing's look id (`src/look/Picker.ts`).
 - **`twlt-design-params`** — the landing's Cmd+Shift+D values (`src/look/design.ts`).
-- **`twlt-design-config`** — the gallery's design panel (`src/wood/`).
+- **`twlt-design-config`** — the gallery's ⌘⇧D values (`src/wood/config.ts`, `schema: 2`). v1's flat keys are kept beside the new ones so `/wood/v1/` still reads them.
 
 No sqlite, no Electron userData, no server-side state.
 
 ## API / Tool Surface
 
 No HTTP server, MCP, IPC or WebSocket. The landing exposes `window.__twlt` (see 3D Landing) so agents and the QA tools can drive looks, time, quality and the camera.
+
+The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
+- `pieces()` → `[{ n, slug, title, medium, dimensions, pixels, link }]`
+- `open(slug)`, `close()`, `next()`, `prev()`, `zoom(z)`, `loupe(on?)`
+- `layout()`, `setLayout('staggered' | 'grid')`
+- `theme()`, `setTheme('light' | 'dark' | 'system')`
+- `params()`, `defaults()`, `set(key, value)`, `panel(open?)`
+- `skipEntrance()`, `burnAll()`
+- `state()` → `{ viewer: { open, slug, zoom, loupe, progress }, layout, theme, resolvedTheme, entranceDone, webgl, reducedMotion, scrollY, burnt[] }`
 
 ## Cross-Project References
 
@@ -607,7 +637,7 @@ No HTTP server, MCP, IPC or WebSocket. The landing exposes `window.__twlt` (see 
 
 ## Design Language
 
-Custom Zenith-aligned palette with `--bg`, `--bg-surface`, `--text-primary`, `--accent`, `--burnt`, `--glass-bg` CSS variables — dark default + `[data-mode="light"]` override (`src/wood/style.css:1-44`). Body font: `'Cormorant Garamond', Georgia, serif`. Headings on `/app/` use `Inter` with its own dark/light token set.
+Gallery (`src/wood/style.css`): a basswood + brass light palette and a char + ember dark palette, tuned independently (tokens include `--mat`, `--brass-1/2/hi`, `--ember`, `--hot`, `--char`, `--pool`/`--pool-a`, `--shadow`, `--viewer-bg`). Type: `Cormorant Garamond` for display and body, `Instrument Sans` for labels (it replaced JetBrains Mono on 2026-10-28). The v1 palette lives on in `src/wood-v1/style.css`. The spec's "Revision · 2026-10-28" section records this change. Headings on `/app/` use `Inter` with its own dark/light token set.
 
 Visual design spec: `_designCenter/style-specs/wood.html` — standalone HTML spec covering philosophy, colors, typography, motion, cursor, layout, effects, config. Source of truth for the gallery's visual design. Open via `file:///Users/chriswang/ChrisOS/_designCenter/style-specs/wood.html`.
 
@@ -645,7 +675,9 @@ Both pushes should happen whenever saving or shipping TWLT work.
 
 ## Gotchas
 
-- Default theme: light on `/wood/` (`src/wood/main.ts:18`), dark on `/` (`src/look/Picker.ts`).
+- Default theme: light on `/wood/` (`src/wood/theme.ts`), dark on `/` (`src/look/Picker.ts`).
+- `/wood/`: `main { overflow-x: clip }` is load-bearing. Without it the picture-light pools widen the phone layout viewport to ~433px and clip the nav.
+- `/wood/`: screencasts lag theme swaps by ~1s under recording load; check computed colours before "fixing" a slow transition.
 - Never edit `src/vendor/shader-library/` — `sync:shaders -- --check` will flag it and the next sync refuses to overwrite.
 - Vertex shaders that include `twLighting`/`globals` must prepend `TW_VERT` (`#define TW_VERTEX`), or fragment-only helpers fail to compile there.
 - `three` counts a render target's texture only once it is first rendered to: the dissolve's hold target (`prevRT`) appears after the first animated look swap, so leak checks must warm up with one.

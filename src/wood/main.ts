@@ -1,384 +1,231 @@
-/**
- * Wood — Pyrography Art Showcase
- * Orchestrator: renders all HTML sections, initializes modules.
- */
+// Reverence for Wood — "The Burning Room".
+// A candlelit room of burned wood: each piece hangs in its own pool of light on a living wall of
+// basswood (light) or charred walnut (dark), and burns in from its placeholder the way a pen tip
+// draws it. This file renders the page from data.ts, runs the entrance, and exposes window.__wood.
+import './style.css'
+import { COPY, WORKS } from './data'
+import { initConfig, params, setParam, onParam, DEFAULTS, type Params } from './config'
+import { initTheme, setTheme, themeMode, resolveTheme, type ThemeMode } from './theme'
+import { initAtmosphere } from './atmosphere'
+import { initPen } from './cursor'
+import { galleryHTML, initGallery } from './gallery'
+import { viewerHTML, initViewer } from './viewer'
+import { initScroll } from './scroll'
+import { splitBurn } from './textburn'
+import { buildRings } from './rings'
+import { onTick } from './loop'
+import { clamp, prefersReducedMotion } from './ease'
 
-import './style.css';
-import { initWoodgrain } from './woodgrain';
-import { initScrollReveals, initParallax, initNavScroll } from './motion';
-import { initGallery } from './gallery';
-import { initDesignPanel, getConfig, type LayoutMode } from './design-panel';
-import { initCursor } from './cursor';
-
-// ─── Theme ───
-
-type Mode = 'dark' | 'light' | 'system';
-
-function getPreferredMode(): Mode {
-  return (localStorage.getItem('twlt-theme') as Mode) || 'light';
+const ICON = {
+  staggered: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="6.5" rx="1"/><rect x="8.5" y="11" width="9" height="6.5" rx="1"/></svg>',
+  grid: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="6.5" height="6.5" rx="1"/><rect x="11" y="2.5" width="6.5" height="6.5" rx="1"/><rect x="2.5" y="11" width="6.5" height="6.5" rx="1"/><rect x="11" y="11" width="6.5" height="6.5" rx="1"/></svg>',
+  light: '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v1.8M10 16v1.8M2.2 10h1.8M16 10h1.8M4.5 4.5l1.3 1.3M14.2 14.2l1.3 1.3M4.5 15.5l1.3-1.3M14.2 5.8l1.3-1.3"/></svg>',
+  dark: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.4 12.6A6.8 6.8 0 0 1 7.4 3.6a6.8 6.8 0 1 0 9 9z"/></svg>',
+  system: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.4"/><path d="M7 17h6M10 13.5V17"/></svg>',
 }
 
-function applyMode(mode: Mode): void {
-  const resolved = mode === 'system'
-    ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
-    : mode;
-  document.documentElement.setAttribute('data-mode', resolved);
-  localStorage.setItem('twlt-theme', mode);
-}
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
-function cycleMode(): void {
-  const order: Mode[] = ['dark', 'light', 'system'];
-  const current = getPreferredMode();
-  const next = order[(order.indexOf(current) + 1) % order.length];
-  applyMode(next);
-  updateThemeIcon(next);
-  // Re-render woodgrain for correct palette
-  initWoodgrain();
-}
-
-function updateThemeIcon(mode: Mode): void {
-  const btn = document.querySelector('.nav__theme-toggle');
-  if (!btn) return;
-  const icons: Record<Mode, string> = {
-    dark: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`,
-    light: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>`,
-    system: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>`,
-  };
-  btn.innerHTML = icons[mode];
-}
-
-// ─── Placeholder works ───
-
-interface Work {
-  title: string;
-  medium: string;
-  dimensions: string;
-  image?: string;
-}
-
-const WORKS: Work[] = [
-  { title: 'To Wild', medium: 'Basswood panel', dimensions: '10 x 14 in', image: '/wood/images/To-Wild.jpeg' },
-  { title: 'Walk in the Woods', medium: 'Basswood panel', dimensions: '10 x 14 in', image: '/wood/images/walk-in-the-woods.jpeg' },
-  { title: 'The Raven', medium: 'Live-edge slab', dimensions: '12 x 8 in', image: '/wood/images/raven.jpeg' },
-  { title: 'The Drummer', medium: 'Birch panel', dimensions: '8 x 12 in', image: '/wood/images/drummer.jpeg' },
-  { title: 'Bush Pilot', medium: 'Birch panel', dimensions: '8 x 12 in', image: '/wood/images/IMG_7487.jpg_202603281459.jpeg' },
-];
-
-// ─── Render ───
-
-function render(): void {
-  const app = document.getElementById('app');
-  if (!app) return;
-
+function render(app: HTMLElement) {
+  const head = (id: string, label: string) =>
+    `<header class="sec-head rv"><h2 class="sec-head__label" id="${id}-h">${esc(label)}</h2><span class="sec-head__rule" aria-hidden="true"></span></header>`
   app.innerHTML = `
-    <!-- Nav -->
-    <nav class="nav">
-      <a href="/wood/" class="nav__brand">The Wild Less Traveled</a>
-      <div class="nav__links">
-        <a href="/" class="nav__link">Home</a>
-        <button class="nav__view-toggle" aria-label="Toggle view">
-          <svg class="nav__view-icon nav__view-icon--staggered" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2">
-            <rect x="1" y="1" width="16" height="6" rx="1"/><rect x="1" y="11" width="16" height="6" rx="1"/>
-          </svg>
-          <svg class="nav__view-icon nav__view-icon--grid" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.2">
-            <rect x="1" y="1" width="7" height="7" rx="1"/><rect x="10" y="1" width="7" height="7" rx="1"/><rect x="1" y="10" width="7" height="7" rx="1"/><rect x="10" y="10" width="7" height="7" rx="1"/>
-          </svg>
-        </button>
-        <button class="nav__theme-toggle" aria-label="Toggle theme"></button>
+  <a class="skip" href="#works">Skip to the works</a>
+  <header class="nav">
+    <a class="nav__brand" href="/wood/">${esc(COPY.brand)}</a>
+    <div class="nav__right">
+      <a class="nav__link" href="/">${COPY.home}</a>
+      <div class="seg" role="group" aria-label="Layout">
+        <button type="button" data-layout-set="staggered" aria-label="Staggered layout" title="Staggered">${ICON.staggered}</button>
+        <button type="button" data-layout-set="grid" aria-label="Grid layout" title="Grid">${ICON.grid}</button>
       </div>
-    </nav>
-
-    <!-- Hero -->
-    <section class="hero">
-      <h1 class="hero__title">Reverence for Wood</h1>
-      <p class="hero__subtitle">Pyrography by Chris Wang</p>
-      <div class="hero__rule"></div>
-      <p class="hero__tagline">Burning stories into wood, one line at a time</p>
-      <div class="hero__scroll">
-        <span class="hero__scroll-text">Scroll</span>
-        <div class="hero__scroll-line"></div>
-      </div>
-    </section>
-
-    <!-- Gallery -->
-    <section class="section">
-      <p class="section__label reveal">Selected Works</p>
-      <div class="gallery">
-        ${WORKS.map((work, i) => `
-          <div class="gallery-piece" data-index="${i}">
-            <article class="gallery-card">
-              ${work.image
-                ? `<img class="gallery-card__image" src="${work.image}" alt="${work.title}" loading="lazy" />`
-                : `<canvas class="gallery-card__woodgrain" aria-hidden="true"></canvas>`
-              }
-              <div class="gallery-card__inner">
-                <h3 style="font-family:'Cormorant Garamond',Georgia,serif;font-weight:400;font-size:22px;color:var(--text-primary);margin-bottom:4px">${work.title}</h3>
-                <p style="font-family:'JetBrains Mono',monospace;font-weight:300;font-size:11px;color:var(--text-muted);letter-spacing:0.06em">${work.medium} &middot; ${work.dimensions}</p>
-              </div>
-            </article>
-            <div class="gallery-piece__info">
-              <p class="gallery-piece__number gallery-piece__stagger">${String(i + 1).padStart(2, '0')}</p>
-              <h3 class="gallery-piece__title gallery-piece__stagger">${work.title}</h3>
-              <p class="gallery-piece__medium gallery-piece__stagger">${work.medium}</p>
-              <p class="gallery-piece__dims gallery-piece__stagger">${work.dimensions}</p>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    </section>
-
-    <!-- Process -->
-    <section class="section">
-      <p class="section__label reveal">The Craft</p>
-      <div class="process">
-        <div class="process__text reveal delay-1">
-          <p>Pyrography is the art of decorating wood with burn marks. Using a heated metal tip,
-          each line is drawn by hand — controlling temperature, pressure, and speed to create
-          tonal variation from pale gold to deep umber.</p>
-          <p>Unlike paint or ink, every mark is permanent from the moment it touches the surface.
-          There is no undo, no eraser. The wood grain becomes part of the composition, its natural
-          patterns weaving through the design like a collaborator.</p>
-        </div>
-        <div class="reveal delay-2">
-          <p class="process__sidebar-title">Tools &amp; Materials</p>
-          <ul class="process__list">
-            <li>Colwood Detailer woodburning unit</li>
-            <li>Interchangeable wire-nib tips</li>
-            <li>Basswood &amp; birch panels</li>
-            <li>Graphite transfer paper</li>
-            <li>Fine-grit sandpaper (320+)</li>
-            <li>Tung oil finish</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- About -->
-    <section class="section">
-      <p class="section__label reveal">About</p>
-      <div class="about reveal delay-1">
-        <div class="about__text">
-          <p>I came to pyrography through a love of both drawing and woodworking — it sits
-          at the intersection of patience and precision, where every stroke is a small commitment.</p>
-          <p>These pieces explore natural forms — landscapes, botanicals, textures found on
-          trails and in forests. Each one takes between 20 and 60 hours to complete.</p>
-        </div>
-        <p class="about__quote">"The grain remembers what the flame forgets."</p>
-      </div>
-    </section>
-
-    <!-- Footer -->
-    <footer class="site-footer">
-      <p class="site-footer__title">The Wild Less Traveled</p>
-      <p class="site-footer__credit">Directed by Chris Wang<br>Made by Claude Code</p>
-    </footer>
-
-    <!-- Lightbox -->
-    <div class="lightbox" id="lightbox">
-      <div class="lightbox__content">
-        <button class="lightbox__close" aria-label="Close">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
-        </button>
-        <button class="lightbox__nav lightbox__nav--prev" aria-label="Previous">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M15 18l-6-6 6-6"/></svg>
-        </button>
-        <button class="lightbox__nav lightbox__nav--next" aria-label="Next">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 18l6-6-6-6"/></svg>
-        </button>
-        <img class="lightbox__image" src="" alt="" />
-        <div class="lightbox__caption">
-          <p class="lightbox__title"></p>
-          <p class="lightbox__meta"></p>
-        </div>
+      <div class="seg" role="group" aria-label="Theme">
+        <button type="button" data-theme-set="light" aria-label="Light theme" title="Light">${ICON.light}</button>
+        <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark">${ICON.dark}</button>
+        <button type="button" data-theme-set="system" aria-label="System theme" title="System">${ICON.system}</button>
       </div>
     </div>
-  `;
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero__inner">
+        <h1 class="hero__title" id="hero-title">${esc(COPY.title)}</h1>
+        <p class="hero__byline">${esc(COPY.byline)}</p>
+        <span class="hero__rule" aria-hidden="true"><i></i></span>
+        <p class="hero__tagline">${COPY.tagline.split(' ').map((w, i) => `<span style="--i:${i}">${esc(w)}</span>`).join(' ')}</p>
+      </div>
+      <a class="hero__cue" href="#works"><span>${COPY.scroll}</span><i aria-hidden="true"></i></a>
+    </section>
+    <section class="works" id="works" aria-labelledby="works-h">
+      ${head('works', COPY.works)}
+      ${galleryHTML()}
+    </section>
+    <section class="craft" id="craft" aria-labelledby="craft-h">
+      ${head('craft', COPY.craft)}
+      <div class="craft__grid">
+        <figure class="craft__rings rv" aria-hidden="true"></figure>
+        <div class="craft__text">
+          ${COPY.craftBody.map((p, i) => `<p class="rv" style="--i:${i}">${esc(p)}</p>`).join('')}
+          <div class="tools rv" style="--i:2">
+            <h3 class="tools__title">${esc(COPY.tools)}</h3>
+            <ul class="tools__list">${COPY.toolsList.map((t, i) => `<li class="rv" style="--i:${i + 3}">${esc(t)}</li>`).join('')}</ul>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="about" id="about" aria-labelledby="about-h">
+      ${head('about', COPY.about)}
+      <div class="about__text">
+        ${COPY.aboutBody.map((p, i) => `<p class="rv" style="--i:${i}">${esc(p)}</p>`).join('')}
+      </div>
+      <blockquote class="quote"><p class="quote__text">${esc(COPY.quote.replace(/^"/, '\u201C').replace(/"$/, '\u201D'))}</p></blockquote>
+    </section>
+  </main>
+  <footer class="foot">
+    <p class="foot__title">${esc(COPY.footerTitle)}</p>
+    <p class="foot__credit">${COPY.footerCredit.map(esc).join('<br />')}</p>
+  </footer>`
+  document.body.insertAdjacentHTML('beforeend', viewerHTML())
 }
 
-// ─── Init ───
-
-function init(): void {
-  // Apply saved theme
-  const mode = getPreferredMode();
-  applyMode(mode);
-
-  // Render DOM
-  render();
-
-  // Theme toggle
-  updateThemeIcon(mode);
-  document.querySelector('.nav__theme-toggle')?.addEventListener('click', cycleMode);
-
-  // View toggle
-  updateViewIcon(getConfig().layout);
-  document.querySelector('.nav__view-toggle')?.addEventListener('click', () => {
-    const cfg = getConfig();
-    const next: LayoutMode = cfg.layout === 'staggered' ? 'grid' : 'staggered';
-    cfg.layout = next;
-    localStorage.setItem('twlt-design-config', JSON.stringify(cfg));
-    updateViewIcon(next);
-    // Re-apply layout
-    const gallery = document.querySelector('.gallery');
-    if (gallery) {
-      gallery.classList.toggle('gallery--grid', next === 'grid');
-      gallery.classList.toggle('gallery--staggered', next === 'staggered');
-    }
-    document.querySelectorAll<HTMLElement>('.gallery-piece__info').forEach((el) => {
-      el.style.display = cfg.showInfo && next === 'staggered' ? '' : 'none';
-    });
-    initGallery();
-  });
-
-  // Procedural background
-  initWoodgrain();
-
-  // Render mini wood grains in gallery card canvases
-  renderCardGrains();
-
-  // Motion
-  initScrollReveals();
-  initParallax();
-  initNavScroll();
-
-  // Gallery interactions
-  initGallery();
-
-  // Lightbox
-  initLightbox();
-
-  // Custom cursor
-  initCursor();
-
-  // Design panel (Cmd+Shift+D)
-  initDesignPanel(() => {
-    // Re-init gallery when config changes (layout mode, animation params)
-    initGallery();
-  });
+function syncLayoutButtons(l: string) {
+  document.querySelectorAll<HTMLButtonElement>('[data-layout-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.layoutSet === l)))
 }
 
-/** Render small wood grain texture into each gallery card canvas */
-function renderCardGrains(): void {
-  const canvases = document.querySelectorAll<HTMLCanvasElement>('.gallery-card__woodgrain');
-  canvases.forEach((canvas) => {
-    const parent = canvas.parentElement;
-    if (!parent) return;
+function main() {
+  initConfig()
+  const app = document.getElementById('app')!
+  render(app)
+  initTheme()
+  const atmosphere = initAtmosphere(document.getElementById('wall') as HTMLCanvasElement)
+  const pen = initPen()
+  const gallery = initGallery(app)
+  syncLayoutButtons(params().layout)
+  onParam((k, p) => k === 'layout' && syncLayoutButtons(p.layout))
+  app.addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-layout-set]')
+    if (b) gallery.setLayout(b.dataset.layoutSet as 'staggered' | 'grid')
+  })
 
-    const rect = parent.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio, 2);
-    canvas.width = rect.width * dpr;
-    canvas.height = rect.height * dpr;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
+  // the room's furniture
+  const rings = buildRings()
+  app.querySelector('.craft__rings')!.appendChild(rings.svg)
+  const title = splitBurn(app.querySelector<HTMLElement>('.hero__title')!)
+  app.querySelector('.hero__title .bw[data-t="for"]')?.classList.add('is-it')
+  const quote = splitBurn(app.querySelector<HTMLElement>('.quote__text')!)
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(dpr, dpr);
-
-    const w = rect.width;
-    const h = rect.height;
-    const isDark = document.documentElement.getAttribute('data-mode') !== 'light';
-    const grainColor = isDark ? 'rgba(200, 160, 100,' : 'rgba(100, 80, 40,';
-
-    // Random seed offset per card
-    const seed = Math.random() * 1000;
-
-    for (let i = 0; i < Math.floor(h / 4); i++) {
-      const y = (i / Math.floor(h / 4)) * h;
-      const opacity = 0.04 + Math.random() * 0.05;
-      const amplitude = 1 + Math.sin((i + seed) * 0.03) * 1.5;
-      const frequency = 0.005 + Math.sin((i + seed) * 0.007) * 0.002;
-
-      ctx.beginPath();
-      ctx.strokeStyle = `${grainColor} ${opacity})`;
-      ctx.lineWidth = 0.5;
-
-      for (let x = 0; x <= w; x += 3) {
-        const dy = Math.sin(x * frequency + (i + seed) * 0.12) * amplitude;
-        if (x === 0) ctx.moveTo(x, y + dy);
-        else ctx.lineTo(x, y + dy);
+  const viewer = initViewer({
+    root: document.body,
+    app,
+    atmosphere,
+    pen,
+    frameOf: gallery.frameOf,
+    reveal: (slug) => {
+      const li = app.querySelector<HTMLElement>(`[data-piece="${slug}"]`)
+      if (li && !li.classList.contains('is-burnt')) {
+        li.querySelector('canvas.burn')?.remove()
+        li.classList.remove('is-burning', 'is-waiting')
+        li.classList.add('is-burnt', 'is-lit')
       }
-      ctx.stroke();
-    }
-  });
+    },
+  })
+  // open from the wall, with the flight
+  app.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.piece__frame')
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return
+    e.preventDefault()
+    viewer.open(a.closest<HTMLElement>('.piece')!.dataset.piece!)
+  })
+
+  // ---- entrance: absolute time from arrival, hurried (never skipped) by any intent to move on ----
+  const html = document.documentElement
+  const S = () => (prefersReducedMotion() ? 0 : params().motionScale)
+  const STEPS: [number, string][] = [
+    [1050, 'e-byline'],
+    [1650, 'e-tag'],
+    [2050, 'e-nav'],
+    [2350, 'e-cue'],
+  ]
+  let elapsed = 0
+  let rate = 1
+  let done = false
+  const hurry = () => (rate = 4)
+  addEventListener('wheel', hurry, { passive: true, once: true })
+  addEventListener('touchmove', hurry, { passive: true, once: true })
+  addEventListener('keydown', hurry, { once: true })
+  const skip = WORKS.some((w) => `#${w.slug}` === location.hash) || scrollY > innerHeight * 0.5
+  const finishEntrance = () => {
+    done = true
+    title.seek(1)
+    STEPS.forEach(([, c]) => html.classList.add(c))
+    html.style.setProperty('--rule', '1')
+    html.classList.add('e-done')
+  }
+  const fontsReady = Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1200))])
+  fontsReady.then(() => {
+    html.classList.add('e-start')
+    if (skip || S() === 0) return finishEntrance()
+    const stop = onTick((_now, dt) => {
+      if (done) return stop()
+      elapsed += (dt * rate) / S()
+      title.seek(clamp((elapsed - 150) / 1150))
+      html.style.setProperty('--rule', clamp((elapsed - 1250) / 650).toFixed(3))
+      for (const [t, c] of STEPS) if (elapsed >= t) html.classList.add(c)
+      if (elapsed >= 2700) {
+        finishEntrance()
+        stop()
+      }
+    })
+  })
+
+  initScroll({ root: app, atmosphere, rings, quote, entranceDone: () => done })
+
+  // ---- agent parity: everything a visitor can do ----
+  const api = {
+    pieces: () =>
+      WORKS.map((w, i) => ({
+        n: i + 1,
+        slug: w.slug,
+        title: w.title,
+        medium: w.medium,
+        dimensions: w.dimensions,
+        pixels: { w: w.image.w, h: w.image.h },
+        link: `/wood/#${w.slug}`,
+      })),
+    open: (slug: string) => viewer.open(slug),
+    close: () => viewer.close(),
+    next: () => viewer.next(),
+    prev: () => viewer.prev(),
+    zoom: (z: number) => viewer.zoom(z),
+    loupe: (on?: boolean) => viewer.loupe(on),
+    layout: () => gallery.layout(),
+    setLayout: (l: 'staggered' | 'grid') => gallery.setLayout(l),
+    theme: () => ({ mode: themeMode(), resolved: resolveTheme() }),
+    setTheme: (m: ThemeMode) => setTheme(m),
+    params: () => ({ ...params() }),
+    defaults: () => ({ ...DEFAULTS }),
+    set: <K extends keyof Params>(key: K, value: Params[K]) => setParam(key, value),
+    panel: (open?: boolean) => {
+      const dc = window.DesignController
+      if (!dc) return false
+      if (open === undefined || open !== dc.isOpen()) dc.toggle()
+      return dc.isOpen()
+    },
+    skipEntrance: () => finishEntrance(),
+    burnAll: () => gallery.burnAll(),
+    state: () => ({
+      viewer: viewer.state(),
+      layout: gallery.layout(),
+      theme: themeMode(),
+      resolvedTheme: resolveTheme(),
+      entranceDone: done,
+      webgl: atmosphere.ok,
+      reducedMotion: prefersReducedMotion(),
+      scrollY: Math.round(scrollY),
+      burnt: Array.from(app.querySelectorAll<HTMLElement>('.piece.is-burnt')).map((li) => li.dataset.piece),
+    }),
+  }
+  ;(window as unknown as { __wood: typeof api }).__wood = api
 }
 
-function updateViewIcon(layout: LayoutMode): void {
-  const staggeredIcon = document.querySelector('.nav__view-icon--staggered') as HTMLElement | null;
-  const gridIcon = document.querySelector('.nav__view-icon--grid') as HTMLElement | null;
-  if (staggeredIcon) staggeredIcon.style.display = layout === 'staggered' ? 'none' : 'block';
-  if (gridIcon) gridIcon.style.display = layout === 'grid' ? 'none' : 'block';
-}
-
-// ─── Lightbox ───
-
-function initLightbox(): void {
-  const lightbox = document.getElementById('lightbox')!;
-  if (!lightbox) return;
-
-  const img = lightbox.querySelector<HTMLImageElement>('.lightbox__image')!;
-  const title = lightbox.querySelector<HTMLElement>('.lightbox__title')!;
-  const meta = lightbox.querySelector<HTMLElement>('.lightbox__meta')!;
-  const closeBtn = lightbox.querySelector<HTMLElement>('.lightbox__close')!;
-  const prevBtn = lightbox.querySelector<HTMLElement>('.lightbox__nav--prev')!;
-  const nextBtn = lightbox.querySelector<HTMLElement>('.lightbox__nav--next')!;
-
-  let currentIndex = 0;
-  // Only works with images are lightbox-able
-  const imageWorks = WORKS.filter((w) => w.image);
-
-  function show(index: number): void {
-    currentIndex = ((index % imageWorks.length) + imageWorks.length) % imageWorks.length;
-    const work = imageWorks[currentIndex];
-    img.src = work.image!;
-    img.alt = work.title;
-    title.textContent = work.title;
-    meta.textContent = `${work.medium} \u00B7 ${work.dimensions}`;
-    lightbox.classList.add('lightbox--open');
-    document.body.style.overflow = 'hidden';
-  }
-
-  function close(): void {
-    lightbox.classList.remove('lightbox--open');
-    document.body.style.overflow = '';
-  }
-
-  // Card clicks open lightbox
-  const pieces = document.querySelectorAll<HTMLElement>('.gallery-piece');
-  pieces.forEach((piece) => {
-    const card = piece.querySelector('.gallery-card');
-    if (!card) return;
-    card.addEventListener('click', () => {
-      const idx = parseInt(piece.dataset.index || '0', 10);
-      const work = WORKS[idx];
-      const imageIdx = imageWorks.indexOf(work);
-      if (imageIdx >= 0) show(imageIdx);
-    });
-  });
-
-  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); close(); });
-  prevBtn.addEventListener('click', (e) => { e.stopPropagation(); show(currentIndex - 1); });
-  nextBtn.addEventListener('click', (e) => { e.stopPropagation(); show(currentIndex + 1); });
-
-  // Click backdrop to close
-  lightbox.addEventListener('click', (e) => {
-    if (e.target === lightbox) close();
-  });
-
-  // Keyboard navigation
-  document.addEventListener('keydown', (e) => {
-    if (!lightbox.classList.contains('lightbox--open')) return;
-    if (e.key === 'Escape') close();
-    if (e.key === 'ArrowLeft') show(currentIndex - 1);
-    if (e.key === 'ArrowRight') show(currentIndex + 1);
-  });
-}
-
-// Listen for system theme changes
-window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
-  if (getPreferredMode() === 'system') {
-    applyMode('system');
-    initWoodgrain();
-  }
-});
-
-document.addEventListener('DOMContentLoaded', init);
+main()

@@ -1,204 +1,171 @@
-/**
- * Scroll-driven perspective reveal + 3D mouse hover on cards.
- *
- * Scroll dampening via lerped scroll position in rAF loop.
- * Per-piece stagger with individual child element timing.
- * Hover tilt + cinematic sibling blur.
- */
+// The hang. Each piece is a mounted photograph on the wall, sized from its manifest (no layout
+// shift), arriving from a blurred placeholder and burning in when it is first seen. The burn is
+// permanent — like the craft, it never un-burns. Layout changes (staggered ↔ salon grid) FLIP.
+import { WORKS, pad2, srcset, type Work } from './data'
+import { burnIn } from './burn'
+import { dur, params, onParam } from './config'
+import { cssEase } from './ease'
 
-import { getConfig } from './design-panel';
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 
-let rafId: number | null = null;
+export function pieceHTML(w: Work, i: number) {
+  const { image } = w
+  const portrait = image.h > image.w
+  const label = `${w.title} — ${w.medium}, ${w.dimensions}`
+  return `
+  <li class="piece ${portrait ? 'is-portrait' : 'is-landscape'}" data-piece="${w.slug}" data-side="${i % 2 ? 'r' : 'l'}" style="--ar:${image.w}/${image.h};--arn:${(image.w / image.h).toFixed(4)}">
+    <a class="piece__frame" href="#${w.slug}" data-art aria-label="View ${esc(label)}">
+      <span class="piece__pool" aria-hidden="true"></span>
+      <span class="piece__mount">
+        <span class="piece__lamp" aria-hidden="true"><i></i></span>
+        <span class="piece__photo">
+          <span class="piece__lqip" style="background-image:url(${image.lqip})" aria-hidden="true"></span>
+          <img src="${image.sizes[0].url}" srcset="${srcset(image)}" sizes="${portrait ? '(max-width: 700px) 86vw, 40vw' : '(max-width: 700px) 92vw, 62vw'}"
+            width="${image.w}" height="${image.h}" alt="${esc(w.title)}, pyrography on ${esc(w.medium.toLowerCase())}" loading="lazy" decoding="async" />
+        </span>
+      </span>
+    </a>
+    <div class="piece__placard rv" style="--i:1">
+      <span class="piece__no">${pad2(i + 1)}</span>
+      <h3 class="piece__title">${esc(w.title)}</h3>
+      <span class="piece__rule" aria-hidden="true"></span>
+      <p class="piece__meta"><span>${esc(w.medium)}</span><span class="piece__dot" aria-hidden="true"></span><span>${esc(w.dimensions)}</span></p>
+    </div>
+  </li>`
+}
 
-// Per-card hover state (smoothly interpolated in the rAF loop)
-const hoverState = new Map<HTMLElement, { targetRx: number; targetRy: number; rx: number; ry: number; active: boolean; scale: number }>();
+export function galleryHTML() {
+  return `<ol class="hang" data-layout="${params().layout}">${WORKS.map(pieceHTML).join('')}</ol>`
+}
 
-export function initGallery(): void {
-  if (rafId !== null) {
-    cancelAnimationFrame(rafId);
-    rafId = null;
+export interface Gallery {
+  setLayout(l: 'staggered' | 'grid'): void
+  layout(): 'staggered' | 'grid'
+  frameOf(slug: string): HTMLElement | null
+  burnAll(): void
+}
+
+export function initGallery(root: HTMLElement): Gallery {
+  const hang = root.querySelector<HTMLOListElement>('.hang')!
+  const pieces = Array.from(hang.querySelectorAll<HTMLLIElement>('.piece'))
+  const burnt = new Set<string>()
+  const burning = new Map<string, { cancel(): void }>()
+
+  const finish = (li: HTMLLIElement) => {
+    li.classList.add('is-burnt')
+    burnt.add(li.dataset.piece!)
   }
 
-  const pieces = document.querySelectorAll<HTMLElement>('.gallery-piece');
-  if (!pieces.length) return;
+  const ready = (img: HTMLImageElement) =>
+    img.complete && img.naturalWidth ? img.decode().catch(() => {}) : new Promise<void>((r) => {
+      img.addEventListener('load', () => img.decode().catch(() => {}).then(r), { once: true })
+      img.addEventListener('error', () => r(), { once: true })
+    })
 
-  const cfg = getConfig();
-
-  // Init hover state for each card
-  pieces.forEach((piece) => {
-    const card = piece.querySelector<HTMLElement>('.gallery-card');
-    if (card && !hoverState.has(card)) {
-      hoverState.set(card, { targetRx: 0, targetRy: 0, rx: 0, ry: 0, active: false, scale: 1 });
+  async function burn(li: HTMLLIElement) {
+    const slug = li.dataset.piece!
+    if (burnt.has(slug) || burning.has(slug)) return
+    const img = li.querySelector('img')!
+    img.loading = 'eager'
+    li.classList.add('is-waiting')
+    burning.set(slug, { cancel() {} })
+    await ready(img)
+    li.classList.remove('is-waiting')
+    const d = dur(params().burnDur)
+    if (d <= 0 || !img.naturalWidth) {
+      finish(li)
+      burning.delete(slug)
+      return
     }
-  });
-
-  const isGrid = cfg.layout === 'grid';
-
-  // Per-piece 3D seeds — subtler in grid mode
-  const perPiece = Array.from(pieces).map((_, i) => {
-    const sign = i % 2 === 0 ? 1 : -1;
-    const gridScale = isGrid ? 0.5 : 1; // subtler transforms in grid
-    return {
-      rotateX: (3 + (i % 3) * 0.5) * gridScale,
-      rotateY: sign * (5 + (i % 3)) * gridScale,
-      rotateZ: sign * (1 + (i % 2) * 0.5) * gridScale,
-      translateX: sign * -90 * gridScale,
-      translateY: 120 * gridScale,
-      // In grid mode, right-column (even index) pieces start later
-      scrollDelay: isGrid ? (i % 2 === 1 ? 0.2 : 0) : 0,
-    };
-  });
-
-  function easeLongTail(t: number): number {
-    return 1 - Math.pow(1 - t, 2);
+    const photo = li.querySelector<HTMLElement>('.piece__photo')!
+    li.classList.add('is-burning')
+    const idx = WORKS.findIndex((w) => w.slug === slug)
+    const b = burnIn(photo, img, {
+      dur: d,
+      direction: params().burnDirection,
+      seed: 31 + idx * 7,
+      dark: document.documentElement.getAttribute('data-mode') === 'dark',
+    })
+    burning.set(slug, b)
+    await b.promise
+    // the canvas now shows exactly the image: swap without a seam, then drop the canvas
+    finish(li)
+    li.classList.remove('is-burning')
+    requestAnimationFrame(() => b.canvas.remove())
+    burning.delete(slug)
   }
 
-  function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
-
-  function staggerT(scrollRaw: number, offset: number): number {
-    return clamp01((scrollRaw - offset) / (1 - offset));
-  }
-
-  let smoothScroll = window.scrollY;
-
-  function tick(): void {
-    const damping = getConfig().scrollDamping;
-    const target = window.scrollY;
-
-    smoothScroll += (target - smoothScroll) * (1 - damping);
-    if (Math.abs(target - smoothScroll) < 0.5) smoothScroll = target;
-
-    const vh = window.innerHeight;
-    const intensity = getConfig().animIntensity;
-    const perspective = getConfig().perspective;
-
-    pieces.forEach((piece, i) => {
-      const p = perPiece[i];
-      const card = piece.querySelector<HTMLElement>('.gallery-card');
-
-      const offsetTop = getOffsetTop(piece);
-      const dampedTop = offsetTop - smoothScroll;
-
-      // Raw scroll progress, delayed per-piece for grid stagger
-      const scrollRaw = (vh * 0.7 - dampedTop) / (vh * 0.6) - p.scrollDelay;
-
-      piece.style.opacity = '1';
-
-      // ── Card ──
-      const cardRaw = staggerT(scrollRaw, 0.0);
-      const cardEase = easeLongTail(cardRaw);
-      const cardOpacity = clamp01(cardRaw * 3);
-
-      const rem = intensity * (1 - cardEase);
-
-      if (card) {
-        // Smoothly interpolate hover rotation + scale
-        const hs = hoverState.get(card);
-        let hx = 0, hy = 0, hScale = 1;
-        if (hs) {
-          hs.rx += (hs.targetRx - hs.rx) * 0.1;
-          hs.ry += (hs.targetRy - hs.ry) * 0.1;
-          const targetScale = hs.active ? 1.02 : 1;
-          hs.scale += (targetScale - hs.scale) * 0.08;
-          hx = hs.rx;
-          hy = hs.ry;
-          hScale = hs.scale;
-          if (Math.abs(hs.rx) < 0.01) hs.rx = 0;
-          if (Math.abs(hs.ry) < 0.01) hs.ry = 0;
-          if (Math.abs(hs.scale - targetScale) < 0.0005) hs.scale = targetScale;
+  // light the pool and the placard as a piece comes in; burn when it is properly in view
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        const li = e.target as HTMLLIElement
+        if (e.isIntersecting && e.intersectionRatio >= 0.22) {
+          li.classList.add('is-lit')
+          burn(li)
+        } else if (!e.isIntersecting && e.boundingClientRect.top > 0) {
+          li.classList.remove('is-lit')
         }
-
-        card.style.opacity = String(cardOpacity);
-        card.style.transform =
-          `perspective(${perspective}px) rotateX(${p.rotateX * rem + hx}deg) rotateY(${p.rotateY * rem + hy}deg) rotateZ(${p.rotateZ * rem}deg) translate3d(${p.translateX * rem}px, ${p.translateY * rem}px, 0) scale(${hScale})`;
       }
+    },
+    { threshold: [0, 0.22] },
+  )
+  pieces.forEach((li) => io.observe(li))
 
-      // ── Staggered text children ──
-      const staggerEls = piece.querySelectorAll<HTMLElement>('.gallery-piece__stagger');
-      const offsets = [0.12, 0.22, 0.32, 0.42];
-      const yTravel = [24, 36, 20, 20];
+  // start fetching the next piece before it arrives
+  const pre = new IntersectionObserver(
+    (entries) => entries.forEach((e) => e.isIntersecting && ((e.target.querySelector('img') as HTMLImageElement).loading = 'eager')),
+    { rootMargin: '0px 0px 120% 0px' },
+  )
+  pieces.forEach((li) => pre.observe(li))
 
-      staggerEls.forEach((el, j) => {
-        const offset = offsets[j] ?? 0.42;
-        const t = staggerT(scrollRaw, offset);
-        const ease = easeLongTail(t);
-        const opacity = clamp01(t * 3);
-        const y = (yTravel[j] ?? 20) * intensity * (1 - ease);
-
-        el.style.opacity = String(opacity);
-        el.style.transform = `translateY(${y}px)`;
-      });
-    });
-
-    rafId = requestAnimationFrame(tick);
+  let current = params().layout
+  function setLayout(l: 'staggered' | 'grid') {
+    if (l !== 'staggered' && l !== 'grid') throw new Error(`unknown layout "${l}" — valid: staggered, grid`)
+    if (hang.dataset.layout === l) return
+    current = l
+    const frames = pieces.map((li) => li.querySelector<HTMLElement>('.piece__frame')!)
+    const before = frames.map((f) => f.getBoundingClientRect())
+    frames.forEach((f) => f.getAnimations().forEach((a) => a.cancel()))
+    const anchor = hang.getBoundingClientRect().top
+    hang.dataset.layout = l
+    const shift = hang.getBoundingClientRect().top - anchor
+    const d = dur(params().viewerDur * 1.1)
+    if (d <= 0) return
+    frames.forEach((f, i) => {
+      const a = before[i]
+      const b = f.getBoundingClientRect()
+      if (!b.width || !a.width) return
+      const dx = a.left - b.left, dy = a.top - shift - b.top
+      if (Math.abs(dx) + Math.abs(dy) < 1 && Math.abs(a.width - b.width) < 1) return
+      // only animate what is near the screen; distant pieces just arrive
+      if (b.bottom < -innerHeight || b.top > innerHeight * 2) return
+      f.animate(
+        [
+          { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width}, ${a.height / b.height})` },
+          { transformOrigin: '0 0', transform: 'none' },
+        ],
+        { duration: d, easing: cssEase('settle'), delay: i * Math.min(60, dur(params().revealStagger)) },
+      )
+    })
   }
+  onParam((key, p) => key === 'layout' && setLayout(p.layout))
 
-  smoothScroll = window.scrollY;
-  rafId = requestAnimationFrame(tick);
-
-  initHover(pieces);
-}
-
-function getOffsetTop(el: HTMLElement): number {
-  let top = 0;
-  let current: HTMLElement | null = el;
-  while (current) {
-    top += current.offsetTop;
-    current = current.offsetParent as HTMLElement | null;
+  return {
+    setLayout(l) {
+      setLayout(l)
+      if (params().layout !== l) window.DesignController?.set('layout', l)
+    },
+    layout: () => current,
+    frameOf: (slug) => hang.querySelector<HTMLElement>(`[data-piece="${slug}"] .piece__photo`),
+    burnAll() {
+      burning.forEach((b) => b.cancel())
+      pieces.forEach((li) => {
+        li.querySelector('canvas.burn')?.remove()
+        li.classList.remove('is-burning', 'is-waiting')
+        finish(li)
+      })
+      burning.clear()
+    },
   }
-  return top;
-}
-
-/** 3D hover tilt + cinematic blur on siblings */
-function initHover(pieces: NodeListOf<HTMLElement>): void {
-  if (window.matchMedia('(hover: none)').matches) return;
-
-  const allCards = Array.from(pieces).map((p) => p.querySelector<HTMLElement>('.gallery-card'));
-
-  pieces.forEach((piece, idx) => {
-    const card = allCards[idx];
-    if (!card) return;
-
-    // Avoid duplicate listeners on re-init
-    if (card.dataset.hoverBound === '1') return;
-    card.dataset.hoverBound = '1';
-
-    card.addEventListener('mouseenter', () => {
-      const hs = hoverState.get(card);
-      if (hs) hs.active = true;
-
-      allCards.forEach((c, j) => {
-        if (!c) return;
-        c.style.filter = j === idx ? 'none' : 'blur(3px) brightness(0.75) sepia(0.15)';
-        c.style.transition = 'filter 0.4s ease';
-      });
-    });
-
-    card.addEventListener('mousemove', (e: MouseEvent) => {
-      const rect = card.getBoundingClientRect();
-      const x = (e.clientX - rect.left) / rect.width;
-      const y = (e.clientY - rect.top) / rect.height;
-
-      const hs = hoverState.get(card);
-      if (hs) {
-        hs.targetRx = (0.5 - y) * 10;   // ±5deg
-        hs.targetRy = (x - 0.5) * 10;   // ±5deg
-      }
-    });
-
-    card.addEventListener('mouseleave', () => {
-      const hs = hoverState.get(card);
-      if (hs) {
-        hs.active = false;
-        hs.targetRx = 0;
-        hs.targetRy = 0;
-      }
-
-      allCards.forEach((c) => {
-        if (!c) return;
-        c.style.filter = 'none';
-        c.style.transition = 'filter 0.5s ease';
-      });
-    });
-  });
 }

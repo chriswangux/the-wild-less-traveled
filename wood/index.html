@@ -2,18 +2,29 @@
 <html lang="en" data-mode="light">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Reverence for Wood — The Wild Less Traveled</title>
   <meta name="description" content="Pyrography art by Chris Wang. Burning stories into wood." />
+  <meta name="theme-color" content="#F3EDE3" />
+  <script>
+    // pre-paint theme: shared `twlt-theme` key with the landing; light is the default here
+    ;(function () {
+      var m = 'light'
+      try { m = localStorage.getItem('twlt-theme') || 'light' } catch (e) {}
+      var r = m === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : m === 'dark' ? 'dark' : 'light'
+      var h = document.documentElement
+      h.setAttribute('data-mode', r)
+      h.setAttribute('data-theme-mode', m === 'dark' || m === 'system' ? m : 'light')
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', r === 'dark' ? '#15110E' : '#F3EDE3')
+    })()
+  </script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Playfair+Display:ital,wght@1,500&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Instrument+Sans:wght@400;500&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet" />
 </head>
 <body>
-  <canvas id="woodgrain-canvas"></canvas>
-  <div id="vignette"></div>
-  <svg id="film-grain" aria-hidden="true"><filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#grain)"/></svg>
+  <canvas id="wall" aria-hidden="true"></canvas>
   <div id="app"></div>
   <script type="module" src="/src/wood/main.ts"></script>
 </body>

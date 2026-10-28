@@ -1,0 +1,86 @@
+{
+  "to-wild": {
+    "w": 896,
+    "h": 1200,
+    "lqip": "data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAABwBgCdASoYACEAPu1mq04ppaQiKqwBMB2JQBXG6mRRWAgYCApor1wigOrZaYNH8GHQDPaUuFSTE66IuwAA/uNE/17/yw/d19YFl5j/JTxjT9+elaY3u+bVPHukui9hA/natNIVEWfTgo9krpbaLol9IMGWCRd0atAEnyIMWAOX2PHx1d9/NkXtwKC7mM9XhXBTChC0vXy9tzsF3doWFk8nxGgp1t8pL3NPCHUxLkV3fumGKrJOPlRusQJC3AdxPLChTBjMp7jQ8AFk3ASmIGokhzRkIgGQqxPIAA==",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/to-wild-480.webp"
+      },
+      {
+        "w": 896,
+        "url": "/wood/images/web/to-wild-896.webp"
+      }
+    ],
+    "original": "/wood/images/To-Wild.jpeg"
+  },
+  "walk-in-the-woods": {
+    "w": 896,
+    "h": 1200,
+    "lqip": "data:image/webp;base64,UklGRuYAAABXRUJQVlA4INoAAACwBgCdASoYACEAPuVkpU2pJiOiNVgIASAciUAXZCmAL7hopOngbVRSyYjQ+H9QSWgq1Dnl76HVZI2Z+AwGAAD+3Gmlaga6we1PBrkGkUL0sv3MNX1CXkMoY3RZAKie7tOhdcZZ6m3FVchbM3x5dPjx2UeAyXKZXXwX+7DlxNMMpZvrptktLjwS4tJ+kSW+oZUj/t+klGc81BjMLAWuuxx9DptpuUA5eSMFsg54CEpJ43unsOkYRqC274m9NNzSyJhuXFBlIaVYESLI0hgR4MuIrFiSOvpXPrLgAA==",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/walk-in-the-woods-480.webp"
+      },
+      {
+        "w": 896,
+        "url": "/wood/images/web/walk-in-the-woods-896.webp"
+      }
+    ],
+    "original": "/wood/images/walk-in-the-woods.jpeg"
+  },
+  "raven": {
+    "w": 1376,
+    "h": 768,
+    "lqip": "data:image/webp;base64,UklGRqIAAABXRUJQVlA4IJYAAAAwBACdASoYAA4APu1iqU2ppaOiMAgBMB2JZgCdEf/gPd9JOsCwA+xIkoAA9gzOxupd8WdlcEoZWpe8DhiLcS8VCcLGRaaIYaT2hMn0BnCY+Xk9Pse3741/2XfD2ZDFFDPDoEIOVbu8aN9rMvwMYKuKeBL9TwF0FWmH+L3Ox/k0Rt5x3NjCvyExIwvKiIoMRDQVsQQAAAA=",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/raven-480.webp"
+      },
+      {
+        "w": 960,
+        "url": "/wood/images/web/raven-960.webp"
+      },
+      {
+        "w": 1376,
+        "url": "/wood/images/web/raven-1376.webp"
+      }
+    ],
+    "original": "/wood/images/raven.jpeg"
+  },
+  "drummer": {
+    "w": 896,
+    "h": 1200,
+    "lqip": "data:image/webp;base64,UklGRgYBAABXRUJQVlA4IPoAAACwBgCdASoYACEAPu1krE4ppaSiKqwBMB2JZgDANBGCJNEEsOo1Lil+1TmdeR4Cia4rPR/Tqq9blJV3OAsSUAD9702ePWF8494vO2LIICyrLiwINEzsp5Dw+FMzlQKC/EONevf8SyQzqlpzcKRVKpyoa97p7lKTuPv21EbrSHXd4vadoeXIPKu3QrGxaZfcBSzBfIGYwwlwAaeieTVKEZ8Pyfp0Bw7fe1uy3f0UauRx3zZdT1LqLcXENivHVT90ksCbCfp2DoM8hut6/aEexo1g8AwYsRITLA4rMyt+IxryuYZYaD908mbV2T1pII+G9WCP+BGzXUgo4AAA",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/drummer-480.webp"
+      },
+      {
+        "w": 896,
+        "url": "/wood/images/web/drummer-896.webp"
+      }
+    ],
+    "original": "/wood/images/drummer.jpeg"
+  },
+  "bush-pilot": {
+    "w": 896,
+    "h": 1200,
+    "lqip": "data:image/webp;base64,UklGRuIAAABXRUJQVlA4INYAAABQBgCdASoYACEAPu1kqk2ppaQiMBqqqTAdiWIAqScCztgGqticDyMEtY70w3RDSJy27Yt+bHhR5IXNEAD+PCrcS4vU2XtTaenxujvyt4uB4PvQn0xNGwUU3hvgofW92P/+qQOmWAEiTspXc+pA7JiaTS3AqzDRw8MZ+dLjaPagSgnl9lDj0f/IVWzkSdWd4ZBzstqS2b1bSDI+44HaAp3gahI3M1wCL401lb/NrxnXCRuKn2svJHIBmnEJ3elp3YRdty0of7FXQPu0n05sCId4kLaRDQAA",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/bush-pilot-480.webp"
+      },
+      {
+        "w": 896,
+        "url": "/wood/images/web/bush-pilot-896.webp"
+      }
+    ],
+    "original": "/wood/images/IMG_7487.jpg_202603281459.jpeg"
+  }
+}

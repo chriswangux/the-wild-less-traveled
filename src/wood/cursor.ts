@@ -1,355 +1,239 @@
-/**
- * Custom cursor — pyrography theme.
- *
- * Dot is a morphing fire orb rendered on a small canvas.
- * Leaves ember particle trail on movement.
- * States: default, pointer, view, press, close.
- */
+// The pen tip. A pyrography nib follows the pointer: brass shank, a hot glowing point, and a
+// short scorch trail that cools from white-hot through ember to char as it ages, then lifts away.
+// At rest a thread of smoke rises from the tip. Over a piece a quiet ring offers "View".
+// Fine pointers only; touch and keyboard users keep the native behaviour. Reduced motion: tip only.
+import { params } from './config'
+import { onTick } from './loop'
+import { clamp, follow, prefersReducedMotion } from './ease'
 
-let cursorEl: HTMLElement | null = null;
-let orbCanvas: HTMLCanvasElement | null = null;
-let orbCtx: CanvasRenderingContext2D | null = null;
-let ringEl: HTMLElement | null = null;
-let labelEl: HTMLElement | null = null;
-let trailCanvas: HTMLCanvasElement | null = null;
-let trailCtx: CanvasRenderingContext2D | null = null;
+interface Pt { x: number; y: number; t: number }
 
-let mouseX = 0;
-let mouseY = 0;
-let cursorX = 0;
-let cursorY = 0;
-let prevX = 0;
-let prevY = 0;
-let visible = false;
-let currentState: 'default' | 'pointer' | 'view' | 'press' | 'close' = 'default';
-let time = 0;
-
-interface Particle {
-  x: number; y: number;
-  vx: number; vy: number;
-  life: number; size: number; hue: number;
+export interface Pen {
+  readonly active: boolean
+  hide(v: boolean): void
 }
 
-const particles: Particle[] = [];
-const MAX_PARTICLES = 100;
+export function initPen(): Pen {
+  const fine = matchMedia('(hover: hover) and (pointer: fine)')
+  const state = { active: false, hidden: false }
+  if (!fine.matches) return { get active() { return false }, hide() {} }
 
-// Orb size per state
-const ORB_SIZE: Record<string, number> = {
-  default: 28,
-  pointer: 34,
-  view: 20,
-  press: 40,
-  close: 20,
-};
+  const root = document.documentElement
+  const canvas = document.createElement('canvas')
+  canvas.className = 'pen'
+  canvas.setAttribute('aria-hidden', 'true')
+  document.body.appendChild(canvas)
+  const ctx = canvas.getContext('2d')!
+  const label = document.createElement('div')
+  label.className = 'pen__label'
+  label.setAttribute('aria-hidden', 'true')
+  label.textContent = 'View'
+  document.body.appendChild(label)
 
-export function initCursor(): void {
-  if (window.matchMedia('(hover: none)').matches) return;
-  createElements();
-  bindEvents();
-  startLoop();
-}
-
-function createElements(): void {
-  // Trail canvas
-  trailCanvas = document.createElement('canvas');
-  trailCanvas.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;pointer-events:none;z-index:9998;';
-  trailCanvas.width = window.innerWidth;
-  trailCanvas.height = window.innerHeight;
-  trailCtx = trailCanvas.getContext('2d');
-  document.body.appendChild(trailCanvas);
-
-  window.addEventListener('resize', () => {
-    if (trailCanvas) { trailCanvas.width = window.innerWidth; trailCanvas.height = window.innerHeight; }
-  });
-
-  // Cursor container
-  cursorEl = document.createElement('div');
-  cursorEl.className = 'custom-cursor';
-
-  // Orb canvas (small, follows mouse)
-  orbCanvas = document.createElement('canvas');
-  orbCanvas.className = 'custom-cursor__orb';
-  orbCanvas.width = 80;
-  orbCanvas.height = 80;
-  orbCtx = orbCanvas.getContext('2d');
-
-  ringEl = document.createElement('div');
-  ringEl.className = 'custom-cursor__ring';
-
-  labelEl = document.createElement('div');
-  labelEl.className = 'custom-cursor__label';
-
-  cursorEl.appendChild(ringEl);
-  cursorEl.appendChild(orbCanvas);
-  cursorEl.appendChild(labelEl);
-  document.body.appendChild(cursorEl);
-
-  const style = document.createElement('style');
-  style.textContent = `
-    *, *::before, *::after { cursor: none !important; }
-
-    .custom-cursor {
-      position: fixed; top: 0; left: 0;
-      z-index: 9999; pointer-events: none;
-    }
-
-    .custom-cursor__orb {
-      position: absolute;
-      width: 80px; height: 80px;
-      transform: translate(-50%, -50%);
-    }
-
-    .custom-cursor__ring {
-      position: absolute;
-      width: 32px; height: 32px;
-      border-radius: 50%;
-      border: 1px solid rgba(200, 160, 100, 0.3);
-      transform: translate(-50%, -50%);
-      transition: width 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                  height 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-                  border-color 0.3s ease, opacity 0.3s ease;
-      opacity: 0;
-    }
-
-    .custom-cursor__label {
-      position: absolute;
-      transform: translate(-50%, 20px);
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 300; font-size: 9px;
-      letter-spacing: 0.12em; text-transform: uppercase;
-      color: #C8A064; white-space: nowrap;
-      opacity: 0; transition: opacity 0.3s ease, transform 0.3s ease;
-    }
-
-    .custom-cursor--pointer .custom-cursor__ring {
-      width: 40px; height: 40px;
-      border-color: rgba(212, 145, 90, 0.45); opacity: 1;
-    }
-    .custom-cursor--view .custom-cursor__ring {
-      width: 64px; height: 64px;
-      border-color: rgba(200, 160, 100, 0.5); opacity: 1;
-    }
-    .custom-cursor--view .custom-cursor__label {
-      opacity: 1; transform: translate(-50%, 40px);
-    }
-    .custom-cursor--press .custom-cursor__ring {
-      width: 28px; height: 28px;
-      border-color: rgba(255, 209, 102, 0.5); opacity: 1;
-    }
-    .custom-cursor--close .custom-cursor__ring {
-      width: 40px; height: 40px;
-      border-color: rgba(200, 160, 100, 0.5); opacity: 1;
-    }
-    .custom-cursor--close .custom-cursor__label {
-      opacity: 1; transform: translate(-50%, 28px);
-    }
-    .custom-cursor--hidden { opacity: 0; }
-  `;
-  document.head.appendChild(style);
-}
-
-/** Draw the morphing fire orb on its small canvas */
-function drawOrb(): void {
-  if (!orbCtx || !orbCanvas) return;
-  const ctx = orbCtx;
-  const w = orbCanvas.width;
-  const h = orbCanvas.height;
-  const cx = w / 2;
-  const cy = h / 2;
-
-  ctx.clearRect(0, 0, w, h);
-
-  const baseR = (ORB_SIZE[currentState] || 14) / 2;
-  const speed = Math.sqrt((mouseX - prevX) ** 2 + (mouseY - prevY) ** 2);
-  const stretch = Math.min(speed * 0.04, 1.5); // elongate with movement
-
-  // Draw 3 layered blobs with different phase offsets for morphing
-  const layers = [
-    { r: baseR * 1.2, alpha: 0.15, hue: 30, sat: 90, light: 55 },  // outer glow
-    { r: baseR * 0.9, alpha: 0.4,  hue: 35, sat: 85, light: 60 },  // mid flame
-    { r: baseR * 0.5, alpha: 0.9,  hue: 42, sat: 80, light: 75 },  // hot core
-  ];
-
-  layers.forEach((layer, li) => {
-    ctx.beginPath();
-    const points = 64;
-    for (let i = 0; i <= points; i++) {
-      const angle = (i / points) * Math.PI * 2;
-
-      // Morphing radius using layered sine waves
-      const noise1 = Math.sin(angle * 3 + time * 4 + li * 2) * 0.15;
-      const noise2 = Math.sin(angle * 5 - time * 6 + li * 1.5) * 0.1;
-      const noise3 = Math.sin(angle * 2 + time * 3 + li * 3) * 0.08;
-      const flicker = 1 + noise1 + noise2 + noise3;
-
-      // Stretch upward (flame rises) — make top radius larger
-      const riseBoost = Math.sin(angle) > 0 ? 0 : Math.abs(Math.sin(angle)) * 0.2 * (1 + stretch);
-
-      const r = layer.r * (flicker + riseBoost + stretch * 0.1);
-      const x = cx + Math.cos(angle) * r;
-      const y = cy + Math.sin(angle) * r;
-
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-
-    const grad = ctx.createRadialGradient(cx, cy - 2, 0, cx, cy, layer.r * 1.5);
-    grad.addColorStop(0, `hsla(${layer.hue}, ${layer.sat}%, ${layer.light + 10}%, ${layer.alpha})`);
-    grad.addColorStop(0.6, `hsla(${layer.hue}, ${layer.sat}%, ${layer.light}%, ${layer.alpha * 0.7})`);
-    grad.addColorStop(1, `hsla(${layer.hue - 5}, ${layer.sat}%, ${layer.light - 15}%, 0)`);
-    ctx.fillStyle = grad;
-    ctx.fill();
-  });
-}
-
-function bindEvents(): void {
-  document.addEventListener('mousemove', (e) => {
-    mouseX = e.clientX; mouseY = e.clientY;
-    if (!visible) {
-      visible = true; cursorX = mouseX; cursorY = mouseY; prevX = mouseX; prevY = mouseY;
-      cursorEl!.classList.remove('custom-cursor--hidden');
-    }
-  });
-  document.addEventListener('mouseleave', () => { visible = false; cursorEl!.classList.add('custom-cursor--hidden'); });
-  document.addEventListener('mouseenter', () => { visible = true; cursorEl!.classList.remove('custom-cursor--hidden'); });
-
-  document.addEventListener('mousedown', () => setState('press'));
-  document.addEventListener('mouseup', () => {
-    const el = document.elementFromPoint(mouseX, mouseY);
-    if (el) {
-      if (el.closest('.gallery-card')) setState('view');
-      else if (el.closest('a, button, [role="button"]')) setState('pointer');
-      else if (el.closest('.lightbox--open')) setState('close');
-      else setState('default');
-    } else setState('default');
-  });
-
-  document.addEventListener('mouseover', (e) => {
-    const target = e.target as HTMLElement;
-    if (target.closest('.lightbox--open') && !target.closest('.lightbox__content')) {
-      setState('close'); labelEl!.textContent = 'close';
-    } else if (target.closest('.gallery-card')) {
-      setState('view'); labelEl!.textContent = 'view';
-    } else if (target.closest('a, button, [role="button"], .nav__theme-toggle, .nav__view-toggle')) {
-      setState('pointer');
-    } else setState('default');
-  });
-}
-
-function setState(state: typeof currentState): void {
-  if (state === currentState) return;
-  currentState = state;
-  cursorEl!.className = `custom-cursor custom-cursor--${state}`;
-}
-
-function pushParticle(x: number, y: number, vx: number, vy: number, size: number, hue: number): void {
-  const p: Particle = { x, y, vx, vy, life: 1, size, hue };
-  if (particles.length >= MAX_PARTICLES) {
-    const old = particles.shift()!;
-    Object.assign(old, p);
-    particles.push(old);
-  } else {
-    particles.push(p);
+  let W = 0, H = 0, dpr = 1
+  const resize = () => {
+    dpr = Math.min(devicePixelRatio || 1, 2)
+    W = innerWidth
+    H = innerHeight
+    canvas.width = W * dpr
+    canvas.height = H * dpr
   }
-}
+  addEventListener('resize', resize)
+  resize()
 
-function spawnParticles(): void {
-  const dx = mouseX - prevX;
-  const dy = mouseY - prevY;
-  const speed = Math.sqrt(dx * dx + dy * dy);
+  // the design panel (built lazily by the vendored controller) keeps the native cursor
+  new MutationObserver(() => {
+    for (const c of Array.from(document.body.children) as HTMLElement[])
+      if (c.style?.zIndex === '99999') c.setAttribute('data-native-cursor', '')
+  }).observe(document.body, { childList: true })
 
-  const isHover = currentState === 'view' || currentState === 'pointer';
+  let x = -100, y = -100, tx = -100, ty = -100
+  let seen = false
+  let lastMove = 0
+  let press = 0
+  let view = 0, viewT = 0
+  let overArt = 0, overArtT = 0
+  let native = false
+  const trail: Pt[] = []
+  const smoke: { x: number; y: number; age: number; life: number; vx: number; seed: number }[] = []
+  let smokeAcc = 0
 
-  // ── Movement trail ──
-  const moveCount = Math.min(Math.floor(speed * 0.3), 4);
-  for (let i = 0; i < moveCount; i++) {
-    pushParticle(
-      mouseX + (Math.random() - 0.5) * 6,
-      mouseY + (Math.random() - 0.5) * 6,
-      (Math.random() - 0.5) * 0.8 - dx * 0.05,
-      (Math.random() - 0.5) * 0.8 - dy * 0.05 - Math.random() * 0.6,
-      1.5 + Math.random() * 2.5,
-      25 + Math.random() * 20,
-    );
+  // what the pen is over: a [data-cursor] names its own verb ("Detail", "Fit"); hung pieces say "View"
+  let labelText = 'View'
+  let lastHover = 0
+  function hover(t: Element | null) {
+    lastHover = performance.now()
+    if (!t) return
+    native = !!t.closest('[data-native-cursor], input, select, textarea')
+    const named = t.closest<HTMLElement>('[data-cursor]')
+    const verb = named ? named.dataset.cursor || '' : t.closest('[data-piece]') ? 'View' : ''
+    viewT = verb ? 1 : 0
+    if (verb && verb !== labelText) label.textContent = labelText = verb
+    overArtT = t.closest('[data-art]') ? 1 : 0
   }
 
-  // ── Idle ambient embers (when barely moving) ──
-  if (speed < 2 && Math.random() < 0.15) {
-    const angle = Math.random() * Math.PI * 2;
-    pushParticle(
-      mouseX + Math.cos(angle) * 3,
-      mouseY + Math.sin(angle) * 3,
-      Math.cos(angle) * 0.2,
-      -0.3 - Math.random() * 0.4,
-      1 + Math.random() * 1.5,
-      30 + Math.random() * 15,
-    );
+  const setActive = (on: boolean) => {
+    state.active = on
+    root.classList.toggle('has-pen', on)
   }
 
-  // ── Hover fire burst — dramatic upward sparks ──
-  if (isHover) {
-    const burstCount = 1 + Math.floor(Math.random() * 2);
-    for (let i = 0; i < burstCount; i++) {
-      const spread = 8 + Math.random() * 6;
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.2; // mostly upward
-      pushParticle(
-        mouseX + (Math.random() - 0.5) * spread,
-        mouseY + (Math.random() - 0.5) * 4,
-        Math.cos(angle) * (0.8 + Math.random() * 1.2),
-        Math.sin(angle) * (1.2 + Math.random() * 1.5),
-        2 + Math.random() * 3,
-        20 + Math.random() * 25, // wider warm hue range
-      );
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return
+    tx = e.clientX
+    ty = e.clientY
+    if (!seen) {
+      x = tx
+      y = ty
+      seen = true
     }
-  }
-}
+    lastMove = performance.now()
+    hover(e.target as Element)
+    root.classList.remove('kbd')
+    if (!state.active) setActive(true)
+  }, { passive: true })
+  addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse') press = 1
+  })
+  document.addEventListener('mouseleave', () => (seen = false))
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') root.classList.add('kbd')
+  })
 
-function updateParticles(): void {
-  if (!trailCtx || !trailCanvas) return;
-  trailCtx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+  const hot = (a: number) => `rgba(255,236,200,${a})`
 
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.life -= 0.018; p.x += p.vx; p.y += p.vy;
-    p.vy -= 0.01; p.vx *= 0.98; p.vy *= 0.98;
-    if (p.life <= 0) { particles.splice(i, 1); continue; }
-
-    const alpha = p.life * 0.6;
-    const size = p.size * (0.3 + p.life * 0.7);
-    trailCtx.beginPath();
-    const grad = trailCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, size * 2);
-    grad.addColorStop(0, `hsla(${p.hue}, 80%, 65%, ${alpha})`);
-    grad.addColorStop(0.4, `hsla(${p.hue}, 70%, 50%, ${alpha * 0.5})`);
-    grad.addColorStop(1, `hsla(${p.hue}, 60%, 40%, 0)`);
-    trailCtx.fillStyle = grad;
-    trailCtx.arc(p.x, p.y, size * 2, 0, Math.PI * 2);
-    trailCtx.fill();
-  }
-}
-
-function startLoop(): void {
-  function tick(): void {
-    time += 0.016;
-
-    cursorX += (mouseX - cursorX) * 0.15;
-    cursorY += (mouseY - cursorY) * 0.15;
-    if (Math.abs(mouseX - cursorX) < 0.5) cursorX = mouseX;
-    if (Math.abs(mouseY - cursorY) < 0.5) cursorY = mouseY;
-
-    // Orb snaps to mouse, ring lerps
-    if (orbCanvas) {
-      orbCanvas.style.transform = `translate(${mouseX - cursorX - 40}px, ${mouseY - cursorY - 40}px)`;
+  onTick((now, dt) => {
+    const p = params()
+    const reduced = prefersReducedMotion()
+    const show = seen && !state.hidden && !native && !root.classList.contains('kbd')
+    canvas.style.opacity = show ? '1' : '0'
+    label.style.opacity = '0'
+    root.classList.toggle('pen-native', native)
+    if (!show) {
+      trail.length = 0
+      return
     }
-    cursorEl!.style.transform = `translate(${cursorX}px, ${cursorY}px)`;
+    // the page can change under a still pen (a piece opens, a zoom lands): re-read what it is over
+    if (now - lastHover > 140) hover(document.elementFromPoint(tx, ty))
+    x = follow(x, tx, dt, reduced ? 0 : 18)
+    y = follow(y, ty, dt, reduced ? 0 : 18)
+    view = follow(view, viewT, dt, 70)
+    overArt = follow(overArt, overArtT, dt, 60)
+    press = follow(press, 0, dt, 80)
+    const dark = root.getAttribute('data-mode') === 'dark'
 
-    drawOrb();
+    // trail: points stamped with time, culled by age
+    const life = reduced ? 0 : p.trailLife
+    const last = trail[trail.length - 1]
+    if (!last || Math.hypot(last.x - x, last.y - y) > 1.5) trail.push({ x, y, t: now })
+    while (trail.length && now - trail[0].t > life) trail.shift()
 
-    if (visible) spawnParticles();
-    updateParticles();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, W, H)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
 
-    prevX = mouseX; prevY = mouseY;
-    requestAnimationFrame(tick);
+    // scorch trail, oldest first; fainter over the art so it never sits on the work
+    const op = p.trailOpacity * (1 - overArt * 0.75)
+    for (let i = 1; i < trail.length && life > 0; i++) {
+      const a = trail[i - 1], b = trail[i]
+      const age = clamp((now - b.t) / life)
+      const heat = 1 - age
+      // hot (pale gold) → ember → char, as the line cools
+      const r = Math.round(heat > 0.6 ? 255 : 40 + (232 - 40) * (heat / 0.6))
+      const g = Math.round(heat > 0.6 ? 170 + 60 * ((heat - 0.6) / 0.4) : 24 + (116 - 24) * (heat / 0.6))
+      const bl = Math.round(heat > 0.6 ? 90 + 80 * ((heat - 0.6) / 0.4) : 12 + (42 - 12) * (heat / 0.6))
+      ctx.strokeStyle = `rgba(${r},${g},${bl},${op * heat * (dark ? 1 : 0.85)})`
+      ctx.lineWidth = 0.6 + heat * 1.8
+      ctx.beginPath()
+      ctx.moveTo(a.x, a.y)
+      ctx.lineTo(b.x, b.y)
+      ctx.stroke()
+    }
+
+    // resting smoke from the tip
+    const idle = now - lastMove > 600
+    if (!reduced && p.cursorSmoke === 'on' && idle && view < 0.5) {
+      smokeAcc += dt
+      if (smokeAcc > 140 && smoke.length < 14) {
+        smokeAcc = 0
+        smoke.push({ x, y: y - 2, age: 0, life: 2.2 + Math.random(), vx: (Math.random() - 0.5) * 4, seed: Math.random() * 6 })
+      }
+    }
+    for (let i = smoke.length - 1; i >= 0; i--) {
+      const s = smoke[i]
+      s.age += dt / 1000
+      if (s.age > s.life) {
+        smoke.splice(i, 1)
+        continue
+      }
+      const k = s.age / s.life
+      const sx = s.x + s.vx * s.age + Math.sin(s.age * 2.2 + s.seed) * 6 * k
+      const sy = s.y - s.age * 24
+      const rr = 3 + k * 16
+      const a = Math.sin(Math.PI * k) * (dark ? 0.1 : 0.07)
+      const gr = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr)
+      const c = dark ? '214,204,190' : '92,78,66'
+      gr.addColorStop(0, `rgba(${c},${a})`)
+      gr.addColorStop(1, `rgba(${c},0)`)
+      ctx.fillStyle = gr
+      ctx.fillRect(sx - rr, sy - rr, rr * 2, rr * 2)
+    }
+
+    // the "View" ring around the tip, over pieces
+    if (view > 0.01) {
+      const R = 30 + 6 * (1 - view)
+      ctx.strokeStyle = dark ? `rgba(237,227,212,${0.55 * view})` : `rgba(42,33,24,${0.5 * view})`
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.arc(x, y, R, 0, Math.PI * 2)
+      ctx.stroke()
+      label.style.opacity = String(view)
+      label.style.transform = `translate3d(${x}px, ${y + R + 10}px, 0) translateX(-50%)`
+    }
+
+    // the nib: brass shank angled up-right, a dark collar, then the hot point
+    const ang = -Math.PI / 4
+    const len = 22
+    const ex = x + Math.cos(ang) * len, ey = y + Math.sin(ang) * len
+    ctx.strokeStyle = dark ? 'rgba(201,160,96,0.9)' : 'rgba(140,96,40,0.92)'
+    ctx.lineWidth = 2.2
+    ctx.beginPath()
+    ctx.moveTo(x + Math.cos(ang) * 6, y + Math.sin(ang) * 6)
+    ctx.lineTo(ex, ey)
+    ctx.stroke()
+    ctx.strokeStyle = dark ? 'rgba(70,52,38,0.95)' : 'rgba(60,44,30,0.9)'
+    ctx.lineWidth = 3.4
+    ctx.beginPath()
+    ctx.moveTo(ex, ey)
+    ctx.lineTo(ex + Math.cos(ang) * 8, ey + Math.sin(ang) * 8)
+    ctx.stroke()
+    ctx.strokeStyle = dark ? 'rgba(160,120,70,0.9)' : 'rgba(110,74,30,0.9)'
+    ctx.lineWidth = 1.2
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + Math.cos(ang) * 6, y + Math.sin(ang) * 6)
+    ctx.stroke()
+    // glow
+    const flick = reduced ? 1 : 0.9 + 0.1 * Math.sin(now / 90) * Math.sin(now / 37)
+    const gR = (10 + press * 14) * flick
+    const g = ctx.createRadialGradient(x, y, 0, x, y, gR)
+    g.addColorStop(0, `rgba(255,170,90,${(dark ? 0.75 : 0.55) * flick})`)
+    g.addColorStop(0.35, `rgba(232,116,42,${(dark ? 0.35 : 0.25) * flick})`)
+    g.addColorStop(1, 'rgba(232,116,42,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(x - gR, y - gR, gR * 2, gR * 2)
+    ctx.fillStyle = hot(0.95)
+    ctx.beginPath()
+    ctx.arc(x, y, 1.6 + press, 0, Math.PI * 2)
+    ctx.fill()
+  })
+
+  return {
+    get active() {
+      return state.active
+    },
+    hide(v: boolean) {
+      state.hidden = v
+    },
   }
-  requestAnimationFrame(tick);
 }
