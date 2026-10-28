@@ -54,7 +54,7 @@ export const WORKS: Work[] = [
   { slug: 'walk-in-the-woods', title: 'Walk in the Woods', medium: 'Basswood panel', dimensions: '10 x 14 in', image: img['walk-in-the-woods'], focus: [0.07, 0.13, 0.7, 0.76], panel: panel('walk-in-the-woods') },
   { slug: 'raven', title: 'The Raven', medium: 'Live-edge slab', dimensions: '12 x 8 in', image: img.raven, focus: [0.12, 0.07, 0.63, 0.83], panel: panel('raven') },
   { slug: 'drummer', title: 'The Drummer', medium: 'Birch panel', dimensions: '8 x 12 in', image: img.drummer, focus: [0.19, 0.13, 0.78, 0.76], panel: panel('drummer') },
-  { slug: 'bush-pilot', title: 'Bush Pilot', medium: 'Birch panel', dimensions: '8 x 12 in', image: img['bush-pilot'], focus: [0.21, 0.24, 0.57, 0.62], panel: panel('bush-pilot') },
+  { slug: 'bush-pilot', title: 'Woodland Firefighter', medium: 'Birch panel', dimensions: '8 x 12 in', image: img['bush-pilot'], focus: [0.21, 0.24, 0.57, 0.62], panel: panel('bush-pilot') },
 ]
 
 export const COPY = {
