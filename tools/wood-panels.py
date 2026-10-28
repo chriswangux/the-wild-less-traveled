@@ -9,7 +9,8 @@ from the burn — pyrography is engraving: the darker a line, the deeper the tip
 strokes are recessed. Writes <slug>-albedo-{1024,512}.webp and <slug>-height.webp, and prints one
 JSON object (outline polygons in uv, sizes) on stdout for tools/wood-images.mjs's manifest.
 (Tracing the bark against the table by colour was tried and failed: the walnut, the bark and the
-burn are all warm browns. The quads are authored at the bark's outer extent instead.)
+burn are all warm browns. The quads are authored at the bark's outer extent instead. A piece whose
+shape is not a rectangle — a round slab — carries a hand-traced `outline` in the source instead.)
 Needs Pillow + numpy only.
 """
 import base64
@@ -108,7 +109,8 @@ def main():
         w, h = (LONG, round(LONG / asp)) if asp >= 1 else (round(LONG * asp), LONG)
         big, mx, my = rectify(im, p['quad'], w, h, MARGIN)
         live = p.get('live', [])
-        poly = outline(w, h, live, p.get('radius', 0.012), sum(map(ord, slug)))
+        # a traced silhouette (uv of the quad) wins over the drawn approximation — for a round slab
+        poly = p.get('outline') or outline(w, h, live, p.get('radius', 0.012), sum(map(ord, slug)))
         face = big.crop((mx, my, mx + w, my + h))
         face.save(out_dir / f'{slug}-albedo-1024.webp', quality=88, method=6)
         face.resize((w // 2, h // 2), Image.LANCZOS).save(out_dir / f'{slug}-albedo-512.webp', quality=84, method=6)

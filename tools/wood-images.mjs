@@ -30,6 +30,7 @@ const WORKS = {
   raven: 'raven.jpeg',
   drummer: 'drummer.jpeg',
   'bush-pilot': 'IMG_7487.jpg_202603281459.jpeg',
+  fox: 'fox.jpeg',
 }
 const WIDTHS = [480, 960]
 

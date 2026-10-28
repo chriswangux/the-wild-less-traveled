@@ -82,5 +82,25 @@
       }
     ],
     "original": "/wood/images/IMG_7487.jpg_202603281459.jpeg"
+  },
+  "fox": {
+    "w": 1775,
+    "h": 2400,
+    "lqip": "data:image/webp;base64,UklGRuwAAABXRUJQVlA4IOAAAABwBgCdASoYACEAPu1mqE8ppaOiKqwBMB2JQBibAeonnE4mWM0/ebNWddKhgCTtnI4vng1KIYj1bwUfF5AA/ZvqtgyAEjBeBPXLnPbbo4olpsCxi2WP+UmGJkEdPjxYKbEnJ+V9ujTbc4py5OIFoHOglrIaNdXY1q4VrC/Dv0IQ+VCLP4yJ0kBkeAOZPKb0CY6n8/dKtr3xDEzqzAa4fLZL2tNiY6FFZeLPyfFq4WqAQ23CK7Kp/EYDcVNoG/G7NqVCfCew0uKpD/CWRMx7pBZIZAhDCwIKTM6FQKE8F0AAAA==",
+    "sizes": [
+      {
+        "w": 480,
+        "url": "/wood/images/web/fox-480.webp"
+      },
+      {
+        "w": 960,
+        "url": "/wood/images/web/fox-960.webp"
+      },
+      {
+        "w": 1775,
+        "url": "/wood/images/web/fox-1775.webp"
+      }
+    ],
+    "original": "/wood/images/fox.jpeg"
   }
 }
