@@ -1,0 +1,306 @@
+/* The Camera panel (src/ui/CameraPanel.ts) — Axe & Kiln's docked director's desk, in TWLT's tokens.
+   A card docked on the right under the top chrome; the picture's projection glides into what is left
+   (CameraRig.setPictureShift), so the canvas never resizes. On a phone it is a sheet from the bottom.
+   No backdrop-filter over the live canvas (stale frames): the card is a dense paper. AA in both themes:
+   body text ink ≥ .72, labels ≥ .72, the accent only on the paper it was chosen for. */
+.camera-panel {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  bottom: 16px;
+  width: 304px;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: calc(var(--twlt-radius) + 6px);
+  border: 1px solid rgba(var(--ink), 0.12);
+  background: rgba(var(--paper), 0.95);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), 0 2px 6px rgba(0, 0, 0, 0.12);
+  color: var(--twlt-text);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 12px;
+  overflow: hidden;
+  transform: translateX(calc(100% + 24px));
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease, visibility 0s linear 0.42s;
+}
+.camera-panel.is-open {
+  transform: none;
+  opacity: 1;
+  visibility: visible;
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, visibility 0s;
+}
+html.is-booting .camera-panel,
+html[data-view='2d'] .camera-panel { display: none; }
+/* one thing on the right edge at a time: the looks and the controls button step back while it is docked */
+html.camera-docked .look-picker,
+html.camera-docked .controls-toggle { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+
+.cmp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 14px 10px 16px;
+  border-bottom: 1px solid rgba(var(--ink), 0.08);
+}
+.cmp-title {
+  margin: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--twlt-text);
+}
+.cmp-sub { margin: 3px 0 0; font-size: 11px; color: rgba(var(--ink), 0.74); }
+.cmp-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--twlt-radius);
+  background: transparent;
+  color: rgba(var(--ink), 0.8);
+  cursor: pointer;
+}
+.cmp-close:hover { background: rgba(var(--ink), 0.08); color: var(--twlt-text); }
+
+.cmp-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(var(--ink), 0.25) transparent;
+}
+
+/* ── the plan ── */
+.cmp-plan {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--twlt-radius);
+  overflow: hidden;
+  border: 1px solid rgba(var(--ink), 0.12);
+  background: rgba(var(--ink), 0.06);
+}
+.cmp-plan canvas, .cmp-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pl-trail { fill: none; stroke: rgba(var(--ink), 0.62); stroke-width: 1.1; stroke-dasharray: 3 2; stroke-linecap: round; stroke-linejoin: round; }
+.pl-canoe { stroke: #B4532A; stroke-width: 3; stroke-linecap: round; }
+.pl-fire { fill: #F08A3C; stroke: rgba(var(--paper), 0.9); stroke-width: 1; }
+.pl-fire-glow { fill: rgba(240, 138, 60, 0.28); }
+.pl-north { font: 600 9px 'JetBrains Mono', monospace; fill: var(--twlt-text); paint-order: stroke; stroke: rgba(var(--paper), 0.85); stroke-width: 3px; }
+.pl-north-arrow { fill: var(--twlt-text); }
+.pl-wedge { fill: color-mix(in srgb, var(--twlt-accent) 26%, transparent); stroke: var(--twlt-accent); stroke-width: 1.2; stroke-linejoin: round; }
+.pl-eye { fill: var(--twlt-accent); stroke: rgba(var(--paper), 0.95); stroke-width: 1.5; }
+.pl-sun-disc { fill: #F2C14E; stroke: rgba(var(--paper), 0.9); stroke-width: 1.2; }
+.pl-sun-rays { stroke: #F2C14E; stroke-width: 1.4; stroke-linecap: round; }
+.pl-sun.is-down .pl-sun-disc { fill: rgba(var(--paper), 0.9); stroke: rgba(var(--ink), 0.6); stroke-dasharray: 2 1.5; }
+.pl-sun-label { font: 400 8.5px 'JetBrains Mono', monospace; fill: var(--twlt-text); paint-order: stroke; stroke: rgba(var(--paper), 0.9); stroke-width: 3px; }
+.pl-pin { cursor: pointer; outline: none; }
+.pl-hit { fill: transparent; }
+.pl-pin-head { fill: rgba(var(--paper), 0.94); stroke: rgba(var(--ink), 0.7); stroke-width: 1.1; transition: fill 0.2s ease, stroke 0.2s ease; }
+.pl-pin-wedge { fill: rgba(var(--ink), 0.34); }
+.pl-pin-num { font: 500 8.5px 'JetBrains Mono', monospace; fill: var(--twlt-text); pointer-events: none; }
+.pl-pin:hover .pl-pin-head, .pl-pin:focus-visible .pl-pin-head { stroke: var(--twlt-accent); stroke-width: 1.6; }
+.pl-pin.is-on .pl-pin-head { fill: var(--twlt-accent); stroke: rgba(var(--paper), 0.95); }
+.pl-pin.is-on .pl-pin-num { fill: rgb(var(--paper)); }
+.pl-pin.is-on .pl-pin-wedge { fill: color-mix(in srgb, var(--twlt-accent) 60%, transparent); }
+
+.cmp-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+  margin: 8px 0 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  color: rgba(var(--ink), 0.82);
+}
+.cmp-shot { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--twlt-accent) 45%, transparent);
+  border-radius: var(--twlt-radius);
+  background: transparent;
+  color: var(--twlt-accent);
+  font: inherit;
+  cursor: pointer;
+}
+.cmp-back[hidden] { display: none; }
+.cmp-back:hover svg { transform: rotate(-60deg); }
+.cmp-back svg { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* ── sections and rows ── */
+.cmp-sec { padding: 12px 0; border-top: 1px solid rgba(var(--ink), 0.08); }
+.cmp-sec:first-of-type { margin-top: 8px; }
+.cmp-label {
+  margin: 0 0 8px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 400;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(var(--ink), 0.78);
+}
+.cmp-label span { margin-left: 6px; letter-spacing: 0.04em; text-transform: none; color: rgba(var(--ink), 0.72); }
+.cmp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+.cmp-row + .cmp-row { margin-top: 4px; }
+.cmp-key { margin: 0; font-size: 12px; font-weight: 400; color: rgba(var(--ink), 0.82); white-space: nowrap; }
+.cmp-key--head { font-weight: 500; color: var(--twlt-text); }
+.cmp-val { flex: none; min-width: 42px; text-align: right; font: 10.5px 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; color: rgba(var(--ink), 0.8); }
+.cmp-note { margin: 6px 0 0; font: 10.5px/1.45 'JetBrains Mono', monospace; color: rgba(var(--ink), 0.76); }
+.cmp-note:empty { display: none; }
+.camera-panel kbd {
+  font: 400 9px 'JetBrains Mono', monospace;
+  margin-left: 6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(var(--ink), 0.2);
+  color: rgba(var(--ink), 0.76);
+  letter-spacing: 0;
+}
+
+/* segmented buttons: the Axe & Kiln .seg, in TWLT's ink */
+.cmp-seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--twlt-radius) + 2px);
+  border: 1px solid rgba(var(--ink), 0.12);
+  background: rgba(var(--ink), 0.04);
+}
+.cmp-seg button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 0;
+  border-radius: calc(var(--twlt-radius) - 1px);
+  background: transparent;
+  color: rgba(var(--ink), 0.8);
+  font: 400 10.5px 'JetBrains Mono', monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.cmp-seg button:hover { background: rgba(var(--ink), 0.08); color: var(--twlt-text); }
+.cmp-seg button[aria-pressed='true'] {
+  background: rgba(var(--ink), 0.14);
+  color: var(--twlt-text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--twlt-accent) 45%, transparent);
+}
+.cmp-seg button:focus-visible, .cmp-switch:focus-visible, .cmp-wide:focus-visible, .cmp-text:focus-visible, .cmp-back:focus-visible, .cmp-close:focus-visible {
+  outline: 1.5px solid var(--twlt-accent);
+  outline-offset: 1px;
+}
+.cmp-lens button { padding: 6px 4px; }
+.cmp-mini { flex: none; }
+.cmp-stops { flex: 1; margin-left: 4px; }
+.cmp-stops button { padding: 5px 2px; font-size: 10px; }
+
+.cmp-range {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  margin: 0;
+  background: transparent;
+  accent-color: var(--twlt-accent);
+  cursor: pointer;
+}
+
+.cmp-switch {
+  flex: none;
+  position: relative;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid rgba(var(--ink), 0.3);
+  border-radius: 999px;
+  background: rgba(var(--ink), 0.1);
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.cmp-switch i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(var(--ink), 0.75);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+}
+.cmp-switch[aria-checked='true'] { background: var(--twlt-accent); border-color: var(--twlt-accent); }
+.cmp-switch[aria-checked='true'] i { transform: translateX(14px); background: rgb(var(--paper)); }
+
+/* depth of field: the controls fold away while it is off */
+.cmp-dof-body { opacity: 0; display: block; max-height: 0; overflow: hidden; transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease; }
+.cmp-dof-body.is-on { max-height: 320px; opacity: 1; }
+.cmp-dist-row { display: none; }
+.camera-panel.dof-manual .cmp-dist-row { display: flex; }
+
+.cmp-wide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0 2px;
+  padding: 7px 10px;
+  border: 1px solid rgba(var(--ink), 0.16);
+  border-radius: var(--twlt-radius);
+  background: transparent;
+  color: rgba(var(--ink), 0.84);
+  font: 400 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+.cmp-wide span { flex: 1; }
+.cmp-wide:hover { background: rgba(var(--ink), 0.06); color: var(--twlt-text); }
+.cmp-wide[aria-pressed='true'] { border-color: var(--twlt-accent); color: var(--twlt-accent); }
+
+.cmp-foot { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid rgba(var(--ink), 0.08); font-size: 11px; line-height: 1.5; color: rgba(var(--ink), 0.76); }
+.cmp-actions { display: flex; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.cmp-text {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--twlt-radius);
+  background: transparent;
+  color: rgba(var(--ink), 0.84);
+  font: 400 11.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  cursor: pointer;
+}
+.cmp-text:hover { background: rgba(var(--ink), 0.07); color: var(--twlt-text); }
+
+/* ── a phone: a sheet from the bottom, the picture left where it is ── */
+@media (max-width: 720px) {
+  .camera-panel {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: min(62vh, 560px);
+    transform: translateY(calc(100% + 24px));
+  }
+  .cmp-plan { width: min(100%, 240px); margin: 0 auto; }
+  /* the sheet covers the lower half: what it would sit on steps out until it closes */
+  html.camera-docked .camera-rail,
+  html.camera-docked .site-footer,
+  html.camera-docked .time-label { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-panel, .camera-panel.is-open, .cmp-dof-body, .cmp-switch, .cmp-switch i, .cmp-back svg, .cmp-seg button { transition: none; }
+}

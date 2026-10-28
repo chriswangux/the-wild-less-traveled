@@ -24,6 +24,7 @@ import { DayNightCycle } from '../scene/DayNightCycle'
 import { lookById, type Look } from '../look/looks'
 import { ShaderLayer, type ShaderId, type ShaderMode } from './Shader'
 import { Water } from './water/Water'
+import { Dof } from './Dof'
 
 const ALT_M = 1500
 const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
@@ -125,6 +126,8 @@ export class Engine {
   readonly water = new Water()
   private readonly post = new Post()
   readonly gov = new Governor()
+  /** thin-lens depth of field (the Camera panel; off by default, never on the Low tier) */
+  readonly dof = new Dof()
   private hdr: THREE.WebGLRenderTarget
   /** the world drawn with its G attachment (normal, key light, id) for the 3D shader layer */
   private hdrG: THREE.WebGLRenderTarget
@@ -432,6 +435,7 @@ export class Engine {
     this.hdrG.setSize(this.inW, this.inH)
     this.comp.setSize(this.inW, this.inH)
     this.fxRT.setSize(this.inW, this.inH)
+    this.dof.setSize(this.inW, this.inH)
     const m = Math.max(this.tier.mirror, 0.25)
     this.mirror.setSize(Math.max(2, Math.round(this.inW * m)), Math.max(2, Math.round(this.inH * m)))
     this.water.resize(this.mirror.width, this.mirror.height)
@@ -635,10 +639,15 @@ export class Engine {
       PU.tFx.value = this.fxRT.texture
     }
 
-    const bloom = this.post.bloom(r, this.comp.texture, this.inW, this.inH, exposure)
-    const rays = this.post.godRays(r, this.comp.texture, main.depthTexture!, camera, this.sun, exposure, PU.uRaysK.value > 0 ? 1 : 0, this.frame)
+    // depth of field: on the finished HDR picture, before bloom (a defocused highlight blooms as a disc)
+    const hdrTex = this.dof.render(r, this.comp.texture, main.depthTexture!, camera, {
+      focus: this.dofFocus(), dt, frame: this.frame, tier: this.tierKey, scale: this.gov.scale,
+    }) ? this.dof.out.texture : this.comp.texture
 
-    PU.tHDR.value = this.comp.texture
+    const bloom = this.post.bloom(r, hdrTex, this.inW, this.inH, exposure)
+    const rays = this.post.godRays(r, hdrTex, main.depthTexture!, camera, this.sun, exposure, PU.uRaysK.value > 0 ? 1 : 0, this.frame)
+
+    PU.tHDR.value = hdrTex
     PU.tBloom.value = bloom
     PU.tRays.value = rays
     PU.tDepth.value = main.depthTexture
@@ -678,6 +687,19 @@ export class Engine {
       gb: geo ? main.textures[1] : null, depth: geo ? main.depthTexture : null, camera,
       sunY: this.sun.y, timeS: this.timeS,
     })
+  }
+
+  /** the distance the lens focuses at: the camera's own subject, a picked point, or a set distance */
+  private dofFocus(): number {
+    const s = this.dof.settings
+    if (!s.on) return 0
+    if (s.focus === 'manual') return s.distance
+    const cam = this.cam.camera
+    if (s.focus === 'point' && this.dof.hasPoint) {
+      const fwd = cam.getWorldDirection(new THREE.Vector3())
+      return Math.max(0.5, this.dof.point.clone().sub(cam.position).dot(fwd))
+    }
+    return this.cam.focusDistance()
   }
 
   /** the light the frame was exposed for: for QA scripts tuning a look */
@@ -730,6 +752,7 @@ export class Engine {
     this.composite.dispose(); this.water.dispose(); this.post.dispose(); this.atmo.dispose(); this.shadows.dispose()
     this.shader.dispose()
     for (const t of [this.hdr, this.hdrG, this.mirror, this.comp, this.fxRT, this.prevRT, this.aaA, this.aaB]) { t.depthTexture?.dispose(); t.dispose() }
+    this.dof.dispose()
     this.aa.fxaa.dispose(); this.aa.blit.dispose()
     this.cam.dispose()
     this.lod.dispose()

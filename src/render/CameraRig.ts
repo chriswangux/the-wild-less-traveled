@@ -56,6 +56,27 @@ const MODE_KEY = 'twlt-camera-mode'
 export type AvoidMode = 'soft' | 'strict' | 'off'
 export const AVOID_MODES: AvoidMode[] = ['soft', 'strict', 'off']
 const AVOID_KEY = 'twlt-camera-avoid'
+/** how a view change travels: an eased glide along a planned path, or a cut */
+export type CameraMoves = 'glide' | 'cut'
+export const CAMERA_MOVES: CameraMoves[] = ['glide', 'cut']
+const MOVES_KEY = 'twlt-camera-moves'
+const SPEED_KEY = 'twlt-camera-speed'
+const LENS_KEY = 'twlt-camera-lens'
+const BREATH_KEY = 'twlt-camera-breath'
+export const SPEED_MIN = 0.5
+export const SPEED_MAX = 2
+/** the lenses a camera bag holds (null = Native: the view's own framing, the fov the Controls slider sets) */
+export const LENSES = [null, 18, 24, 35, 50, 85] as const
+export type LensChoice = (typeof LENSES)[number]
+/** full-frame equivalent on a 16:9 crop: a 20.25 mm sensor height (the DOF pass uses the same) */
+export const SENSOR_H = 20.25
+export const lensFov = (mm: number): number => (2 * Math.atan(SENSOR_H / 2 / mm) * 180) / Math.PI
+export const fovLens = (fov: number): number => SENSOR_H / 2 / Math.tan((fov * Math.PI) / 360)
+const tanHalf = (fov: number): number => Math.tan((fov * Math.PI) / 360)
+const fromTanHalf = (t: number): number => (Math.atan(t) * 360) / Math.PI
+/** what the rig remembers as "the shot": the view or saved view it last went to, so a free look can glide back */
+/** `exact`: return to this pose itself rather than re-resolving the view (the opening frame, which was never flown to) */
+export interface Shot { kind: 'view' | 'saved' | 'pose'; id: string | null; eye: THREE.Vector3; target: THREE.Vector3; exact?: boolean }
 
 const TAU = Math.PI * 2
 const HALF = 2000
@@ -100,6 +121,9 @@ const sst = (a: number, b: number, x: number): number => { const u = clamp((x - 
 const turn = (a: number, b: number): number => { const d = (b - a) % TAU; return d > Math.PI ? d - TAU : d < -Math.PI ? d + TAU : d }
 
 const ease = (u: number): number => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2)
+/** quintic smootherstep: zero velocity and acceleration at both ends (Axe & Kiln's glide) */
+const UP = new THREE.Vector3(0, 1, 0)
+const ease5 = (x: number): number => x * x * x * (x * (x * 6 - 15) + 10)
 const damp = (c: number, t: number, r: number, dt: number): number => t + (c - t) * Math.pow(1 - r, dt * 60)
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v))
 interface Spring { x: number; v: number }
@@ -144,10 +168,33 @@ export function initialCameraMode(params = new URLSearchParams(location.search))
   return 'free'
 }
 
+function initialMoves(params = new URLSearchParams(location.search)): CameraMoves {
+  const q = params.get('moves') as CameraMoves | null
+  if (q && CAMERA_MOVES.includes(q)) return q
+  try { const s = localStorage.getItem(MOVES_KEY) as CameraMoves | null; if (s && CAMERA_MOVES.includes(s)) return s } catch { /* private mode */ }
+  return 'glide'
+}
+function initialSpeed(): number {
+  try { const v = parseFloat(localStorage.getItem(SPEED_KEY) ?? ''); if (Number.isFinite(v)) return clamp(v, SPEED_MIN, SPEED_MAX) } catch { /* private mode */ }
+  return 1
+}
+function initialLens(params = new URLSearchParams(location.search)): number | null {
+  const q = params.get('lens')
+  if (q !== null) { const v = parseFloat(q); return Number.isFinite(v) && v >= 10 && v <= 200 ? v : null }
+  try { const v = parseFloat(localStorage.getItem(LENS_KEY) ?? ''); if (Number.isFinite(v) && v >= 10 && v <= 200) return v } catch { /* private mode */ }
+  return null
+}
+function initialBreath(params = new URLSearchParams(location.search)): boolean {
+  if (params.has('breath')) return params.get('breath') !== '0'
+  try { const v = localStorage.getItem(BREATH_KEY); if (v === '0' || v === '1') return v === '1' } catch { /* private mode */ }
+  return true
+}
+
+/** a glide: an arc-length cubic Bézier for the eye, the look-at racked a little ahead of it */
 interface Travel {
   t0: number; dur: number
-  e0: THREE.Vector3; e1: THREE.Vector3; l0: THREE.Vector3; l1: THREE.Vector3
-  arc: number
+  curve: THREE.CubicBezierCurve3
+  e1: THREE.Vector3; l0: THREE.Vector3; l1: THREE.Vector3
 }
 
 export class CameraRig {
@@ -159,7 +206,23 @@ export class CameraRig {
   baseRadius = 60
   /** director eye height above the ground */
   baseHeight = 40
+  /** the Native lens (vertical fov, degrees): the Controls slider sets it; a chosen lens overrides it */
   fov = 42
+  /** a chosen focal length in mm (full-frame equivalent), or null for Native; persisted */
+  lensMm: number | null = initialLens()
+  /** glide or cut between shots; persisted */
+  moves: CameraMoves = initialMoves()
+  /** glide speed multiplier (0.5–2); persisted */
+  speed = initialSpeed()
+  /** operator breath: a resting shot carries a hand-held camera's faint life; persisted */
+  breathOn = initialBreath()
+  /** the shot the camera last went to (a view, a saved view or a link), kept through a free look */
+  shot: Shot | null = null
+  /** the next plain click on the picture picks the depth-of-field focus (onFocusPick) instead of anything else */
+  focusArmed = false
+  onFocusPick: ((x: number, y: number) => void) | null = null
+  /** the last glide's plan: the eye path, its length (m), samples that hit something, whether it cut */
+  route: { path: number[][]; length: number; collisions: number; cut: boolean; reason: string | null; duration: number } = { path: [], length: 0, collisions: 0, cut: false, reason: null, duration: 0 }
   frozen = false
   /** the authored view the camera is on (or flying to); null once a hand moves it */
   view: ViewId | null = HOME_VIEW
@@ -177,6 +240,8 @@ export class CameraRig {
   onPick: ((x: number, y: number) => void) | null = null
   /** a touch long-press began (x, y) or ended (null): the host draws the filling ring */
   onPress: ((at: { x: number; y: number } | null) => void) | null = null
+  /** a word for the status pill ("Obstructed route — cut") */
+  onSay: ((msg: string) => void) | null = null
   /** canopy height above the ground at x, z (metres; 0 in the open) — set by the host once a world exists */
   canopyAt: ((x: number, z: number) => number) | null = null
   /** held keys, written by the keyboard layer and integrated each frame */
@@ -244,6 +309,16 @@ export class CameraRig {
   /** the lens as shown: eases between Free's and the first-person zoom */
   private lens = 42
   private lensUntil = 0
+  /** the lens a pick changes is eased in tan space over 450 ms (Axe & Kiln) */
+  private lensTo = 42
+  private lensTw: { t0: number; from: number } | null = null
+  /** breath: eased weight, and the offsets added this frame (taken off again for poses and state) */
+  private breathW = 0
+  private readonly breathE = new THREE.Vector3()
+  private readonly breathL = new THREE.Vector3()
+  /** the picture's principal point slides left by this share of its width (a docked panel), eased */
+  private shiftTo = 0
+  private shift = 0
 
   constructor(
     private readonly dom: HTMLElement,
@@ -275,6 +350,109 @@ export class CameraRig {
     if (m === this.avoid) return
     this.avoid = m
     this.emit()
+  }
+
+  /** glide or cut between shots, and the glide speed (0.5–2); persisted. A cut chosen mid-glide lands now */
+  setMoves(m: CameraMoves, speed = this.speed, persist = true): { moves: CameraMoves; speed: number } {
+    if (!CAMERA_MOVES.includes(m)) throw new Error(`unknown camera moves "${m}" — valid: ${CAMERA_MOVES.join(', ')}`)
+    if (!Number.isFinite(speed) || speed <= 0) throw new Error(`camera speed must be a positive number (${SPEED_MIN}–${SPEED_MAX})`)
+    const sp = Math.round(clamp(speed, SPEED_MIN, SPEED_MAX) * 100) / 100
+    if (persist) try { localStorage.setItem(MOVES_KEY, m); localStorage.setItem(SPEED_KEY, String(sp)) } catch { /* private mode */ }
+    const changed = m !== this.moves || sp !== this.speed
+    this.moves = m
+    this.speed = sp
+    if (m === 'cut' && this.travel) this.arrive(this.travel)
+    if (changed) this.emit()
+    return { moves: m, speed: sp }
+  }
+
+  /** choose a focal length in mm (full-frame equivalent, 10–200), or null for Native; eased, persisted */
+  setLens(mm: number | null, persist = true): void {
+    if (mm !== null && (!Number.isFinite(mm) || mm < 10 || mm > 200)) throw new Error('lens must be null (Native) or 10–200 mm — the bag holds 18, 24, 35, 50, 85')
+    if (persist) try { if (mm === null) localStorage.removeItem(LENS_KEY); else localStorage.setItem(LENS_KEY, String(mm)) } catch { /* private mode */ }
+    if (mm === this.lensMm) return
+    this.lensMm = mm
+    this.emit()
+  }
+
+  /** the next longer (+1) or wider (−1) lens in the bag, from what is on now; returns it */
+  stepLens(dir: 1 | -1): number {
+    const cur = this.lensMm ?? fovLens(this.fov)
+    const bag = LENSES.filter((n): n is Exclude<LensChoice, null> => n !== null)
+    const next = dir > 0 ? bag.find((n) => n > cur + 0.1) ?? bag[bag.length - 1] : [...bag].reverse().find((n) => n < cur - 0.1) ?? bag[0]
+    this.setLens(next)
+    return next
+  }
+
+  /** the vertical fov (degrees) the lens choice asks for in Free: the chosen lens, or Native */
+  targetFov(): number { return this.lensMm === null ? this.fov : lensFov(this.lensMm) }
+  /** the vertical fov as drawn this frame (eases between lenses and into Walk / Fly) */
+  get shownFov(): number { return this.lens }
+
+  /** operator breath on a resting shot; persisted */
+  setBreath(on: boolean, persist = true): void {
+    if (persist) try { localStorage.setItem(BREATH_KEY, on ? '1' : '0') } catch { /* private mode */ }
+    if (on === this.breathOn) return
+    this.breathOn = on
+    this.emit()
+  }
+
+  /** arm (or disarm) the focus pick: the next plain click or tap on the picture sets the focus */
+  armFocus(on = !this.focusArmed): boolean {
+    if (on === this.focusArmed) return on
+    this.focusArmed = on
+    this.emit()
+    return on
+  }
+
+  /** a hand has taken the camera off the shot it last went to (Free, at rest or moving by hand) */
+  get offShot(): boolean {
+    return this.mode === 'free' && this.shot !== null && this.view === null && this.saved === null && this.travel === null
+  }
+
+  /** glide back to the shot (the ↺ on the shot bar, R); false if there is none */
+  returnToShot(): boolean {
+    const s = this.shot
+    if (!s) return false
+    if (s.kind === 'view' && s.id && s.exact) {
+      this.flyTo(s.eye.clone(), s.target.clone(), {})
+      this.view = s.id as ViewId
+      this.emit()
+    } else if (s.kind === 'view' && s.id) this.goToView(s.id as ViewId)
+    else this.flyToPose(s.eye, s.target, { saved: s.kind === 'saved' ? s.id : null })
+    return true
+  }
+
+  /**
+   * a docked panel covers `px` CSS px of the picture's right edge: the projection's centre glides to the
+   * middle of what is left, so the subject stays framed and the canvas is never resized (a view offset,
+   * which every raycast, marker and post pass follows through the projection matrix)
+   */
+  setPictureShift(px: number, cssWidth: number): void {
+    this.shiftTo = cssWidth > 1 ? clamp(px / 2 / cssWidth, 0, 0.4) : 0
+    if (this.reduced.matches || !this.placed) this.shift = this.shiftTo
+  }
+
+  /**
+   * how far the lens should focus on its own (DOF auto focus): the pivot's depth along the view axis
+   * in Free; in Walk, Fly and Director, where the centre ray meets the land, the water or the canopy
+   */
+  focusDistance(): number {
+    const cam = this.camera
+    const fwd = cam.getWorldDirection(new THREE.Vector3())
+    if (this.mode === 'free') {
+      const d = new THREE.Vector3(this.goal.tx, this.goal.ty, this.goal.tz).sub(cam.position).dot(fwd)
+      if (d > 0.5) return d
+    }
+    const r = this.dom.getBoundingClientRect()
+    // the projection's axis sits in the middle of what a docked panel leaves of the picture
+    const hit = this.pick(r.left + r.width * (0.5 - this.shift), r.top + r.height / 2)
+    return hit ? Math.max(0.5, hit.sub(cam.position).dot(fwd)) : 2000
+  }
+
+  /** a saved view was deleted: a shot that named it is let go */
+  forgetShot(savedId: string): void {
+    if (this.shot?.kind === 'saved' && this.shot.id === savedId) { this.shot = null; this.emit() }
   }
 
   /**
@@ -374,6 +552,7 @@ export class CameraRig {
     const v = resolveView(id, this.landmarks())
     this.flyTo(v.eye, v.target, opts)
     this.view = id
+    this.shot = { kind: 'view', id, eye: v.eye.clone(), target: v.target.clone() }
     this.emit()
   }
 
@@ -385,6 +564,7 @@ export class CameraRig {
     this.flyTo(eye.clone(), target.clone(), opts)
     this.view = null
     this.saved = opts.saved ?? null
+    this.shot = { kind: this.saved ? 'saved' : 'pose', id: this.saved, eye: eye.clone(), target: target.clone() }
     this.emit()
   }
 
@@ -395,30 +575,100 @@ export class CameraRig {
     this.zeroFling()
     this.saved = null
     this.handFlown = false
-    const e0 = this.camera.position.clone(), l0 = this.lookPt.clone()
+    const e0 = this.camera.position.clone().sub(this.breathE), l0 = this.lookPt.clone().sub(this.breathL)
     const d = e0.distanceTo(eye) + 0.35 * l0.distanceTo(target)
-    if (opts.instant || this.reduced.matches || d < 0.05 || !this.placed) {
-      this.travel = null
-      this.adopt(eye, target)
-      this.shown = { ...this.goal }
-      this.refDist = this.goal.dist
-      this.settleSprings()
-      return
-    }
-    // the arc: the straight line's worst shortfall under the land (+ 60 m), weighted so it is met
-    // where the arc is low, plus a lift that grows with the distance flown
+    const reason = opts.instant ? 'instant' : this.reduced.matches ? 'reduced motion' : !this.placed || d < 0.05 ? 'still' : this.moves === 'cut' ? 'cut' : null
+    if (!reason) {
+      const plan = this.planRoute(e0, l0, eye, target)
+      const a = l0.clone().sub(e0).normalize(), b = target.clone().sub(eye).normalize()
+      if (plan.collisions === 0) {
+        const dur = clamp(1.2 + plan.length / 1100 + a.angleTo(b) * 0.35, 1.3, 5) / this.speed
+        this.travel = { t0: this.clock, dur, curve: plan.curve, e1: eye, l0, l1: target }
+        this.route = { path: plan.curve.getPoints(48).map((p) => p.toArray().map((n) => Math.round(n * 10) / 10)), length: Math.round(plan.length), collisions: 0, cut: false, reason: null, duration: Math.round(dur * 100) / 100 }
+        this.settleSprings()
+        return
+      }
+      // an obstructed route is an explicit cut, never a camera through a hill or the trees
+      this.route = { path: [], length: Math.round(plan.length), collisions: plan.collisions, cut: true, reason: 'obstructed', duration: 0 }
+      this.onSay?.('Obstructed route — cut')
+    } else this.route = { path: [], length: 0, collisions: 0, cut: true, reason, duration: 0 }
+    this.travel = null
+    this.adopt(eye, target)
+    this.shown = { ...this.goal }
+    this.refDist = this.goal.dist
+    this.settleSprings()
+    if (this.touring) this.tourAt = this.clock + DWELL
+  }
+
+  /**
+   * Axe & Kiln's planner, at landscape scale: a cubic Bézier that leaves backward along the old line of
+   * sight and arrives forward along the new one, tried with lifts, handle lengths and a swing to either
+   * side; each is sampled against the land (a clearance that grows away from the ends), the canopy (once
+   * clear of the ends) and the trunks. The shortest clean one wins; if none is clean, the caller cuts.
+   */
+  private planRoute(e0: THREE.Vector3, l0: THREE.Vector3, e1: THREE.Vector3, l1: THREE.Vector3): { curve: THREE.CubicBezierCurve3; length: number; collisions: number } {
+    const up = new THREE.Vector3(0, 1, 0)
+    const chord = e1.clone().sub(e0)
+    const d = chord.length()
+    const back = e0.clone().sub(l0).normalize()
+    const arrive = l1.clone().sub(e1).normalize()
+    const side = chord.clone().cross(up)
+    if (side.lengthSq() < 1e-6) side.set(1, 0, 0)
+    side.normalize()
+    const handle = clamp(d * 0.3, 2, 900), swing = Math.min(900, d * 0.26)
+    // the straight line's worst shortfall under the land (+ 60 m), met where the arc is low
     let need = 0
     for (let i = 1; i < 24; i++) {
-      const u = i / 24, k = ease(u)
-      const x = e0.x + (eye.x - e0.x) * k, z = e0.z + (eye.z - e0.z) * k
-      const y = e0.y + (eye.y - e0.y) * k
+      const u = i / 24
+      const x = e0.x + chord.x * u, z = e0.z + chord.z * u, y = e0.y + chord.y * u
       const short = Math.max(this.heightAt(x, z), 0) + 60 - y
-      if (short > 0) need = Math.max(need, short / Math.max(Math.sin(Math.PI * u), 0.3))
+      if (short > 0) need = Math.max(need, short / 0.75)
     }
-    const arc = Math.min(1600, Math.max(need, 0.1 * e0.distanceTo(eye)))
-    const dur = clamp(1.5 + d / 1100, 1.5, 4.6)
-    this.travel = { t0: this.clock, dur, e0, e1: eye, l0, l1: target, arc }
+    let best: { curve: THREE.CubicBezierCurve3; length: number; collisions: number; score: number } | null = null
+    const consider = (lift: number, s: number, lat: number): void => {
+      lift = Math.min(lift, 2400)
+      const c0 = e0.clone().addScaledVector(back, handle * s).addScaledVector(side, lat * swing)
+      const c1 = e1.clone().addScaledVector(arrive, -handle * s).addScaledVector(side, lat * swing)
+      c0.y += lift; c1.y += lift
+      const curve = new THREE.CubicBezierCurve3(e0.clone(), c0, c1, e1.clone())
+      curve.arcLengthDivisions = 64
+      const length = curve.getLength()
+      const base = length + lift * 0.25 + Math.abs(lat) * swing * 0.1
+      if (best && best.collisions === 0 && base >= best.score) return
+      const collisions = this.routeHits(curve, e0, e1)
+      const score = collisions * 1e6 + base
+      if (!best || score < best.score) best = { curve, length, collisions, score }
+    }
+    for (const lift of [0, d * 0.15, d * 0.3, d * 0.5, need]) for (const s of [0.5, 1, 1.6]) for (const lat of [0, -1, 1]) consider(lift, s, lat)
+    if (best!.collisions) for (const lift of [d * 0.8, d * 1.2, d * 1.8, need * 1.5 + 120]) for (const lat of [-1.6, 0, 1.6]) consider(lift, 1, lat)
+    const b = best!
+    return { curve: b.curve, length: b.length, collisions: b.collisions }
+  }
+
+  /** samples of a route that are under the land (plus clearance), in the canopy, in a trunk or off the world */
+  private routeHits(curve: THREE.CubicBezierCurve3, e0: THREE.Vector3, e1: THREE.Vector3): number {
+    let n = 0
+    const p = new THREE.Vector3()
+    for (let i = 1; i < 48; i++) {
+      curve.getPoint(i / 48, p)
+      if (Math.abs(p.x) > HALF + 400 || Math.abs(p.z) > HALF + 400 || p.y > CEIL + 400) { n++; continue }
+      const endD = Math.min(p.distanceTo(e0), p.distanceTo(e1))
+      const canopy = this.canopyAt ? this.canopyAt(p.x, p.z) * canopyW(endD) : 0
+      if (p.y < Math.max(this.heightAt(p.x, p.z), 0) + Math.min(40, endD * 0.25) + canopy) { n++; continue }
+      if (endD > 3 && this.inObstacle(p.x, p.y, p.z)) n++
+    }
+    return n
+  }
+
+  /** a glide lands: the orbit adopts the shot, springs settle, the tour holds */
+  private arrive(tr: Travel): void {
+    this.travel = null
+    this.adopt(tr.e1, tr.l1)
+    this.shown = { ...this.goal }
+    this.refDist = this.goal.dist
     this.settleSprings()
+    if (this.touring) this.tourAt = this.clock + DWELL
+    this.emit()
   }
 
   /** where the camera is now: eye and pivot (what a saved view stores) */
@@ -428,7 +678,7 @@ export class CameraRig {
       const n = this.nav, c = Math.cos(n.pitch), e = n.p.clone()
       return { eye: e, target: new THREE.Vector3(e.x - Math.sin(n.yaw) * c * 10, e.y + Math.sin(n.pitch) * 10, e.z - Math.cos(n.yaw) * c * 10) }
     }
-    return { eye: this.camera.position.clone(), target: this.lookPt.clone() }
+    return { eye: this.camera.position.clone().sub(this.breathE), target: this.lookPt.clone().sub(this.breathL) }
   }
 
   /** the first-person pose (eye, yaw, pitch), or null outside Walk and Fly */
@@ -487,7 +737,7 @@ export class CameraRig {
     const d = clamp(Math.min(this.shown.dist, cur.distanceTo(P)), 45, 1400)
     const yaw0 = Math.atan2(cur.x - P.x, cur.z - P.z)
     const p0 = clamp(this.shown.pitch, 0.12, 0.6)
-    const lift = 0.33 * d * Math.tan(THREE.MathUtils.degToRad(this.fov) / 2)
+    const lift = 0.33 * d * Math.tan(THREE.MathUtils.degToRad(this.targetFov()) / 2)
     const yaws = [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.4, -2.4, Math.PI]
     const pitches = [p0, p0 + 0.12, p0 + 0.26, p0 + 0.42, 0.95]
     const e = new THREE.Vector3()
@@ -686,10 +936,12 @@ export class CameraRig {
     mode: CameraMode; view: ViewId | null; saved: string | null; touring: boolean; travelling: boolean; tool: HandTool; zoom: number
     eye: number[]; target: number[]; ground: number; pivotGround: number; pushIn: number; lift: number
     avoid: AvoidMode; canopy: number; underCanopy: boolean; handFlown: boolean
+    moves: CameraMoves; speed: number; lens: number | null; fov: number; nativeFov: number; offShot: boolean
+    shot: null | { kind: Shot['kind']; id: string | null }; breath: { on: boolean; weight: number }; focusArmed: boolean; pictureShift: number
     nav: null | { speed: number; agl: number; slope: number; yaw: number; pitch: number; fov: number; transitioning: boolean; following: string | null; walkingTo: number[] | null }
   } {
     const r = (v: THREE.Vector3): number[] => v.toArray().map((n) => Math.round(n * 10) / 10)
-    const p = this.camera.position, t = this.lookPt, k = (n: number): number => Math.round(n * 10) / 10
+    const p = this.camera.position.clone().sub(this.breathE), t = this.lookPt.clone().sub(this.breathL), k = (n: number): number => Math.round(n * 10) / 10
     return {
       mode: this.mode, view: this.view, saved: this.saved, touring: this.touring, travelling: this.travelling, tool: this.tool, zoom: this.zoomPercent(),
       eye: r(p), target: r(t),
@@ -700,6 +952,9 @@ export class CameraRig {
       /** the eye is below the canopy top where it stands (in the forest) */
       underCanopy: !!this.canopyAt && this.canopyAt(p.x, p.z) > 2 && p.y < Math.max(this.heightAt(p.x, p.z), 0) + this.canopyAt(p.x, p.z) - 1,
       handFlown: this.handFlown,
+      moves: this.moves, speed: this.speed, lens: this.lensMm, fov: Math.round(this.lens * 100) / 100, nativeFov: this.fov, offShot: this.offShot,
+      shot: this.shot && { kind: this.shot.kind, id: this.shot.id },
+      breath: { on: this.breathOn, weight: Math.round(this.breathW * 1000) / 1000 }, focusArmed: this.focusArmed, pictureShift: Math.round(this.shift * 1000) / 1000,
       nav: isNavMode(this.mode) ? {
         speed: k(this.nav.speed), agl: k(p.y - (this.mode === 'walk' ? this.heightAt(p.x, p.z) : Math.max(this.heightAt(p.x, p.z), 0))), slope: Math.round(this.nav.slope * 100) / 100,
         yaw: Math.round(this.nav.yaw * 1000) / 1000, pitch: Math.round(this.nav.pitch * 1000) / 1000, fov: k(this.nav.fov),
@@ -720,12 +975,32 @@ export class CameraRig {
     const cam = this.camera
     // the lens eases between Free's and the first-person zoom; otherwise it is exactly the set fov
     const nav = isNavMode(this.mode)
-    if (nav || this.clock < this.lensUntil) this.lens = damp(this.lens, nav ? this.nav.fov : this.fov, this.reduced.matches ? 1 : 0.12, Math.min(dtS, 0.1))
-    else this.lens = this.fov
-    if (cam.fov !== this.lens || cam.aspect !== aspect) {
+    const want = this.targetFov()
+    if (want !== this.lensTo) {
+      // a lens pick (or a Native fov change) eases over 450 ms in tan space — a constant-rate zoom
+      if (!nav && this.placed && !this.reduced.matches && this.clock >= this.lensUntil) this.lensTw = { t0: this.clock, from: this.lens }
+      this.lensTo = want
+    }
+    if (nav || this.clock < this.lensUntil) { this.lensTw = null; this.lens = damp(this.lens, nav ? this.nav.fov : want, this.reduced.matches ? 1 : 0.12, Math.min(dtS, 0.1)) }
+    else if (this.lensTw) {
+      const u = clamp((this.clock - this.lensTw.t0) / 0.45, 0, 1)
+      this.lens = fromTanHalf(tanHalf(this.lensTw.from) + (tanHalf(want) - tanHalf(this.lensTw.from)) * ease5(u))
+      if (u >= 1) this.lensTw = null
+    } else this.lens = want
+    const sk = this.reduced.matches ? 1 : 1 - Math.exp(-Math.min(dtS, 0.1) / 0.11)
+    this.shift += (this.shiftTo - this.shift) * sk
+    if (Math.abs(this.shiftTo - this.shift) < 1e-4) this.shift = this.shiftTo
+    if (this.shift > 0) {
       cam.fov = this.lens
       cam.aspect = aspect
-      cam.updateProjectionMatrix()
+      // the full picture, viewed through a window slid right: the scene moves left by the shift
+      const W = 1000 * aspect
+      cam.setViewOffset(W, 1000, this.shift * W, 0, W, 1000)
+    } else if (cam.fov !== this.lens || cam.aspect !== aspect || cam.view?.enabled) {
+      cam.fov = this.lens
+      cam.aspect = aspect
+      if (cam.view?.enabled) cam.clearViewOffset()
+      else cam.updateProjectionMatrix()
     }
     this.clock += dtS
     // the rule set eases between glide (auto) and hand (loose) rather than switching
@@ -834,19 +1109,14 @@ export class CameraRig {
     const tr = this.travel
     if (tr) {
       const u = (this.clock - tr.t0) / tr.dur
-      if (u >= 1) {
-        this.travel = null
-        this.adopt(tr.e1, tr.l1)
-        this.shown = { ...this.goal }
-        this.refDist = this.goal.dist
-        this.settleSprings()
-        if (this.touring) this.tourAt = this.clock + DWELL
-        this.emit()
-      } else {
-        const k = ease(u)
-        const eye = new THREE.Vector3().lerpVectors(tr.e0, tr.e1, k)
-        eye.y += tr.arc * Math.sin(Math.PI * u)
-        this.place(eye, new THREE.Vector3().lerpVectors(tr.l0, tr.l1, k))
+      if (u >= 1) this.arrive(tr)
+      else {
+        // the eye travels the path by arc length; the look-at racks ahead and lands at 87 % (Axe & Kiln)
+        const eye = tr.curve.getPointAt(ease5(clamp(u, 0, 1)))
+        const look = new THREE.Vector3().lerpVectors(tr.l0, tr.l1, ease5(clamp(u / 0.87, 0, 1)))
+        if (eye.distanceTo(look) < 1) look.copy(eye).add(tr.l1.clone().sub(tr.e1).normalize())
+        this.breathe(eye, look, dt, false)
+        this.place(eye, look)
         return
       }
     }
@@ -878,8 +1148,43 @@ export class CameraRig {
     const liftTo = Math.max(0, this.softFloor(eye.x, eye.z, s.dist) - eye.y)
     spring(this.lift, liftTo, liftTo > this.lift.x ? 16 : 2.6, dt)
     eye.y += Math.max(0, this.lift.x)
+    this.breathe(eye, pivot, dt, this.view !== null || this.saved !== null)
     this.place(eye, pivot)
     if (this.touring && this.clock >= this.tourAt) { this.tourAt = Infinity; this.cycleView(1, true) }
+  }
+
+  /**
+   * operator breath (Axe & Kiln's track.ts breath, at landscape scale): a resting shot carries two slow,
+   * incommensurate sways — the eye drifts a hair, the aim a little more (≈ 0.1°) — so a held frame reads
+   * as a camera somebody is holding. It eases in over about a second once the camera is at rest on a shot
+   * and out the moment a hand, a glide or the tour takes it. Never under reduced motion, a frozen frame,
+   * Walk / Fly or Director. The offsets are kept so poses, links and state() stay exact.
+   */
+  private breathe(eye: THREE.Vector3, look: THREE.Vector3, dt: number, onShot: boolean): void {
+    const f = this.fling
+    const rest = onShot && this.breathOn && !this.reduced.matches && !this.frozen && !this.travel && !this.touring &&
+      !this.handActive && Math.abs(f.yaw) + Math.abs(f.pitch) + Math.abs(f.px) + Math.abs(f.py) + Math.abs(f.pz) < 1e-3
+    this.breathW += ((rest ? 1 : 0) - this.breathW) * (1 - Math.exp(-dt / (rest ? 0.45 : 0.18)))
+    if (this.reduced.matches || this.frozen) this.breathW = 0
+    this.breathE.set(0, 0, 0)
+    this.breathL.set(0, 0, 0)
+    if (this.breathW < 1e-4) return
+    const t = this.clock
+    const fwd = look.clone().sub(eye)
+    const dist = fwd.length() || 1
+    fwd.divideScalar(dist)
+    const right = new THREE.Vector3().crossVectors(fwd, UP)
+    if (right.lengthSq() < 1e-6) right.set(1, 0, 0)
+    right.normalize()
+    const up = new THREE.Vector3().crossVectors(right, fwd)
+    const a = 0.0006 * Math.min(dist, 1500) * this.breathW
+    this.breathE.addScaledVector(right, a * (Math.sin(t * 0.61 + 0.4) + 0.5 * Math.sin(t * 1.37 + 2.1)))
+      .addScaledVector(up, a * 0.8 * (Math.sin(t * 0.47 + 1.3) + 0.4 * Math.sin(t * 1.13 + 0.2)))
+    this.breathL.copy(this.breathE)
+      .addScaledVector(right, a * 2.2 * Math.sin(t * 0.53 + 2.7))
+      .addScaledVector(up, a * 1.6 * Math.sin(t * 0.41 + 0.9))
+    eye.add(this.breathE)
+    look.add(this.breathL)
   }
 
   /** arrows orbit, Shift+arrows pan in the picture plane, Q/E and PageDown/PageUp move down/up */
@@ -937,7 +1242,7 @@ export class CameraRig {
   /** move the goal pivot in the picture plane by (x, y) picture heights */
   private slide(x: number, y: number): void {
     const g = this.goal
-    const span = 2 * g.dist * Math.tan(THREE.MathUtils.degToRad(this.fov) / 2)
+    const span = 2 * g.dist * Math.tan(THREE.MathUtils.degToRad(this.lens) / 2)
     const q = this.camera.quaternion
     const right = new THREE.Vector3(1, 0, 0).applyQuaternion(q), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q)
     g.tx += (right.x * x + up.x * y) * span
@@ -1107,7 +1412,9 @@ export class CameraRig {
     const e1 = this.eyeOf(this.goal), l1 = new THREE.Vector3(this.goal.tx, this.goal.ty, this.goal.tz)
     if (!this.reduced.matches && e1.distanceTo(eye) > 0.3) {
       const l0 = eye.clone().addScaledVector(fwd, eye.distanceTo(l1))
-      this.travel = { t0: this.clock, dur: 0.9, e0: eye, e1, l0, l1, arc: 0 }
+      const curve = new THREE.CubicBezierCurve3(eye.clone(), eye.clone().lerp(e1, 1 / 3), eye.clone().lerp(e1, 2 / 3), e1.clone())
+      curve.arcLengthDivisions = 32
+      this.travel = { t0: this.clock, dur: 0.9, curve, e1, l0, l1 }
     }
   }
 
@@ -1507,10 +1814,14 @@ export class CameraRig {
     this.handFlown = true
     if (this.travel) {
       this.travel = null
-      this.adopt(this.camera.position, this.lookPt)
+      this.adopt(this.camera.position.clone().sub(this.breathE), this.lookPt.clone().sub(this.breathL))
       this.shown = { ...this.goal }
     }
     this.stopTour()
+    // the opening frame never flew to its view, so it has no shot yet: the view it is named for is it
+    if (!this.shot && this.view) {
+      this.shot = { kind: 'view', id: this.view, eye: this.camera.position.clone().sub(this.breathE), target: this.lookPt.clone().sub(this.breathL), exact: true }
+    }
     if (this.view !== null || this.saved !== null) { this.view = null; this.saved = null; this.emit() }
   }
 
@@ -1551,7 +1862,7 @@ export class CameraRig {
       if (this.pointers.size > 1) return
       const pan = e.shiftKey || e.button === 1 || e.button === 2 || this.panArmed
       // a pick is a primary click (no drag) with Save armed, or with ⌥ held
-      const pick = e.button === 0 && !e.shiftKey && (this.tool === 'save' || e.altKey)
+      const pick = e.button === 0 && !e.shiftKey && !this.focusArmed && (this.tool === 'save' || e.altKey)
       const d: NonNullable<CameraRig['drag']> = (this.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pan, live: false, lastT: performance.now(), vy: 0, vp: 0, vx: 0, vyy: 0, vz: 0, pick })
       // touch and pen: Save armed takes a still long-press (a tap is too easy to make by accident)
       if (pick && e.pointerType !== 'mouse') {
@@ -1597,6 +1908,14 @@ export class CameraRig {
       clearTimeout(this.pressTimer)
       if (d.pick && e.pointerType !== 'mouse' && !d.picked) this.onPress?.(null)
       if (!d.live) {
+        // the focus pick, while armed, owns the next plain click or tap (it never saves, never resets)
+        if (this.focusArmed && e.type === 'pointerup' && !d.picked) {
+          this.pickedAt = performance.now()
+          this.focusArmed = false
+          this.onFocusPick?.(e.clientX, e.clientY)
+          this.emit()
+          return
+        }
         // a click that ends a drag never saves: only a release that never became a drag picks
         if (d.pick && !d.picked && e.pointerType === 'mouse' && e.type === 'pointerup') {
           this.pickedAt = performance.now()

@@ -63,15 +63,18 @@ try {
 
     if (label === 'dark') {
       const st = () => page.evaluate(() => window.__twlt.camera.state())
-      const click = async (sel) => { await page.click(`.camera-rail ${sel}`); await page.waitForTimeout(120) }
+      // the rail sleeps after a spell away from it (the shot bar's clicks are elsewhere): a move wakes it, as a hand would
+      const wake = async () => { if (await page.evaluate(() => document.querySelector('.camera-rail').classList.contains('is-asleep'))) { await page.mouse.move(700, 460); await page.mouse.move(120, 460); await page.waitForTimeout(350) } }
+      const click = async (sel) => { await wake(); await page.click(`.camera-rail ${sel}`); await page.waitForTimeout(120) }
       await click('[data-cam="director"]')
       check((await st()).mode === 'director', 'Director button → mode director')
       await click('[data-cam="free"]')
       check((await st()).mode === 'free', 'Free button → mode free')
       const views = await page.evaluate(() => window.__twlt.camera.views())
       check(views.length === 9, `9 views (${views.join(', ')})`)
+      // the views live in the shot bar (Axe & Kiln's header tabs); the rail no longer lists them
       for (const v of views) {
-        await click(`[data-view="${v}"]`)
+        await page.click(`.shot-bar [data-view="${v}"]`); await page.waitForTimeout(120)
         const s = await st()
         check(s.view === v && (s.travelling || true), `view ${v}: rig.view=${s.view}`)
         await page.waitForFunction(() => !window.__twlt.camera.state().travelling, null, { timeout: 8000 }).catch(() => {})
@@ -90,6 +93,13 @@ try {
       check(z2 > z1 + 1, `Zoom out: ${z1.toFixed(0)} → ${z2.toFixed(0)}`)
       await click('[data-act="home"]')
       check((await st()).view === 'valley', `Home → view ${(await st()).view}`)
+      // the Camera button docks the Camera panel and lifts it again
+      await click('.cam-panel'); await page.waitForTimeout(450)
+      const docked = await page.evaluate(() => window.__twlt.camera.panelState())
+      check(docked.open && (await page.getAttribute('.cam-panel', 'aria-pressed')) === 'true', `Camera button → panel docked (inset ${docked.inset})`)
+      await page.screenshot({ path: join(out, 'rail-camera-panel.png') })
+      await click('.cam-panel'); await page.waitForTimeout(450)
+      check(!(await page.evaluate(() => window.__twlt.camera.panelState())).open, 'Camera button again → panel closed')
       await click('.cam-tour')
       const tourOn = await st()
       check(tourOn.touring && (await page.getAttribute('.cam-tour', 'aria-pressed')) === 'true', 'Tour on')
@@ -119,11 +129,20 @@ try {
       await page.keyboard.press('KeyF'); await page.waitForTimeout(100)
       check((await st()).mode === 'director', 'F key → director')
       await page.keyboard.press('KeyF'); await page.waitForTimeout(100)
-      await page.keyboard.press('KeyR'); await page.waitForTimeout(100)
+      await page.keyboard.press('Shift+KeyR'); await page.waitForTimeout(100)
+      check((await st()).view === 'valley', `⇧R → home (${(await st()).view})`)
       await page.keyboard.press('KeyC'); await page.waitForTimeout(100)
       check((await st()).view === views[1], `C key → ${(await st()).view}`)
       await page.keyboard.press('Escape'); await page.waitForTimeout(100)
       check((await st()).view === 'valley', 'Esc key → home')
+      // off the shot: a drag frees the camera, the pressed tab grows its ↺, R glides back to that shot (not home)
+      await page.click('.shot-bar [data-view="peak"]'); await page.waitForFunction(() => !window.__twlt.camera.state().travelling, null, { timeout: 8000 }).catch(() => {})
+      await page.mouse.move(700, 500); await page.mouse.down(); await page.mouse.move(820, 470, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(400)
+      const freed = await page.evaluate(() => ({ off: window.__twlt.camera.offShot(), back: !!document.querySelector('.shot-bar [data-view="peak"].is-off-shot'), note: window.__twlt.camera.shotBar().note }))
+      check(freed.off && freed.back && freed.note === 'free look', `drag off the shot → ↺ on Peak, "${freed.note}"`)
+      await page.keyboard.press('KeyR'); await page.waitForTimeout(100)
+      const back = await st()
+      check(back.view === 'peak' && !(await page.evaluate(() => window.__twlt.camera.offShot())), `R → back to the shot (${back.view})`)
       await page.screenshot({ path: join(out, 'rail-dark-after.png') })
     }
     check(errs.length === 0, `${label}: console errors ${errs.slice(0, 3).join(' | ')}`)

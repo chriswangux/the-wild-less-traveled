@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Wild Less Traveled — Axe &amp; Kiln's camera, ported · review 2026-10-28</title>
+<script>
+  (function () {
+    var m = localStorage.getItem('twlt-review-theme') || 'dark'
+    var t = m === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : m
+    document.documentElement.dataset.theme = t
+    document.documentElement.dataset.mode = m
+  })()
+</script>
+<style>
+  :root, [data-theme='dark'] {
+    --bg: #1A1816; --surface: #22201D; --raised: #2A2724; --border: #3A3632;
+    --text: #E8E2DA; --text-2: #B8B0A6; --muted: #8E867C; --accent: #C8A064; --brand: #FFD166;
+    --good: #8FBF7F; --warn: #E0A458;
+  }
+  [data-theme='light'] {
+    --bg: #F5F2EE; --surface: #EBE7E1; --raised: #E2DDD5; --border: #D2CBC1;
+    --text: #2A2420; --text-2: #4A4A4A; --muted: #6B6B6B; --accent: #8A6820; --brand: #C89B30;
+    --good: #3F6E32; --warn: #8A5214;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); color: var(--text); transition: background .3s ease, color .3s ease; }
+  body { margin: 0; font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 40px 32px 96px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 40px; }
+  .brand { font-family: Georgia, serif; font-style: italic; color: var(--brand); font-size: 15px; letter-spacing: .02em; }
+  h1 { font-family: Georgia, serif; font-weight: 400; font-size: 38px; line-height: 1.15; margin: 6px 0 10px; }
+  h2 { font-family: Georgia, serif; font-weight: 400; font-size: 26px; margin: 64px 0 6px; }
+  h3 { font-size: 16px; margin: 0 0 6px; font-weight: 600; }
+  p.lede { color: var(--text-2); max-width: 820px; margin: 0; }
+  .sub { color: var(--text-2); margin: 0 0 20px; max-width: 900px; }
+  .seg { display: inline-flex; background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 3px; flex-shrink: 0; }
+  .seg button { border: 0; background: transparent; color: var(--text-2); font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: background .2s ease, color .2s ease; }
+  .seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  nav.toc a { color: var(--text-2); text-decoration: none; font-size: 13px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; transition: border-color .2s, color .2s; }
+  nav.toc a:hover { color: var(--text); border-color: var(--accent); }
+  figure { margin: 0; }
+  img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--surface); cursor: zoom-in; }
+  figcaption { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .card p { color: var(--text-2); margin: 0; font-size: 13.5px; }
+  .card .k { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); }
+  .ui { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .ui .mobile { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 520px; }
+  .bar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
+  .bar .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
+  .matrix { display: grid; grid-template-columns: 96px repeat(9, minmax(0, 1fr)); gap: 6px; align-items: center; }
+  .matrix .colhd { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); text-align: center; }
+  .matrix .colhd small { display: block; color: var(--muted); letter-spacing: .04em; }
+  .matrix .rowlbl { font-size: 13px; color: var(--text-2); font-family: Georgia, serif; font-style: italic; }
+  .matrix img { border-radius: 4px; }
+  .focus { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-weight: 600; color: var(--text-2); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; }
+  td.ok { color: var(--good); }
+  ul.notes { padding-left: 20px; color: var(--text-2); max-width: 980px; }
+  ul.notes li { margin: 6px 0; }
+  ul.notes b { color: var(--text); font-weight: 600; }
+  code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); padding: 1px 6px; border-radius: 4px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(10, 9, 8, .92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 32px; opacity: 0; pointer-events: none; transition: opacity .25s ease; z-index: 10; }
+  .lightbox.on { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 100%; max-height: calc(100% - 40px); width: auto; cursor: zoom-out; transform: scale(.98); transition: transform .3s cubic-bezier(.2, .8, .2, 1); }
+  .lightbox.on img { transform: none; }
+  .lightbox p { color: #E8E2DA; font-size: 13px; margin: 0; }
+  @media (max-width: 1100px) {
+    .cards { grid-template-columns: repeat(2, 1fr); }
+    .matrix { grid-template-columns: 70px repeat(9, minmax(0, 1fr)); gap: 3px; }
+  }
+  @media (max-width: 860px) {
+    .ui, .focus { grid-template-columns: 1fr; }
+    header { flex-direction: column; }
+  }
+
+  .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 14px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .phones { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 14px; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 18px; }
+  .keys dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13.5px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .keys dt { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); white-space: nowrap; }
+  .keys dd { margin: 0; color: var(--text-2); }
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .keys { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 860px) { .g2, .g3, .keys { grid-template-columns: 1fr; } }
+
+  .g2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 14px; }
+  .crops { display: grid; grid-template-columns: repeat(2, minmax(0, 304px)); gap: 18px; }
+  .phones { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 14px; }
+  .strip img { border-radius: 4px; }
+  td.bad { color: var(--warn); }
+  @media (max-width: 860px) { .g2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">The Wild Less Traveled</div>
+      <h1>Axe &amp; Kiln&rsquo;s camera, ported to the valley</h1>
+      <p class="lede">Chris: &ldquo;incorporate the camera features of AXE &amp; KILN into TWLT. I like the way it does camera a lot.&rdquo;
+      Axe &amp; Kiln (the Opus 5.5 look dev, <code>Look Dev by Opus 5.5/from-scratch/</code>) was read as a design source and re-implemented
+      in TWLT&rsquo;s vanilla three.js at landscape scale. Nothing is imported. TWLT&rsquo;s existing camera (Free and Director, nine views, rail, markers, saved views, Walk/Fly, obstacles) was merged with it rather than replaced.</p>
+      <nav class="toc">
+        <a href="#ported">What was ported</a><a href="#bar">Shot bar</a><a href="#panel">Camera panel</a><a href="#lens">Lenses</a><a href="#dof">Depth of field</a><a href="#mobile">Phone</a><a href="#keys">Key map</a><a href="#verify">Verification</a><a href="#weak">Weaknesses</a>
+      </nav>
+    </div>
+    <div class="seg theme" role="group" aria-label="Theme">
+      <button data-mode="light">Light</button><button data-mode="dark">Dark</button><button data-mode="system">System</button>
+    </div>
+  </header>
+
+  <h2 id="ported">What was ported, and how it was adapted</h2>
+  <p class="sub">Each feature names Axe &amp; Kiln&rsquo;s source and what changed for an outdoor valley, which is roughly 3 km across where Axe &amp; Kiln&rsquo;s workshop is about 10 m.</p>
+  <table>
+    <tr><th>Feature</th><th>Axe &amp; Kiln</th><th>TWLT</th></tr>
+    <tr><td>Shot bar</td><td>View bookmarks as header tabs, 1&ndash;9/0; the active tab grows a turning &#8634; off the shot; &ldquo;&middot; free look&rdquo;; <code>scrollFade.ts</code></td><td><code>ShotBar.ts</code>. The nine views, a hairline, then your saved views. It is centred between the wordmark and the right chrome, and falls to its own row when that gap is too narrow. &#8634; and the status are identical. It is now the <b>one</b> list of views: the rail&rsquo;s views list was removed, and &#8997;1&ndash;9 still work. Every other bar measures its gap at runtime, so nothing overlaps.</td></tr>
+    <tr><td>Free look</td><td>Drag orbits, right/Shift pans, scroll dollies; a click never moves</td><td>TWLT already had this. What was added is <b>shot tracking</b>: <code>CameraRig.shot</code> remembers the last view, saved view or pose, and a real drag (never a click) turns the camera off the shot. The opening frame becomes an exact shot the first time a hand takes it.</td></tr>
+    <tr><td>Glides</td><td><code>track.ts</code>: arc-length B&eacute;zier against inflated obstacle bounds; blocked &rarr; cut; Glide/Cut (G), speed</td><td><code>CameraRig.planRoute</code>: a cubic B&eacute;zier that leaves back along the old sight line and arrives along the new one. Candidates with lifts, handle lengths and side swings are sampled against the heightfield, with clearance growing away from the ends, and against the canopy and the trunks. The shortest clean route wins and is travelled by arc length with a quintic ease. If no route is clean, the camera cuts and says so. Moves toggle with &#8679;G, because G is the shader&rsquo;s. Speed runs 0.5&ndash;2&times;.</td></tr>
+    <tr><td>Camera panel</td><td>Docked side panel; the stage glides aside via one FLIP transform</td><td><code>CameraPanel.ts</code>, a 304&nbsp;px docked card (K). Instead of resizing the canvas, the projection centre glides left by half the panel&rsquo;s width (a view offset), so raycasts, markers and the post chain all follow and nothing reallocates. On a phone it becomes a bottom sheet.</td></tr>
+    <tr><td>Plan minimap</td><td>Plan of the room, view pins, sun patches</td><td>A relief baked from the heightfield once per world: lake, forest, rock, 50/250&nbsp;m contours, trails, the camp and the canoe. It is <b>lit live by the day&rsquo;s sun</b>, whose bearing and altitude are marked. It shows the nine views and your saved views as clickable pins, plus the camera&rsquo;s live frustum wedge.</td></tr>
+    <tr><td>Lenses</td><td>Native/18/24/35/50/85&nbsp;mm</td><td>The same set, full-frame equivalent on a 16:9 sensor (20.25&nbsp;mm tall). Native is the view&rsquo;s authored 42&deg; (&asymp;26&nbsp;mm). <code>,</code> / <code>.</code> step through them and the fov eases.</td></tr>
+    <tr><td>Depth of field</td><td>Thin-lens DofPass on scene depth, before bloom; B; DofPick</td><td><code>Dof.ts</code>: CoC &rarr; tile max &rarr; golden-spiral gather &rarr; combine, after the composite and the campfire and before bloom and the grade. Because the valley is large, the lens is near hyperfocal: a 35&nbsp;mm-format frame focused past about 60&nbsp;m keeps everything sharp, and <code>dof().last.hyperfocal</code> reports the distance live. A <b>format</b> setting (35&nbsp;mm / Medium &times;1.9 / Large 4&times;5 &times;3.5, default Large) gives the landscape photographer&rsquo;s shallow look. The lake is not in the depth buffer, so the CoC uses the water plane. Focus is auto (centre), a picked point, or a manual distance. It is off by default and not drawn on the Low tier.</td></tr>
+    <tr><td>Operator breath</td><td>Faint hand-held life on a resting camera</td><td>Two slow, incommensurate sways (the eye moves a hair, the aim &asymp;0.1&deg;) ease in over about 1&nbsp;s on a resting Free shot and out when a hand or a glide takes over. It is off under reduced motion, in Walk/Fly and in Director, and in frozen captures. The offsets are subtracted from every pose, save, link and <code>state()</code>.</td></tr>
+    <tr><td>Agent API</td><td><code>__lookdev</code> camera calls</td><td><code>__twlt.camera</code>: <code>cameraMoves</code>, <code>cameraPose</code>, <code>resetCamera</code>, <code>freeLook</code>, <code>offShot</code>, <code>returnToShot</code>, <code>shot</code>, <code>route</code>, <code>lens/lenses/setLens/stepLens</code>, <code>breath/setBreath</code>, <code>dof/setDof/focusAt/pickFocus</code>, <code>panel/panelState</code>, <code>shotBar</code>. Preferences persist under <code>twlt-camera-moves|speed|lens|breath|dof</code>.</td></tr>
+  </table>
+
+  <h2 id="bar">The shot bar</h2>
+  <p class="sub">On the shot, then after a drag frees the camera: the pressed tab grows a &#8634; and the bar reads &ldquo;&middot; free look&rdquo;. Clicking it, or pressing R, glides back.</p>
+  <div class="strip">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/shotbar-dark.webp" alt="Shot bar on the shot (Valley)"><figcaption>On the shot</figcaption></figure>
+    <figure style="margin-top:10px"><img src="2026-10-28-twlt-camera-axe-kiln/shotbar-offshot-dark.webp" alt="Shot bar off the shot: Valley with the return glyph, · free look"><figcaption>Off the shot: &#8634; on Valley, &ldquo;&middot; free look&rdquo;</figcaption></figure>
+  </div>
+  <figure style="margin-top:14px"><img src="2026-10-28-twlt-camera-axe-kiln/boot-dark.webp" alt="The page at boot with the shot bar centred between the wordmark and the moon and look controls"><figcaption>Boot, 1440&times;900. The bar sits in the measured gap and touches nothing.</figcaption></figure>
+
+  <h2 id="panel">The Camera panel and the plan</h2>
+  <p class="sub">Docked on the right; the picture&rsquo;s centre glides left so the subject stays framed. The plan is the actual heightfield, lit by the live sun, and the numbered pins match the shot bar&rsquo;s order.</p>
+  <div class="g2">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/panel-dark.webp" alt="Camera panel open, dark"><figcaption>Dark</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/panel-light.webp" alt="Camera panel open, light"><figcaption>Light</figcaption></figure>
+  </div>
+  <div class="crops">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/panel-crop-dark.webp" alt="Camera panel detail, dark"><figcaption>Panel, dark</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/panel-crop-light.webp" alt="Camera panel detail, light"><figcaption>Panel, light</figcaption></figure>
+  </div>
+
+  <h2 id="lens">Lenses: 18 vs 85&nbsp;mm</h2>
+  <p class="sub">The Lakeshore view at the two ends of the set. The lens changes the field of view about the view&rsquo;s aim; the eye does not move.</p>
+  <div class="g2">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/lens-18.webp" alt="Lakeshore at 18 mm"><figcaption>18&nbsp;mm</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/lens-85.webp" alt="Lakeshore at 85 mm"><figcaption>85&nbsp;mm</figcaption></figure>
+  </div>
+
+  <h2 id="dof">Depth of field</h2>
+  <p class="sub">The Canoe view, focus picked on the canoe (13&nbsp;m), f/1.4, Large 4&times;5 format. With a 35&nbsp;mm frame the valley would stay almost entirely sharp, which is correct physics at this scale and is why the format setting exists.</p>
+  <div class="g2">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/dof-native-off.webp" alt="Canoe, Native lens, depth of field off"><figcaption>Native lens, off</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/dof-native-on.webp" alt="Canoe, Native lens, depth of field on, focused on the canoe"><figcaption>Native lens, on: canoe sharp, far range soft</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/dof-35-off.webp" alt="Canoe, 35 mm, depth of field off"><figcaption>35&nbsp;mm, off</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/dof-35-on.webp" alt="Canoe, 35 mm, depth of field on"><figcaption>35&nbsp;mm, on</figcaption></figure>
+  </div>
+
+  <h2 id="mobile">Phone (390&times;844)</h2>
+  <p class="sub">On a phone the shot bar takes its own row beneath the wordmark and scrolls with edge fades. The panel becomes a bottom sheet, and the rail, footer and time label step out until it closes.</p>
+  <div class="phones">
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/mobile-closed.webp" alt="Phone, panel closed"><figcaption>Closed</figcaption></figure>
+    <figure><img src="2026-10-28-twlt-camera-axe-kiln/mobile-open.webp" alt="Phone, camera sheet open"><figcaption>Camera sheet open</figcaption></figure>
+  </div>
+
+  <h2 id="keys">Key map</h2>
+  <p class="sub">TWLT already used most of Axe &amp; Kiln&rsquo;s keys (1&ndash;8 are looks, G is the shader&rsquo;s 3D/2D, B is Save). Each new key avoids a collision and is listed in the <code>?</code> sheet.</p>
+  <table>
+    <tr><th>Action</th><th>Axe &amp; Kiln</th><th>TWLT now</th><th>Why</th></tr>
+    <tr><td>Go to a view</td><td>1&ndash;9, 0</td><td>&#8997;1&ndash;&#8997;9, the shot bar</td><td>1&ndash;8 pick looks</td></tr>
+    <tr><td>Back to the shot</td><td>R, click &#8634;</td><td>R or Esc, click &#8634;</td><td>When already on the shot, R/Esc still go home</td></tr>
+    <tr><td>Home</td><td>&mdash;</td><td>&#8679;R, double-click (was R)</td><td>R now means &ldquo;back&rdquo;</td></tr>
+    <tr><td>Camera panel</td><td>side panel tab</td><td>K, rail camera button</td><td>New</td></tr>
+    <tr><td>Glide / Cut</td><td>G</td><td>&#8679;G</td><td>G toggles the shader 3D/2D</td></tr>
+    <tr><td>Lens wider / longer</td><td>panel</td><td><code>,</code> / <code>.</code></td><td>New</td></tr>
+    <tr><td>Depth of field</td><td>B</td><td>I</td><td>B arms Save</td></tr>
+    <tr><td>Pick the focus</td><td>DofPick</td><td>&#8679;I, or the panel&rsquo;s target, then click</td><td>A plain click still saves or flies; the armed click only focuses</td></tr>
+    <tr><td>Orbit / pan / dolly</td><td>drag / right-drag / scroll</td><td>unchanged (drag / &#8679;- or right-drag / &#8984;-scroll, pinch)</td><td>&mdash;</td></tr>
+  </table>
+
+  <h2 id="verify">Verification</h2>
+  <table>
+    <tr><th>Check</th><th>Before</th><th>After</th></tr>
+    <tr><td><code>tools/camera-check.mjs</code> (all groups)</td><td>165 PASS, 1 FAIL (reduced head bob, jerk 0.100)</td><td class="ok">0 FAIL. New checks: AA on the shot bar and panel in dark and light, overlaps with the bar/panel. The head-bob check now passes (jerk 0.000). The nav group was rerun because another session&rsquo;s <code>vite.config.ts</code> edit reloaded the page mid-walk.</td></tr>
+    <tr><td><code>tools/rail-check.mjs</code></td><td>46 PASS</td><td class="ok">51 PASS: panel dock/close, &#8679;R home, drag off Peak &rarr; &#8634; + &ldquo;free look&rdquo;, R &rarr; Peak</td></tr>
+    <tr><td><code>tsc --noEmit</code>, <code>npm run build</code></td><td>clean</td><td class="ok">clean</td></tr>
+    <tr><td>fps, production build, 1440&times;900, interleaved A/B</td><td>Medium 60 &middot; High 60</td><td class="ok">Medium 60 &middot; High 60, and with DOF at its worst (85&nbsp;mm f/1.4 Large) Medium 60 &middot; High 60</td></tr>
+    <tr><td>Console errors (stills, smoke at 1440/1280/390, panel open and closed)</td><td>0</td><td class="ok">0</td></tr>
+  </table>
+
+  <h2 id="weak">Honest weaknesses</h2>
+  <ul class="notes">
+    <li><b>Axe &amp; Kiln was studied from source, not side by side.</b> It hangs on its loading screen under headless Playwright, so its feel was matched from its constants (handle lengths, the 87&nbsp;% look-at rack, ease profiles, breath amplitude) and not A/B&rsquo;d frame for frame.</li>
+    <li><b>The Valley tab is not quite the opening frame.</b> <code>viewPose('valley')</code> resolves to the Director drift pose, while the page opens at a fixed eye. Returning (R) is exact because the opening frame is captured as its own shot, but clicking Valley lands on a slightly different framing. This predates the port.</li>
+    <li><b>View offset instead of FLIP.</b> The canvas keeps its full size behind the panel and only the projection centre moves. That is cheaper and simpler, but it still draws the strip under the panel.</li>
+    <li><b>Lenses zoom about the view&rsquo;s aim and do not recompose.</b> At 85&nbsp;mm the Canoe view drops the canoe off the bottom of the frame, because each view is authored for 42&deg;.</li>
+    <li><b>DOF is a choice, not the picture.</b> It is off by default, because at landscape distances a 35&nbsp;mm frame is near hyperfocal and the honest result is &ldquo;mostly sharp&rdquo;. It is absent on the Low tier. Reflections blur by the water plane&rsquo;s distance, not the reflected object&rsquo;s.</li>
+    <li><b>The dark plan is quiet.</b> Contours and forest read clearly in light; in dark they are deliberately low-contrast, so the pins and wedge lead. A brighter dark plan fought the panel.</li>
+    <li><b>The planner samples.</b> Routes are checked at discrete points against the land, canopy and trunks. A very thin obstacle between samples could be grazed; the fallback is the cut, not a pass-through.</li>
+    <li><b>The lakeshore floor check is borderline.</b> The eye&rsquo;s minimum height over land in the low-pivot torture test read 1.4&nbsp;m once and 1.5&nbsp;m on rerun (threshold 1.5). The baseline was also 1.5, so this predates the port, but it is worth a margin.</li>
+    <li><b>On a phone, about four and a half tabs show.</b> The rest scroll with fades, which works but hides most of the set.</li>
+  </ul>
+</div>
+<div class="lightbox" id="lb"><img alt=""><p></p></div>
+<script>
+  var lb = document.getElementById('lb'), lbImg = lb.querySelector('img'), lbCap = lb.querySelector('p')
+  document.addEventListener('click', function (e) {
+    if (e.target.tagName === 'IMG' && !lb.contains(e.target)) { lbImg.src = e.target.src; lbImg.alt = e.target.alt; lbCap.textContent = e.target.alt; lb.classList.add('on') }
+    else if (lb.contains(e.target)) lb.classList.remove('on')
+  })
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('on') })
+
+  var root = document.documentElement, mq = matchMedia('(prefers-color-scheme: light)')
+  function apply(mode) {
+    root.dataset.mode = mode
+    root.dataset.theme = mode === 'system' ? (mq.matches ? 'light' : 'dark') : mode
+    document.querySelectorAll('.theme button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === mode)) })
+  }
+  document.querySelectorAll('.theme button').forEach(function (b) {
+    b.addEventListener('click', function () { localStorage.setItem('twlt-review-theme', b.dataset.mode); apply(b.dataset.mode) })
+  })
+  mq.addEventListener('change', function () { if (root.dataset.mode === 'system') apply('system') })
+  apply(root.dataset.mode)
+</script>
+</body>
+</html>

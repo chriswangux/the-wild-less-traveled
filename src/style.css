@@ -803,10 +803,11 @@ html:not(.is-booting) .boot-cue { opacity: 0; }
 .camera-rail {
   position: fixed;
   left: 20px;
-  top: 128px;
+  /* --twlt-shotbar-push: the shot bar (ShotBar.ts) takes a row of its own on narrow windows */
+  top: calc(128px + var(--twlt-shotbar-push, 0px));
   bottom: 112px;
   height: fit-content;
-  max-height: calc(100vh - 240px);
+  max-height: calc(100vh - 240px - var(--twlt-shotbar-push, 0px));
   margin: auto 0;
   z-index: 21;
   display: flex;
@@ -883,7 +884,7 @@ html[data-view='2d'] .camera-rail .cam-sep { display: none; }
 }
 .cam-handle.on { opacity: 1; }
 .cam-status {
-  position: fixed; top: 36px; left: 50%; translate: -50% -6px; z-index: 22; margin: 0;
+  position: fixed; top: calc(var(--twlt-shotbar-bottom, 28px) + 8px); left: 50%; translate: -50% -6px; z-index: 22; margin: 0;
   padding: 5px 12px; border-radius: 999px;
   border: 1px solid rgba(var(--ink), 0.12); background: rgba(var(--paper), 0.62);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
@@ -900,8 +901,8 @@ html.is-booting .cam-status { opacity: 0; }
 }
 @media (max-width: 720px) {
   /* below the brand, above the look strip that docks at the bottom on phones (bottom 84 + ~128) */
-  .camera-rail { --cam-row: 24px; left: 10px; top: 116px; bottom: 224px; max-height: calc(100vh - 340px); }
-  .cam-status { top: 56px; }
+  .camera-rail { --cam-row: 24px; left: 10px; top: calc(116px + var(--twlt-shotbar-push, 0px)); bottom: 224px; max-height: calc(100vh - 340px - var(--twlt-shotbar-push, 0px)); }
+  .cam-status { top: calc(var(--twlt-shotbar-bottom, 48px) + 8px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .camera-rail, .cam-label, .cam-btn kbd, .cam-status { transition: none; }

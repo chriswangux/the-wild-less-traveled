@@ -108,6 +108,20 @@ const contrast = (page, sels) => page.evaluate((sels) => {
   })
 }, sels)
 
+// the shot bar and the docked Camera panel (Axe & Kiln's camera, ported): AA for every text in both, DOF open
+const SHOT_CHROME = ['.sb-tab:not([aria-pressed="true"]) .sb-label', '.sb-tab[aria-pressed="true"] .sb-label', '.cmp-title', '.cmp-sub', '.cmp-shot',
+  '.cmp-label', '.cmp-key', '.cmp-seg button:not([aria-pressed="true"])', '.cmp-seg button[aria-pressed="true"]', '.cmp-lens-note', '.cmp-val', '.cmp-pick span', '.cmp-readout', '.cmp-text', '.cmp-foot']
+const shotChrome = async (page, label) => {
+  await page.evaluate(() => { window.__twlt.camera.panel(true); window.__twlt.camera.setDof({ on: true }) })
+  await page.waitForTimeout(700)
+  const cs = await contrast(page, SHOT_CHROME)
+  await page.screenshot({ path: join(out, `camera-panel-${label}.png`) })
+  await page.evaluate(() => { window.__twlt.camera.setDof({ on: false }); window.__twlt.camera.panel(false) })
+  await page.waitForTimeout(450)
+  console.log(`${label} camera chrome contrast`, JSON.stringify(cs))
+  check(cs.every((c) => c.ratio === null || c.ratio >= 4.5), `${label}: shot bar + Camera panel AA ${cs.filter((c) => c.ratio !== null && c.ratio < 4.5).map((c) => `${c.s} ${c.ratio}`).join(', ')}`)
+}
+
 const b = await launch({ lifetimeMs: 40 * 60 * 1000 })
 try {
   // ── desktop, dark: the whole controller ──
@@ -195,7 +209,7 @@ try {
     check((await st(page)).tool === 'look', 'Space hold leaves the Look tool selected')
 
     // arrows orbit, Q/E and PageUp/PageDown move straight down/up
-    await page.keyboard.press('KeyR'); await settle(page); await page.waitForTimeout(400)
+    await page.keyboard.press('Shift+KeyR'); await settle(page); await page.waitForTimeout(400)
     s0 = await st(page)
     await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(600); await page.keyboard.up('ArrowLeft')
     await page.waitForTimeout(500)
@@ -258,7 +272,7 @@ try {
     }
 
     // beacons: visible from home, labelled on hover, click flies there
-    await page.keyboard.press('KeyR'); await settle(page); await page.waitForTimeout(1800)
+    await page.keyboard.press('Shift+KeyR'); await settle(page); await page.waitForTimeout(1800)
     const mk = await page.evaluate(() => window.__twlt.camera.markers())
     check(mk.on && mk.visible.length >= 3, `beacons from home: ${mk.visible.map((p) => p.id).join(', ')}`)
     await page.screenshot({ path: join(out, 'markers-home-dark.png') })
@@ -278,13 +292,13 @@ try {
       await page.screenshot({ path: join(out, `marker-arrived-${pin.id}.png`) })
     }
     // hidden in Director and during the tour; V toggles
-    await page.keyboard.press('KeyR'); await settle(page); await page.waitForTimeout(800)
+    await page.keyboard.press('Shift+KeyR'); await settle(page); await page.waitForTimeout(800)
     await page.keyboard.press('KeyF'); await page.waitForTimeout(900)
     check((await page.evaluate(() => window.__twlt.camera.markers().visible.length)) === 0, 'beacons hidden in Director')
     await page.keyboard.press('KeyF'); await page.waitForTimeout(300)
     await page.keyboard.press('KeyT'); await page.waitForTimeout(900)
     check((await page.evaluate(() => window.__twlt.camera.markers().visible.length)) === 0, 'beacons hidden on the tour')
-    await page.keyboard.press('KeyT'); await page.keyboard.press('KeyR'); await settle(page); await page.waitForTimeout(300)
+    await page.keyboard.press('KeyT'); await page.keyboard.press('Shift+KeyR'); await settle(page); await page.waitForTimeout(300)
     await page.keyboard.press('KeyV')
     await page.waitForTimeout(150)
     const off = await page.evaluate(() => ({ m: window.__twlt.camera.markers().on, v: document.documentElement.dataset.view, p: document.querySelector('.cam-marks').getAttribute('aria-pressed') }))
@@ -308,6 +322,7 @@ try {
     const cs = await contrast(page, ['.ks-row dd', '.ks-groups h3', '.ks-row kbd', '.cam-tip'])
     console.log('dark contrast', JSON.stringify(cs))
     check(cs.every((c) => c.ratio === null || c.ratio >= 4.5), `dark contrast ${cs.map((c) => `${c.s} ${c.ratio}`).join(', ')}`)
+    await shotChrome(page, 'dark')
 
     // every look's beacons at home (by day, and one at night)
     for (const look of LOOKS) {
@@ -343,6 +358,7 @@ try {
     console.log('light contrast', JSON.stringify(cs))
     check(cs.every((c) => c.ratio === null || c.ratio >= 4.5), `light contrast ${cs.map((c) => `${c.s.split(' ').slice(-2).join(' ')} ${c.ratio}`).join(', ')}`)
     await page.keyboard.press('Escape')
+    await shotChrome(page, 'light')
     for (const look of ['naturalist', 'sumi', 'topo', 'benday']) {
       await page.evaluate((l) => window.__twlt.setLook(l, true), look)
       await page.waitForTimeout(1500)
@@ -1038,7 +1054,7 @@ try {
       const chip = [...document.querySelectorAll('.nav-hint')].find((c) => +c.style.opacity > 0.5)
       if (!chip) return null
       const r = chip.getBoundingClientRect(), hits = []
-      for (const el of document.querySelectorAll('.camera-rail, .look-picker, .nav-pad, .time-label, .time-scrubber, .site-footer, .controls-toggle, .brand-title, .chrome-top, .cam-status.on')) {
+      for (const el of document.querySelectorAll('.camera-rail, .look-picker, .nav-pad, .time-label, .time-scrubber, .site-footer, .controls-toggle, .brand-title, .chrome-top, .cam-status.on, .shot-bar, .camera-panel.is-open')) {
         const q = el.getBoundingClientRect(), cs = getComputedStyle(el)
         if (el.hidden || !q.width || !q.height || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue
         if (!(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(el.className.split(' ')[0])

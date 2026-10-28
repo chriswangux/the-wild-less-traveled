@@ -29,8 +29,19 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [['⇧', '←→↑↓'], 'Pan'],
       [['Q', 'E'], 'Down / up (or PgDn / PgUp)'],
       [['+', '−'], 'Zoom (or ⌘-scroll, pinch)'],
-      [['R'], 'Glide home (or Esc, double-click)'],
+      [['R'], 'Back to the shot you moved off; on it, home (or Esc)'],
+      [['⇧R'], 'Glide home (or double-click)'],
       [['O'], 'Obstacles: soft / strict / off'],
+    ],
+  },
+  {
+    title: 'Lens & focus',
+    rows: [
+      [['K'], 'Camera panel: plan, lens, moves, focus'],
+      [[',', '.'], 'Wider / longer lens (18 – 85 mm)'],
+      [['⇧G'], 'Moves: glide / cut'],
+      [['I'], 'Depth of field on / off'],
+      [['⇧I'], 'Pick the focus: click the picture'],
     ],
   },
   {
@@ -51,7 +62,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
   {
     title: 'Views & detail',
     rows: [
-      [['⌥1', '–', '⌥9'], 'Fly to a view'],
+      [['⌥1', '–', '⌥9'], 'Fly to a view (the shot bar)'],
       [['C', '⇧C'], 'Next / previous view'],
       [['T'], 'Tour the views'],
       [['V'], 'Show / hide view markers'],

@@ -14,13 +14,16 @@ import { allParams, setParam as setShaderParam, resetParams as resetShaderParams
 import { WATER_DEFS, type WaterParams } from './render/water/params'
 import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
+import { CameraPanel } from './ui/CameraPanel'
+import { ShotBar } from './ui/ShotBar'
 import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
 import { SavedViews } from './ui/SavedViews'
 import type { LodPref } from './render/Lod'
 import type { ViewId } from './render/views'
-import { CAMERA_MODES, type AvoidMode, type CameraMode, type HandTool } from './render/CameraRig'
+import { CAMERA_MODES, CAMERA_MOVES, LENSES, type AvoidMode, type CameraMode, type CameraMoves, type HandTool } from './render/CameraRig'
+import type { DofSettings } from './render/Dof'
 import { PU } from './render/Post'
 import './style.css'
 
@@ -179,22 +182,41 @@ function boot(): void {
     get saved() { return saved ?? undefined },
   })
   const sheet = new ShortcutSheet()
-  const landmarks = (): { heightAt(x: number, z: number): number; fire: THREE.Vector3 } | null =>
-    (engine.world ? { heightAt: (x, z) => engine.world!.heightAt(x, z), fire: engine.world.fire } : null)
+  // the Camera panel (Axe & Kiln's director's desk): the plan, lenses, moves, depth of field — docked right
+  const cameraPanel = new CameraPanel({
+    rig: engine.cam,
+    dof: engine.dof,
+    world: () => engine.world,
+    timeOfDay: () => engine.dayNight.timeOfDay,
+    saved: () => saved,
+    closeOther: () => controls.close(),
+    say: (m) => rail.say(m),
+    tier: () => engine.tierKey,
+  })
+  controls.onToggle = (open) => { if (open) cameraPanel.close() }
   const rail = new CameraRail({
     rig: engine.cam,
     lod: engine.lod,
     generating: () => engine.generating || regenerating,
     regenerate: () => { void regenerate() },
-    landmarks,
     togglePause: () => controls.togglePause(),
     markers,
     sheet,
     saved: () => saved,
+    cameraPanel,
   })
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
   saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, canoe: () => engine.world?.canoe.site?.center ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
+  // the shot bar: the nine views and your saved ones as tabs in the header (⌥1–9), with the ↺ back to the shot
+  const shotBar = new ShotBar({
+    rig: engine.cam,
+    saved: () => saved,
+    rightInset: () => cameraPanel.rightInset(),
+    blocked: () => sheet.isOpen || !!document.querySelector('[aria-expanded="true"]'),
+  })
+  // a focus pick: the next plain click on the picture sets the depth of field's focus there
+  engine.cam.onFocusPick = (x, y) => cameraPanel.focusAt(engine.cam.pick(x, y))
   // walk ⇄ fly: "X Land" near the ground in Fly, "Hold Space Fly" once walking (the chip lands on touch)
   const navHints = new NavHints(engine.cam, () => { engine.cam.noteGesture('land'); engine.cam.setMode('walk') })
   // trunks and boulders hold the camera out (every obstacle mode); rebuilt for each new valley
@@ -212,6 +234,8 @@ function boot(): void {
     rail.update()
     markers.update()
     savedViews.update()
+    shotBar.update()
+    cameraPanel.update()
     navHints.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
   }
@@ -302,7 +326,48 @@ function boot(): void {
       tour: (on?: boolean) => engine.cam.tour(on),
       zoomBy: (step: number) => engine.cam.zoomBy(step),
       resetView: () => engine.cam.resetView(),
+      /** Axe & Kiln's name for resetView: home to The Valley */
+      resetCamera: () => engine.cam.resetView(),
       state: () => engine.cam.state(),
+      /** how view changes travel: 'glide' (eased arc-length paths that clear the land and the canopy; a blocked route cuts) or 'cut', and the speed 0.5–2× */
+      cameraMoves: (mode?: CameraMoves, speed?: number) => {
+        if (mode !== undefined && !CAMERA_MOVES.includes(mode)) throw new Error(`unknown moves "${mode}" — valid: ${CAMERA_MOVES.join(', ')}`)
+        if (mode !== undefined || speed !== undefined) return engine.cam.setMoves(mode ?? engine.cam.moves, speed ?? engine.cam.speed)
+        return { moves: engine.cam.moves, speed: engine.cam.speed }
+      },
+      /** the camera as it stands: eye, target, vertical fov, lens (mm, full-frame equivalent) */
+      cameraPose: () => {
+        const c = engine.cam.camera, p = engine.cam.currentPose()
+        return { eye: c.position.toArray().map((n) => +n.toFixed(2)), target: p.target.toArray().map((n) => +n.toFixed(2)), fov: +c.fov.toFixed(2), lens: engine.cam.lensMm, mode: engine.cam.mode }
+      },
+      /** the shot the camera belongs to ({ kind, id }) and whether a hand has moved it off */
+      shot: () => { const s = engine.cam.shot; return { kind: s?.kind ?? null, id: s?.id ?? null, offShot: engine.cam.offShot } },
+      /** moved off the shot by hand? (the ↺ on the shot bar) */
+      freeLook: () => engine.cam.offShot,
+      offShot: () => engine.cam.offShot,
+      /** glide back to the shot a hand moved off (R); false when there is none to return to */
+      returnToShot: () => engine.cam.returnToShot(),
+      /** the planned route of the last (or current) glide: length, whether it cut and why */
+      route: () => { const r = engine.cam.route; return r ? { length: +r.length.toFixed(1), cut: r.cut, reason: r.reason, duration: +r.duration.toFixed(2), collisions: r.collisions } : null },
+      /** the lens: null = Native (the view's authored lens) or 18 / 24 / 35 / 50 / 85 mm full-frame */
+      lens: () => engine.cam.lensMm,
+      lenses: () => [...LENSES],
+      setLens: (mm: number | null) => engine.cam.setLens(mm),
+      stepLens: (dir: 1 | -1) => engine.cam.stepLens(dir),
+      /** operator breath on a resting camera */
+      breath: () => engine.cam.breathOn,
+      setBreath: (on: boolean) => engine.cam.setBreath(!!on),
+      /** depth of field: settings and what was drawn last frame (mm, f-stop, hyperfocal, blur scale) */
+      dof: () => ({ ...engine.dof.settings, last: { ...engine.dof.last }, point: engine.dof.hasPoint ? engine.dof.point.toArray().map((n) => +n.toFixed(2)) : null }),
+      setDof: (p: Partial<DofSettings>) => { engine.dof.set(p); return { ...engine.dof.settings } },
+      /** focus on world point (x, y, z) (sets focus to 'point' and depth of field on) */
+      focusAt: (x: number, y: number, z: number) => { cameraPanel.focusAt(engine.cam.camera.position.clone().set(x, y, z)); return { ...engine.dof.settings } },
+      /** arm (or disarm) the focus pick: the next plain click on the picture sets the focus */
+      pickFocus: (on?: boolean) => cameraPanel.pickFocus(on),
+      /** the Camera panel: open / close (no argument toggles); returns whether it is open */
+      panel: (open?: boolean) => { if (open === undefined) cameraPanel.toggle(); else cameraPanel.toggle(!!open); return cameraPanel.isOpen },
+      panelState: () => cameraPanel.state(),
+      shotBar: () => shotBar.state(),
       /** what a plain drag does in Free: 'look' (orbit) or 'pan' */
       tool: () => engine.cam.tool,
       setTool: (t: HandTool) => { if (engine.cam.mode === 'director') engine.cam.setMode('free'); engine.cam.setTool(t) },

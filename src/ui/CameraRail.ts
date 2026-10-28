@@ -1,10 +1,11 @@
 /**
  * The camera rail: one column on the left edge (the look picker owns the right) that is the camera's
  * whole surface. At the top, Look Dev's visual camera controller — Look (drag) · Pan (Space) ·
- * Zoom + / % / − · Reset (R) — then Free / Director, the nine views, Tour · Markers · Shortcuts, and
- * Detail · Regenerate; plus the "Generating · Draft" status pill at top centre. One system: the
- * controller is not a second toolbar, it is the rail's first section, and the old zoom / home
- * buttons became it.
+ * Zoom + / % / − · Reset (R) — then Free / Director / Walk / Fly, Your views · Tour · Markers ·
+ * Camera panel · Shortcuts, and Detail · Regenerate; plus the "Generating · Draft" status pill at top
+ * centre. One system: the controller is not a second toolbar, it is the rail's first section, and the
+ * old zoom / home buttons became it. The nine views live in one place, the shot bar at the top
+ * (ShotBar, after Axe & Kiln) — the rail no longer lists them.
  *
  * Collapsed it is a strip of icons; hover or focus opens the labels and their keys, and a delayed
  * tooltip says what each does. Look Dev's wake rule: the rail wakes on pointer movement and sleeps to
@@ -13,11 +14,13 @@
  * No backdrop-filter: a blur over a WebGL canvas that redraws every frame can show stale frames.
  *
  * Keys (skipped while typing, with ⌘/Ctrl, or while a menu or the sheet is open):
- *   F mode · C / ⇧C views · ⌥1–9 a view · T tour · V markers · ? shortcuts · + / − zoom
- *   R or Esc home · arrows orbit · ⇧arrows pan · Q / E (PgDn / PgUp) down / up
+ *   F mode · C / ⇧C views · T tour · V markers · ? shortcuts · + / − zoom (⌥1–9: the shot bar)
+ *   R back to the shot you moved off (home when on one) · Esc the same, after closing the Camera panel
+ *   or a focus pick · arrows orbit · ⇧arrows pan · Q / E (PgDn / PgUp) down / up
  *   Space tap = pause / play the day, hold = pan · N regenerate · L / ⇧L detail
  *   B save a view (click a point; ⌥-click saves without arming) · O obstacles soft / strict / off
  *   X walk ⇄ fly (from Free or Director: walk) · J follow the nearest trail, ⇧J the next one
+ *   K the Camera panel · ⇧G glide ⇄ cut · , / . lens wider / longer · I depth of field · ⇧I pick focus
  *
  * Walk and Fly are first-person modes in the same radiogroup as Free / Director. In them W A S D (and
  * ↑ ↓) move, ← → turn, Shift runs / boosts, Q / E (PgDn / PgUp) sink / climb in Fly, a drag looks.
@@ -25,15 +28,14 @@
  * in Free and Director. Pan and Save-a-point give way to Follow trail there (B keeps the pose as it is),
  * and touch screens get a hold-to-move pad (NavPad).
  *
- * "Your views" is one button at the foot of the views (the rail has no height to spare): it opens a
- * small card beside the rail listing the views you saved — go, rename, delete, save this one, copy a link.
+ * "Your views" is one button (the rail has no height to spare): it opens a small card beside the rail
+ * listing the views you saved — go, rename, delete, save this one, copy a link. Going to one is also a
+ * tab on the shot bar; the card is where they are managed.
  */
 import './camera-v2.css'
 import type { CameraRig, HandTool } from '../render/CameraRig'
 import type { LodController, LodPref } from '../render/Lod'
 import { LOD_LABEL, LOD_LEVELS } from '../render/Lod'
-import { VIEWS, type ViewId } from '../render/views'
-import type * as THREE from 'three'
 import type { SavedViews } from './SavedViews'
 import { AVOID_MODES, isNavMode, type AvoidMode, type CameraMode } from '../render/CameraRig'
 import { NavPad } from './NavPad'
@@ -62,6 +64,7 @@ const ICON = {
   walk: svg('<circle cx="13" cy="4.5" r="1.8"/><path d="M10.5 21l2-6 2.5 2.5V21M12.5 15l-1-5 4 2 2.5 1M11.5 10l-3 1.5-1 3.5"/>'),
   fly: svg('<path d="M2.5 13.5c3-1 5.5-1 9.5 1 4-4 6.5-6 10-6.5-1.5 3-4 6.5-8.5 9.5-3 0-7.5-1.5-11-4z"/><path d="M12 14.5l-1.5 5"/>'),
   trail: svg('<path d="M5 21c0-3 3-4 6-4.5s6-1.5 6-4.5-3-3.5-5.5-3.5S7 7.5 7 5.5 9 3 11 3" stroke-dasharray="2.6 2.4"/><circle cx="18.5" cy="4.5" r="1.6"/>'),
+  camera: svg('<path d="M4 8.5h3l1.5-2.5h7L17 8.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.4"/>'),
   regen: svg('<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 16"/><path d="M20 20v-4h-4"/>'),
 }
 
@@ -73,14 +76,14 @@ export interface RailHost {
   lod: LodController
   generating(): boolean
   regenerate(): void
-  /** the world's ground and campfire, for the view glyphs (null before the first world) */
-  landmarks(): { heightAt(x: number, z: number): number; fire: THREE.Vector3 | null } | null
   /** a tap of Space: pause / play the day */
   togglePause(): void
   markers: { readonly shown: boolean; toggle(): void }
   sheet: { readonly isOpen: boolean; toggle(): void }
   /** the saved views (lazy: they report through this rail's status pill) */
   saved(): SavedViews | null
+  /** the Camera panel (lenses, moves, depth of field, the plan) */
+  cameraPanel: { readonly isOpen: boolean; toggle(open?: boolean): void; close(): boolean; toggleDof(): boolean; pickFocus(on?: boolean): boolean }
 }
 
 const AVOID_LABEL: Record<AvoidMode, string> = { soft: 'Soft', strict: 'Strict', off: 'Off' }
@@ -97,7 +100,6 @@ export class CameraRail {
   private readonly tip: HTMLElement
   private readonly toolBtns: HTMLButtonElement[]
   private readonly modeBtns: HTMLButtonElement[]
-  private readonly viewBtns: HTMLButtonElement[]
   private readonly zoomOut: HTMLElement
   private readonly tourBtn: HTMLButtonElement
   private readonly markBtn: HTMLButtonElement
@@ -106,6 +108,7 @@ export class CameraRail {
   private readonly yoursBtn: HTMLButtonElement
   private readonly avoidBtn: HTMLButtonElement
   private readonly trailBtn: HTMLButtonElement
+  private readonly panelBtn: HTMLButtonElement
   private readonly pad: NavPad
   private trailIx = -1
   private readonly card: HTMLElement
@@ -113,7 +116,6 @@ export class CameraRail {
   private sayTimer = 0
   private key = ''
   private zoomShown = ''
-  private glyphsFor: unknown = null
   private statusTimer = 0
   private wasGenerating = false
   private lastWake = performance.now()
@@ -149,16 +151,13 @@ export class CameraRail {
       `</div>` +
       btn('cam-trail', ICON.trail, 'Follow trail', 'J', { 'data-act': 'trail', 'aria-pressed': 'false', 'data-tip': 'Walk the nearest trail — ⇧J the next; any move key takes over' }) +
       `<span class="cam-sep" aria-hidden="true"></span>` +
-      `<div class="cam-group cam-views" role="radiogroup" aria-label="Views">` +
-      VIEWS.map((v, i) => btn('', `<span class="cam-glyph" data-glyph="${v.id}"></span>`, v.label, `⌥${i + 1}`,
-        { role: 'radio', 'data-view': v.id, 'data-tip': `${v.hint} — C / ⇧C cycle` })).join('') +
-      `</div>` +
       btn('cam-yours', ICON.yours, 'Your views', '', { 'data-act': 'yours', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'data-tip': 'The views you saved — go, rename, delete, share' }) +
       `<span class="cam-sep" aria-hidden="true"></span>` +
       `<div class="cam-group">` +
       btn('cam-tour', ICON.play, 'Tour the views', 'T', { 'data-act': 'tour', 'aria-pressed': 'false', 'data-tip': 'Fly through every view; a hand on the camera stops it' }) +
       btn('cam-marks', ICON.pin, 'View markers', 'V', { 'data-act': 'markers', 'aria-pressed': 'true', 'data-tip': 'Show the views as beacons in the valley' }) +
       btn('cam-avoid', ICON.avoid, 'Obstacles', 'O', { 'data-act': 'avoid', 'data-tip': AVOID_TIP.soft }) +
+      btn('cam-panel', ICON.camera, 'Camera', 'K', { 'data-act': 'panel', 'aria-pressed': 'false', 'aria-controls': 'camera-panel', 'data-tip': 'Lenses, glides, depth of field and the plan' }) +
       btn('', ICON.keys, 'Shortcuts', '?', { 'data-act': 'keys', 'data-tip': 'Every key on one card' }) +
       `</div><span class="cam-sep" aria-hidden="true"></span>` +
       `<div class="cam-group">` +
@@ -167,7 +166,6 @@ export class CameraRail {
       `</div>`
     this.toolBtns = [...el.querySelectorAll<HTMLButtonElement>('[data-tool]')]
     this.modeBtns = [...el.querySelectorAll<HTMLButtonElement>('[data-cam]')]
-    this.viewBtns = [...el.querySelectorAll<HTMLButtonElement>('[data-view]')]
     this.zoomOut = el.querySelector('.cam-zoom')!
     this.tourBtn = el.querySelector('.cam-tour')!
     this.markBtn = el.querySelector('.cam-marks')!
@@ -176,6 +174,7 @@ export class CameraRail {
     this.yoursBtn = el.querySelector('.cam-yours')!
     this.avoidBtn = el.querySelector('.cam-avoid')!
     this.trailBtn = el.querySelector('.cam-trail')!
+    this.panelBtn = el.querySelector('.cam-panel')!
     this.yoursBtn.insertAdjacentHTML('beforeend', `<span class="cam-count" aria-hidden="true">0</span>`)
     this.card = document.createElement('div')
     this.card.className = 'cam-yours-card'
@@ -268,11 +267,11 @@ export class CameraRail {
     this.hideTip()
     if (b.dataset.tool) { this.take(); rig.setTool(b.dataset.tool as HandTool) }
     else if (b.dataset.cam) rig.setMode(b.dataset.cam as CameraMode)
-    else if (b.dataset.view) rig.goToView(b.dataset.view as ViewId)
     else switch (b.dataset.act) {
       case 'zoom-in': this.take(); rig.zoomBy(0.35); break
       case 'zoom-out': this.take(); rig.zoomBy(-0.35); break
       case 'home': rig.resetView(); break
+      case 'panel': this.host.cameraPanel.toggle(); break
       case 'tour': rig.tour(); break
       case 'markers': this.host.markers.toggle(); break
       case 'keys': this.host.sheet.toggle(); break
@@ -300,11 +299,7 @@ export class CameraRail {
     }
     if (e.key === 'Shift') { if (this.pressed.size) this.steer(true); return }
     if (e.key === '?') { e.preventDefault(); this.host.sheet.toggle(); return }
-    if (e.altKey) {
-      const n = /^Digit([1-9])$/.exec(e.code)
-      if (n && document.documentElement.dataset.view !== '2d') { e.preventDefault(); rig.goToView(VIEWS[+n[1] - 1].id); this.wake(); this.update() }
-      return
-    }
+    if (e.altKey) return
     if (document.documentElement.dataset.view === '2d' && e.code !== 'KeyN' && e.code !== 'KeyL') return
     if (MOVE_KEYS.has(e.code)) {
       e.preventDefault()
@@ -318,8 +313,14 @@ export class CameraRail {
       case 'KeyF': rig.setMode(rig.mode === 'free' ? 'director' : 'free'); break
       case 'KeyC': rig.cycleView(e.shiftKey ? -1 : 1); break
       case 'KeyT': rig.tour(); break
-      case 'KeyR': rig.resetView(); break
-      case 'Escape': rig.resetView(); break
+      // R: back to the shot a hand moved off (the ↺ on the shot bar); on a shot, home
+      case 'KeyR': if (e.shiftKey || !rig.offShot || !rig.returnToShot()) rig.resetView(); break
+      // Esc steps back one thing at a time: the Camera panel, an armed focus pick, then as R
+      case 'Escape':
+        if (this.host.cameraPanel.close()) break
+        if (rig.focusArmed) { rig.armFocus(false); this.say('Focus pick cancelled'); break }
+        if (!rig.offShot || !rig.returnToShot()) rig.resetView()
+        break
       case 'KeyV': if (e.shiftKey) hit = false; else this.host.markers.toggle(); break // ⇧V is the 2D view (Controls)
       case 'Equal': case 'NumpadAdd': this.take(); rig.zoomBy(0.35); break
       case 'Minus': case 'NumpadSubtract': this.take(); rig.zoomBy(-0.35); break
@@ -333,6 +334,22 @@ export class CameraRail {
       case 'KeyJ': this.followTrail(e.shiftKey); break
       case 'KeyO': this.cycleAvoid(e.shiftKey ? -1 : 1); break
       case 'KeyL': lod.cycle(e.shiftKey ? -1 : 1); break
+      case 'KeyK': this.host.cameraPanel.toggle(); break
+      case 'KeyG':
+        // G alone is 2D / 3D (ShaderPicker); ⇧G: glide ⇄ cut
+        if (!e.shiftKey) { hit = false; break }
+        rig.setMoves(rig.moves === 'glide' ? 'cut' : 'glide')
+        this.say(rig.moves === 'glide' ? 'Moves · Glide' : 'Moves · Cut')
+        break
+      case 'Comma': case 'Period': {
+        const mm = rig.stepLens(e.code === 'Comma' ? -1 : 1)
+        this.say(`Lens · ${mm} mm`)
+        break
+      }
+      case 'KeyI':
+        if (e.shiftKey) { if (this.host.cameraPanel.pickFocus()) this.say('Click the picture to focus') }
+        else this.say(this.host.cameraPanel.toggleDof() ? 'Depth of field · on' : 'Depth of field · off')
+        break
       default: hit = false
     }
     if (hit) { e.preventDefault(); this.wake(); this.update() }
@@ -384,9 +401,8 @@ export class CameraRail {
     const ls = lod.state()
     const gen = this.host.generating()
     const sv = this.host.saved()
-    const k = `${rig.mode}|${rig.view}|${rig.touring}|${rig.tool}|${this.host.markers.shown}|${ls.pref}|${ls.level}|${gen}|${sv?.version}|${rig.saved}|${rig.avoid}|${rig.following}`
+    const k = `${rig.mode}|${rig.view}|${rig.touring}|${rig.tool}|${this.host.markers.shown}|${ls.pref}|${ls.level}|${gen}|${sv?.version}|${rig.saved}|${rig.avoid}|${rig.following}|${this.host.cameraPanel.isOpen}`
     if (sv && !this.card.hidden && sv.version !== this.cardFor) this.renderCard()
-    this.glyphs()
     this.sleepTick()
     const z = rig.mode !== 'director' ? `${rig.zoomPercent()}%` : '—'
     if (z !== this.zoomShown) { this.zoomShown = z; this.zoomOut.textContent = z }
@@ -402,7 +418,7 @@ export class CameraRail {
     this.trailBtn.querySelector('.cam-label')!.innerHTML = rig.following ? `Following<b>${rig.following}</b>` : 'Follow trail'
     for (const b of this.toolBtns) b.setAttribute('aria-checked', String((rig.mode === 'free' && b.dataset.tool === rig.tool) || (nav && b.dataset.tool === 'look')))
     for (const b of this.modeBtns) b.setAttribute('aria-checked', String(b.dataset.cam === rig.mode))
-    for (const b of this.viewBtns) b.setAttribute('aria-checked', String(b.dataset.view === rig.view))
+    this.panelBtn.setAttribute('aria-pressed', String(this.host.cameraPanel.isOpen))
     this.tourBtn.setAttribute('aria-pressed', String(rig.touring))
     this.tourBtn.querySelector('.cam-ico')!.innerHTML = rig.touring ? ICON.pause : ICON.play
     this.tourBtn.querySelector('.cam-label')!.textContent = rig.touring ? 'Stop the tour' : 'Tour the views'
@@ -438,26 +454,6 @@ export class CameraRail {
     }
     this.wasGenerating = gen
     if (modeChanged) this.wake()
-  }
-
-  /** each view's mini-map: the valley square, the eye as a dot, a tick along the line of sight */
-  private glyphs(): void {
-    const L = this.host.landmarks()
-    if (!L || this.glyphsFor === L.fire) return
-    this.glyphsFor = L.fire
-    for (const v of VIEWS) {
-      const r = this.host.rig.viewPose(v.id)
-      const m = (n: number): number => 12 + (n / 2000) * 8.5
-      const ex = m(r.eye.x), ez = m(r.eye.z)
-      const dx = r.target.x - r.eye.x, dz = r.target.z - r.eye.z, dl = Math.hypot(dx, dz) || 1
-      const high = Math.min(1, Math.max(0, (r.eye.y - 300) / 1500))
-      const slot = this.el.querySelector(`[data-glyph="${v.id}"]`)!
-      slot.innerHTML = svg(
-        `<rect x="3.5" y="3.5" width="17" height="17" rx="2.5" opacity=".55"/>` +
-        `<path d="M8.5 7.5c2.5-1.5 5.5-1.5 7 .5" opacity=".45"/>` +
-        `<line x1="${ex.toFixed(1)}" y1="${ez.toFixed(1)}" x2="${(ex + (dx / dl) * 5.5).toFixed(1)}" y2="${(ez + (dz / dl) * 5.5).toFixed(1)}"/>` +
-        `<circle cx="${ex.toFixed(1)}" cy="${ez.toFixed(1)}" r="${(1.6 + high * 1.2).toFixed(1)}" fill="currentColor" stroke="none"/>`)
-    }
   }
 
   // ── tooltips: one floating card beside the rail, after a beat ──

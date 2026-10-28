@@ -63,7 +63,7 @@ export class Controls {
     this.toggleBtn = document.createElement('button')
     this.toggleBtn.className = 'controls-toggle'
     this.toggleBtn.innerHTML = ICON_SLIDERS
-    this.toggleBtn.title = 'Controls (C)'
+    this.toggleBtn.title = 'Controls (P)'
     this.toggleBtn.addEventListener('click', () => this.toggle())
     document.body.appendChild(this.toggleBtn)
 
@@ -451,10 +451,22 @@ export class Controls {
     })
   }
 
+  /** fired after the panel opens or closes (the Camera panel closes itself when this opens: one dock at a time) */
+  onToggle: ((open: boolean) => void) | null = null
+
+  get opened(): boolean { return this.isOpen }
+
   toggle() {
     this.isOpen = !this.isOpen
     this.panel.classList.toggle('controls-panel--open', this.isOpen)
     this.toggleBtn.classList.toggle('controls-toggle--hidden', this.isOpen)
+    this.onToggle?.(this.isOpen)
+  }
+
+  close(): boolean {
+    if (!this.isOpen) return false
+    this.toggle()
+    return true
   }
 
   private setupClockDrag() {

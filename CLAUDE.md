@@ -274,18 +274,19 @@ load as a non-blocking preload and `design-controller.js` is `defer` (it still r
 chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camera is archived in
 `_iterations/2026-10-27-camera-v1/`).
 - **Free is the default**: drag orbits, Shift/right-drag pans, ⌘-scroll or pinch zooms, touch works,
-  with fling inertia. Double-click, `R` or `Esc` glide home. The eye is clamped above the heightfield
+  with fling inertia. Double-click or `⇧R` glide home; `R` / `Esc` glide back to the shot you moved off
+  (home when you are on it). The eye is clamped above the heightfield
   (plus a margin, never below the water) and inside the world bounds. **Director** (`F`) is the
   authored south-slope drift with pointer parallax. Mode persists in `twlt-camera-mode`;
   `?cam=free|director|walk|fly` overrides it for one load.
 - **Nine views** (`views.ts`), each resolved against the live heightfield so it stands on the ground
   of any seed: `valley` (home) · `lakeshore` · `peak` · `ridgeline` · `fog` · `forest` · `campfire` ·
-  `canoe` · `overview` (`⌥1`–`⌥9` in that order, so overview is `⌥9`). `canoe` frames the canoe in the lower
+  `canoe` · `overview` (the shot bar, `⌥1`–`⌥9` in that order, so overview is `⌥9`). `canoe` frames the canoe in the lower
   third with the lake and the far range beyond. It resolves from `World.canoe.site`, and on a seed with no
   beach it falls back to looking out over the lake from below the fire. Choosing one flies there on an eased arc above the terrain; `C`/`Shift+C` cycles, `T` tours,
   a hand on the camera stops the tour.
 - **Rail**: left edge (the look Picker owns the right), 40 px collapsed, 176 px with labels on hover or
-  focus. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
+  focus. It no longer lists the views (the shot bar does); its Camera button (`K`) docks the Camera panel. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
   The status pill ("Generating · Draft") sits top centre.
 - **Detail (LOD)** (`Lod.ts`): prefs `auto` · `high` · `medium` · `low`; levels High/Medium/Low/Draft
   (Auto follows the tier/Governor). On boot and on Regenerate the ladder runs Draft (coarse CDLOD,
@@ -297,6 +298,56 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   wakes on pointer movement, sleeps after ~2.6 s (not while dragging, focused or on touch), has delayed
   tooltips with shortcut hints, and no `backdrop-filter`. `?` opens `ShortcutSheet.ts`, a modal that
   swallows page keys while open.
+- **Axe & Kiln's camera, ported (2026-10-28)** — design source: the Opus 5.5 Look Dev "Maker's Bench"
+  (`copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/`:
+  `scene/Director.tsx`, `track.ts`, `ui/CameraPanel.tsx`, `DofSection.tsx`, `scrollFade.ts`, `scene/dof-pass.ts`).
+  Re-implemented in vanilla three.js at landscape scale, **not imported**. Review page
+  `_design-reviews/2026-10-28-twlt-camera-axe-kiln.html`.
+  - **Shot bar** (`src/ui/ShotBar.ts`, `shot-bar.css`): the one place for views — the nine as header tabs, a
+    hairline, then your saved views. Centred between the wordmark and the right chrome when the gap holds
+    it, else a row of its own beneath them (phones, narrow windows; it publishes `--twlt-shotbar-push` /
+    `--twlt-shotbar-bottom` so the rail and status pill step down). Tabs scroll inside the pill with
+    edge fades (`scrollFade.ts`, wheel scrolls sideways). Once a real drag frees the camera
+    (`CameraRig.offShot`: Free, a shot, no view/saved, not travelling) the pressed tab grows a turning ↺
+    and the bar reads "· free look" (or walking / flying / director); clicking it or `R` glides back.
+    `CameraRig.shot` remembers the last view, saved view or pose flown to; the opening frame becomes the
+    shot (exact pose) the first time a hand takes it. Hidden in 2D and while booting.
+  - **Glide / Cut + speed** (`⇧G`, the panel; `twlt-camera-moves`, `twlt-camera-speed` 0.5–2×; `?moves=`).
+    `CameraRig.planRoute` is Axe & Kiln's planner: a cubic Bézier that leaves back along the old sight
+    line and arrives along the new one, tried with lifts, handle lengths and swings; samples are checked
+    against the land (clearance growing away from the ends), the canopy and the trunks; the shortest clean
+    one wins and is travelled at constant speed by arc length with an eased profile (duration from length
+    and turn, ÷ speed). No clean route → an explicit cut ("Obstructed route — cut"). `__twlt.camera.route()`
+    reports the last plan. Every glide stays interruptible (a hand stops it where it is).
+  - **Lenses** Native · 18 · 24 · 35 · 50 · 85 mm, full-frame equivalent on a 16:9 sensor (`SENSOR_H`
+    20.25 mm; `lensFov` / `fovLens`). Native is each view's authored fov (42°). `,` / `.` step, the
+    panel picks; the fov eases. `twlt-camera-lens`, `?lens=`.
+  - **Camera panel** (`src/ui/CameraPanel.ts`, `camera-panel.css`): a docked card on the right (304 px,
+    slides in; the look Picker and Controls toggle fade out underneath; the Controls sheet and the panel
+    close each other). Instead of Axe & Kiln's FLIP canvas resize, the picture's projection centre glides
+    left by half the covered width (`CameraRig.setPictureShift`, a view offset), so the canvas never
+    resizes and every raycast, marker and post pass follows. On a phone (≤720 px) it is a bottom sheet
+    and the rail, footer and time label step out until it closes. Contents: the **plan** (a top-down
+    relief baked from the heightfield once per world — lake, forest, rock, 50/250 m contours, lit live by
+    the day's sun with its bearing marked; trails, the camp and the canoe; the nine views and your saved
+    views as clickable pins; the camera's frustum wedge, live), the shot status with *Back to the shot*,
+    lenses, Glide/Cut, speed, obstacles, operator breath, depth of field, and Camera defaults / Home.
+    `K` toggles, `Esc` or ✕ closes.
+  - **Depth of field** (`src/render/Dof.ts`, off by default; `I`, the panel; `twlt-camera-dof`,
+    `?dof=1&fstop=&focus=&format=`): Axe & Kiln's thin-lens DofPass — CoC → tile max → golden-spiral
+    gather → combine — in the HDR chain after the composite and campfire, **before bloom and the grade**.
+    The CoC uses the real focal length and f-stop (1.4–16), so outdoors it behaves hyperfocally: a 24 mm
+    focused past ~60 m is sharp to the horizon, an 85 mm at f/1.4 melts the far range. Focus: *auto* (the
+    centre of the picture), *point* (`⇧I` or the panel's target arms one click on the picture — the
+    click focuses and never saves or flies) or *manual* distance. Format 35 mm / Medium ×1.9 / Large 4×5
+    ×3.5 multiplies the blur for the landscape photographer's shallow look. The lake is not in the depth
+    buffer, so the CoC takes the nearer of depth and the water plane. Not drawn on the Low tier; fewer
+    taps when the Governor has scaled down. Focus peaking is a QA aid. Off by default because a landscape
+    reads best sharp; it is a choice, not the picture.
+  - **Operator breath** (panel switch, `twlt-camera-breath`, `?breath=0`): on a resting Free shot two slow
+    incommensurate sways (eye a hair, aim ≈0.1°) ease in over about a second and out the moment a hand,
+    glide or tour takes it. Never under reduced motion, a frozen frame, Walk/Fly or Director; the offsets
+    are subtracted from every pose, link, save and `state()`, so captures stay exact.
 - **Pan and pivot.** Pan slides in the picture plane, so it moves up and down as well as across (Space-drag,
   Shift/right-drag, Shift+arrows). `Q`/`E` (or PgDn/PgUp) move straight down/up. The pivot sits
   `pivotClear(dist)` (5% of dist, 0.6–50 m) above the land, plus the canopy when orbiting out. Every
@@ -386,17 +437,20 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 **Keyboard** (all listed in the `?` sheet): `1`–`8` look · `[` `]` prev/next look · `Shift+1`–`6` time presets ·
 `P` controls panel · `Space` tap: pause time, hold + drag: pan, hold in walk: lift off · `Shift+V` 2D/3D · `V` view markers ·
 `M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
-`⌥1`–`⌥9` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
-`Q`/`E` or PgDn/PgUp down/up · `R`/`Esc`/double-click home · `=`/`-` zoom · `B` save a view (click a
+`⌥1`–`⌥9` fly to a view (shot bar) · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
+`Q`/`E` or PgDn/PgUp down/up · `R`/`Esc` back to the shot (home when on it) · `Shift+R`/double-click home ·
+`K` Camera panel · `,`/`.` lens wider/longer · `Shift+G` Glide⇄Cut · `I` depth of field · `Shift+I` click to focus · `=`/`-` zoom · `B` save a view (click a
 point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X` walk⇄fly · `J`/`Shift+J` follow a trail ·
 `WASD` move in walk/fly · `N` regenerate ·
 `L`/`Shift+L` detail level · `?` shortcut sheet · `Cmd+Shift+D` design controller.
 
 **URL params** (one load, never persisted by themselves): `?look=<id>` · `?moon=natural|cinematic` ·
 `?shader=<id>` · `?shaderMode=3d|2d` · `?cam=free|director|walk|fly` · `?lod=auto|high|medium|low` ·
-`?view=<view id>|@x,y,z,yaw,pitch,dist[,w|f]` · `?avoid=soft|strict|off` · `?wordmark=<id>|classic` (persisted).
+`?view=<view id>|@x,y,z,yaw,pitch,dist[,w|f]` · `?avoid=soft|strict|off` · `?wordmark=<id>|classic` (persisted) ·
+`?moves=glide|cut` · `?lens=native|18|24|35|50|85` · `?breath=0` · `?dof=1&fstop=2&focus=auto|point|manual&format=35|medium|large`.
 Persisted choices: `twlt-theme`, `twlt-look`, `twlt-moon`, `twlt-shader`, `twlt-shader-mode`,
-`twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`, `twlt-wordmark`.
+`twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`, `twlt-wordmark`,
+`twlt-camera-moves`, `twlt-camera-speed`, `twlt-camera-lens`, `twlt-camera-breath`, `twlt-camera-dof`.
 
 **Agent API — `window.__twlt`:** `looks()`, `look`, `setLook(id, instant?)`, `time`, `setTime(t)`,
 `setPaused(b)`, `moon()`, `setMoon('natural'|'cinematic')`, `shader()`, `setShader(id)`, `shaderMode()`, `setShaderMode('3d'|'2d')`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
@@ -406,7 +460,10 @@ fps, p50, calls, triangles, geometries/textures/programs, bakeMs, seed, lod, gen
 navPose(), views(), view(), goToView(id, instant?), cycleView(step?),
 tour(), zoomBy(f), dollyBy(m), resetView(), state(), markers(), avoid(), setAvoid('soft'|'strict'|'off'),
 saveViewAt(x, y, z, {name?, instant?}), saveView(name?), saveViewAtScreen(px, py), savedViews(),
-goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, py), project(x, y, z)}`,
+goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, py), project(x, y, z),
+resetCamera(), cameraMoves(mode?, speed?), cameraPose(), shot(), route(), freeLook(), offShot(), returnToShot(),
+lens(), lenses(), setLens(mm|null), stepLens(±1), breath(), setBreath(b), dof(), setDof({on, fstop, focus,
+distance, format, peaking}), focusAt(x, y, z), pickFocus(on?), panel(open?), panelState(), shotBar()}`,
 `wordmark()`, `wordmarks()` (id, name, status, why), `setWordmark(id)`, `replayWordmark()`. Invalid ids throw an error naming the valid values.
 
 **QA tools** (`tools/`, all via one headless Chrome from `_OS/lib/headless-chrome/`, dev server on 5242):
@@ -420,7 +477,8 @@ goSaved(id, instant?), renameSaved(id, name), removeSaved(id), link(), pick(px, 
 | `node tools/water-shots.mjs --out <dir>` | 12 lake poses (+ `--seq N` motion frames, `--uncapped --noshots` perf) with composite/mirror GPU ms |
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
-`2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`.
+`2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`,
+`2026-10-28-twlt-camera-axe-kiln.html` (Axe & Kiln's camera port: shot bar, panel, lenses, DOF, key map).
 
 ### Wordmark (`src/brand/`)
 
@@ -545,6 +603,7 @@ No HTTP server, MCP, IPC or WebSocket. The landing exposes `window.__twlt` (see 
 | depends-on | `_OS/lib/shader-library/` | Shared GLSL library, **vendored** | Copied into `src/vendor/shader-library/` by `npm run sync:shaders` (standalone Vercel builds cannot reach `../_OS`). TWLT is its first consumer. |
 | depends-on | `_OS/lib/headless-chrome/` | QA screenshots | `tools/lib.mjs` launches the one browser `verify`/`posters`/`closeups`/`shot` use. |
 | depends-on | `ChrisWangDesign/_iterations/briefs/2026-10-26-twlt-opus-brief.md` | The rebuild brief | Requirements for the procedural world, looks, quality tiers and QA. |
+| depends-on | `copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/` (Axe & Kiln / Maker's Bench) | Camera design source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`ShotBar.ts`, `CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`); no live dependency. |
 
 ## Design Language
 

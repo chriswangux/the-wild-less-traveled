@@ -148,6 +148,7 @@ export class SavedViews {
     this.get(id)
     this.list = this.list.filter((v) => v.id !== id)
     if (this.host.rig.saved === id) this.host.rig.saved = null
+    this.host.rig.forgetShot(id)
     this.commit()
   }
 
