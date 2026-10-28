@@ -624,6 +624,27 @@ before/after stills, video and a critique log, is in `_design-reviews/2026-10-28
 - `Guardian.jpeg` and `wildlife-trio.png` are in `wood/images/` but unpublished: they have no title or details. Never invent them.
 - **Archive:** `/wood/v1/` = `wood/v1/index.html` + `src/wood-v1/*` (a frozen copy of the old gallery). It still reads `twlt-design-config`'s v1 keys, which `config.ts` keeps.
 
+#### Real 3D boards and the drawn mark (2026-10-29)
+
+Each board is lifted out of its flat-lay photo and hung as a lit slab, and the gallery name is a drawn
+mark rather than a font. The review is `_design-reviews/2026-10-29-wood-3d-logo.html`; its builder is
+`.scratch/wood-3d/build-review.mjs`.
+
+| File | Role |
+|---|---|
+| `slabs3d.ts` | **One shared three.js canvas** (`position: fixed`), lazy-loaded after first paint. It draws every board slot that is near the viewport as a slab with thickness: rectified albedo, a relief normal from the height map (burned lines sit below the surface), a basswood end-grain edge or live bark, sheen, the picture lamp plus a raking light that follows the pointer, and a shadow quad on the wall. It also handles hover tilt and swing about the hanger (spring), scroll parallax, the lift into the viewer, drag-to-turn and burn-in (`burn(slug, …)`). A board that has not burned yet is bare basswood with a faint graphite "pencil transfer". It renders only when dirty, caps DPR (`dprCap`, default 2), and stops while hidden or off screen. Textures load at 512 or 1024 from the on-screen size × DPR. |
+| `panels.source.json` | Hand-authored corner quads (TL, TR, BR, BL in the original photo's pixels, at the bark's outer extent), `aspect`, `live` edges (`left`/`right`/`top`/`bottom`), `thickness`, `radius`. Edit this to re-cut a board. |
+| `panels.generated.json` | Written by the pipeline; merged into `data.ts` as `work.panel` (`albedo`/`height` URLs by size, px, live edges) |
+| `logo.ts` | The drawn mark: `LOGOS` (`burnt-summit` default, `brand-iron`, `single-line`, `plaque`), `buildLogo`, `mountLogo(host, id, { animate, delay, speed, idle })` → `{ replay, finish, destroy }`, and `woodMonogram(size)`. Glyph geometry is **imported unchanged from `src/brand/`** (the valley's carved Summit wordmark), then re-stroked as burned line work: a scorch, the ink, and an ember that runs along each stroke. Ink colours are CSS vars (`--logo-ink/-scorch/-hot/-tip`, `--logo-scorch-k`, `--logo-halo-k`) on `.nav__brand`/`.foot__title`, set per `[data-mode]`. |
+
+- **Panel pipeline:** `node tools/wood-images.mjs` runs `tools/wood-panels.py` (Python + Pillow + numpy). That script rectifies each quad, masks the live edge into alpha, and derives the height map from the burn lines (dark, thin strokes are deep). It writes `public/wood/images/panel/<slug>-{albedo,height}-{512,1024}.webp` and the outline polygon (in uv) to the manifest. The originals are never touched. Only the five published pieces have a panel; a piece without one keeps the flat CSS hang.
+- **Fallbacks:** with no WebGL, a failed three.js import, or `slabs: 'off'`, it falls back to the 2026-10-28 CSS hang (`html.has-slabs` is never set). Under reduced motion there is no tilt, swing or parallax, the viewer opens with a crossfade, and the logo is drawn already burned. In the viewer, P switches between the rectified board and the full studio photograph (`viewMode`).
+- **Touch:** drag turns the board in the viewer. Device tilt is an opt-in button that asks for permission on iOS.
+- **Favicon:** `node tools/wood-logo.mjs` writes `public/wood/favicon.svg` (the peak-W monogram, light and dark via `prefers-color-scheme`) and `.scratch/wood-3d/logos.json` for reviews. Re-run it after changing `logo.ts` or `src/brand/`.
+- **Wall grain:** the `grain` param (default 0.5; 1 = the original contrast) scales the wall's band contrast. Light and dark are tuned separately in `atmosphere.ts`.
+- ⌘⇧D gained **Boards (3D)** (real boards on/off, tilt, swing, tilt spring and damping, burn relief, raking light, sheen, thickness, lens, lift depth, pixel-ratio cap) and **Logo** (mark). **Grain** is under Light & atmosphere.
+- Playfair Display is no longer loaded on `/wood/`.
+
 ### Gallery Layout Modes
 - **Staggered**: one piece per row, alternating left/right, with a placard beside it
 - **Grid**: a salon hang of two columns, with placards below
@@ -662,7 +683,7 @@ No `data/` directory. localStorage only:
 - **`twlt-theme`** — `'dark' | 'light' | 'system'`, shared by the gallery (`src/wood/theme.ts`, plus the pre-paint script in `wood/index.html`) and the landing picker (`src/look/Picker.ts`).
 - **`twlt-look`** — the landing's look id (`src/look/Picker.ts`).
 - **`twlt-design-params`** — the landing's Cmd+Shift+D values (`src/look/design.ts`).
-- **`twlt-design-config`** — the gallery's ⌘⇧D values (`src/wood/config.ts`, `schema: 2`). v1's flat keys are kept beside the new ones so `/wood/v1/` still reads them.
+- **`twlt-design-config`** — the gallery's ⌘⇧D values (`src/wood/config.ts`, `schema: 2`). v1's flat keys are kept beside the new ones so `/wood/v1/` still reads them. Since 2026-10-29 it also holds `grain`, `logo` and the Boards keys (`slabs`, `tilt`, `swing`, `tiltSpring`, `tiltDamping`, `relief`, `rake`, `sheen`, `thickness`, `fov`, `liftDepth`, `dprCap`). Missing keys take their defaults, so there is no migration.
 
 No sqlite, no Electron userData, no server-side state.
 
@@ -677,6 +698,9 @@ The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
 - `theme()`, `setTheme('light' | 'dark' | 'system')`
 - `params()`, `defaults()`, `set(key, value)`, `panel(open?)`
 - `skipEntrance()`, `burnAll()`
+- `boards()` → `{ ok, enabled, ready[], fps, dpr, drawn }`, `setBoards(on)` (the 3D slabs or the CSS hang)
+- `viewMode()`, `setViewMode('panel' | 'studio')` (in the viewer: the rectified board or the studio photograph), `tilt()` (device-tilt state)
+- `logo()`, `logos()`, `setLogo(id)`, `replayLogo()`; `set('grain', n)` for the wall grain
 - `state()` → `{ viewer: { open, slug, zoom, loupe, progress }, layout, theme, resolvedTheme, entranceDone, webgl, reducedMotion, scrollY, burnt[] }`
 
 ## Cross-Project References
