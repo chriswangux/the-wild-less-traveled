@@ -636,6 +636,7 @@ The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
 | depends-on | `_OS/lib/headless-chrome/` | QA screenshots | `tools/lib.mjs` launches the one browser `verify`/`posters`/`closeups`/`shot` use. |
 | depends-on | `ChrisWangDesign/_iterations/briefs/2026-10-26-twlt-opus-brief.md` | The rebuild brief | Requirements for the procedural world, looks, quality tiers and QA. |
 | depends-on | `copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/` (Axe & Kiln / Maker's Bench) | Camera design source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`; `ShotBar.ts` retired 2026-10-29); no live dependency. |
+| linked-from | `ChrisWangDesign/` (`#wilderness`, `js/portal/`) | Portfolio finale invites visitors here | chriswang.design ends with a 3D miniature of this world and a teleport link to `https://thewildlesstraveled.com`. Its Two Forks colours are a by-value copy of `src/look/looks.ts`. Idea, not built: a reciprocal "back to the studio" link from here. |
 
 ## Design Language
 
