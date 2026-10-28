@@ -9,6 +9,19 @@ import type { Look } from './looks'
 import { SHADERS } from '../render/Shader'
 import { SHADER_PARAMS, PARAMS_EVENT, SHADER_EVENT, paramsOf, setParam, type TunableId } from '../render/shaderParams'
 import { WATER_DEFS, WATER_EVENT, type WaterParams } from '../render/water/params'
+import { LOGO_MOTION, setLogoMotion, type LogoMotion } from '../brand/choreo'
+
+/** the wordmark's arrival (brand/choreo.ts); replay it with __twlt.replayEntrance() */
+const LOGO: { k: keyof LogoMotion; label: string; min: number; max: number; step: number; unit?: string }[] = [
+  { k: 'glideMs', label: 'Glide home', min: 600, max: 4000, step: 50, unit: 'ms' },
+  { k: 'arc', label: 'Arc', min: 0, max: 1, step: 0.05 },
+  { k: 'anticipate', label: 'Anticipation', min: 0, max: 1.5, step: 0.05 },
+  { k: 'bank', label: 'Bank', min: 0, max: 6, step: 0.1, unit: '°' },
+  { k: 'lag', label: 'Letter trail', min: 0, max: 40, step: 1, unit: 'px' },
+  { k: 'stagger', label: 'Trail stagger', min: 0, max: 120, step: 2, unit: 'ms' },
+  { k: 'blur', label: 'Motion blur', min: 0, max: 2, step: 0.05 },
+  { k: 'fx', label: 'Light & mist', min: 0, max: 1.5, step: 0.05 },
+]
 
 interface Ctl { key: string; label: string; type: 'slider' | 'color' | 'select'; cssVar: string; min?: number; max?: number; step?: number; unit?: string; options?: string[] }
 interface Section { title: string; controls: Ctl[] }
@@ -88,6 +101,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       defaults[`water_${d.key}`] = wv[d.key]
       return { key: `water_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-water-${d.key}`, min: d.min, max: d.max, step: d.step }
     }) })
+    sections.push({ title: 'Logo motion', controls: LOGO.map((l) => {
+      defaults[`logo_${l.k}`] = LOGO_MOTION[l.k]
+      return { key: `logo_${l.k}`, label: l.label, type: 'slider', cssVar: `--twlt-logo-${l.k}`, min: l.min, max: l.max, step: l.step, unit: l.unit }
+    }) })
     sections.push({ title: `${look.name} — grade`, controls: grade }, camera(), ...BASE)
     return { sections, defaults }
   }
@@ -111,6 +128,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     if (key.startsWith('water_')) {
       const k = key.slice(6) as keyof WaterParams
       if (!syncing && Number.isFinite(v) && engine.water.get()[k] !== v) { syncing = true; try { engine.water.set({ [k]: v }) } finally { syncing = false } }
+      return
+    }
+    if (key.startsWith('logo_')) {
+      if (Number.isFinite(v)) setLogoMotion({ [key.slice(5)]: v })
       return
     }
     if (key === 'camDrift' && Number.isFinite(v)) engine.cam.orbitSpeed = v

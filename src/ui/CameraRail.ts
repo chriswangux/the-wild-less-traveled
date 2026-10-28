@@ -4,8 +4,8 @@
  * Zoom + / % / − · Reset (R) — then Free / Director / Walk / Fly, Your views · Tour · Markers ·
  * Camera panel · Shortcuts, and Detail · Regenerate; plus the "Generating · Draft" status pill at top
  * centre. One system: the controller is not a second toolbar, it is the rail's first section, and the
- * old zoom / home buttons became it. The nine views live in one place, the shot bar at the top
- * (ShotBar, after Axe & Kiln) — the rail no longer lists them.
+ * old zoom / home buttons became it. The nine views live on the Camera
+ * panel's map (numbered pins) and on ⌥1–9 · C / ⇧C — the rail no longer lists them.
  *
  * Collapsed it is a strip of icons; hover or focus opens the labels and their keys, and a delayed
  * tooltip says what each does. Look Dev's wake rule: the rail wakes on pointer movement and sleeps to
@@ -14,7 +14,7 @@
  * No backdrop-filter: a blur over a WebGL canvas that redraws every frame can show stale frames.
  *
  * Keys (skipped while typing, with ⌘/Ctrl, or while a menu or the sheet is open):
- *   F mode · C / ⇧C views · T tour · V markers · ? shortcuts · + / − zoom (⌥1–9: the shot bar)
+ *   F mode · C / ⇧C views · T tour · V markers · ? shortcuts · + / − zoom (⌥1–9: the nine views)
  *   R back to the shot you moved off (home when on one) · Esc the same, after closing the Camera panel
  *   or a focus pick · arrows orbit · ⇧arrows pan · Q / E (PgDn / PgUp) down / up
  *   Space tap = pause / play the day, hold = pan · N regenerate · L / ⇧L detail
@@ -29,8 +29,8 @@
  * and touch screens get a hold-to-move pad (NavPad).
  *
  * "Your views" is one button (the rail has no height to spare): it opens a small card beside the rail
- * listing the views you saved — go, rename, delete, save this one, copy a link. Going to one is also a
- * tab on the shot bar; the card is where they are managed.
+ * listing the views you saved — go, rename, delete, save this one, copy a link. They also show as diamonds on
+ * the Camera panel's map; the card is where they are managed.
  */
 import './camera-v2.css'
 import type { CameraRig, HandTool } from '../render/CameraRig'
@@ -313,7 +313,7 @@ export class CameraRail {
       case 'KeyF': rig.setMode(rig.mode === 'free' ? 'director' : 'free'); break
       case 'KeyC': rig.cycleView(e.shiftKey ? -1 : 1); break
       case 'KeyT': rig.tour(); break
-      // R: back to the shot a hand moved off (the ↺ on the shot bar); on a shot, home
+      // R: back to the shot a hand moved off (the panel's ↺ back); on a shot, home
       case 'KeyR': if (e.shiftKey || !rig.offShot || !rig.returnToShot()) rig.resetView(); break
       // Esc steps back one thing at a time: the Camera panel, an armed focus pick, then as R
       case 'Escape':

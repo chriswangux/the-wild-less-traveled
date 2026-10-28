@@ -34,10 +34,30 @@
 }
 html.is-booting .camera-panel,
 html[data-view='2d'] .camera-panel { display: none; }
-/* one thing on the right edge at a time: the looks and the controls button step back while it is docked */
-html.camera-docked .look-picker,
-html.camera-docked .controls-toggle,
-html.camera-docked .cam-cta { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+/* while the card is docked the Looks stay: on a desktop the column glides left to sit beside the card
+   (its right edge 12px short of the card's left: 16 + 304 + 12 from the window edge). */
+html .look-picker { transition: opacity var(--twlt-speed) ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (min-width: 721px) {
+  html.camera-docked .look-picker { transform: translateX(calc(var(--twlt-edge) - 332px)); }
+}
+/* a short landscape phone lays the Looks out as a bottom row, which the card would cover */
+@media (min-width: 721px) and (pointer: coarse) and (max-height: 520px) {
+  html.camera-docked .look-picker { transform: translateX(50%); opacity: 0 !important; pointer-events: none; }
+}
+/* the Controls and Camera buttons ride along too, the same distance as the Looks, and stay live: the
+   Camera pill (aria-expanded) closes the card, Controls swaps to its own panel. Pushed with `right`:
+   their fadeIn entrance fills `translate` (and the pill's hover owns `transform`), and a filled
+   animation outranks any declaration. */
+html .controls-toggle { transition: all 0.3s ease, right 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+@media (min-width: 721px) {
+  html.camera-docked .controls-toggle { right: calc(32px + 332px - var(--twlt-edge)); }
+  html.camera-docked .cam-cta { right: calc(32px + 40px + 10px + 332px - var(--twlt-edge)); }
+}
+/* a phone's sheet covers the bottom edge and carries its own close; the buttons step back there */
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  html.camera-docked .controls-toggle,
+  html.camera-docked .cam-cta { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+}
 
 /* ─── The Camera button: the camera's own front door, beside the Controls button (bottom right).
    A labelled glass pill: the glyph, "Camera", the lens in use, and a gold dot while depth of field is on. */
@@ -61,7 +81,8 @@ html.camera-docked .cam-cta { opacity: 0 !important; pointer-events: none; trans
   font: inherit;
   opacity: 0;
   animation: fadeIn 2s ease 1.5s both;
-  transition: background 0.25s ease, border-color 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease,
+    right 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .cam-cta:hover { background: rgba(var(--paper), 0.82); border-color: rgba(var(--ink), 0.24); transform: translateY(-1px); }
 .cam-cta:active { transform: translateY(0) scale(0.98); }
@@ -360,6 +381,9 @@ html[data-view='2d'] .cam-cta { display: none; }
     transform: translateY(calc(100% + 24px));
   }
   .cmp-plan { width: min(100%, 240px); margin: 0 auto; }
+  /* the Looks ride up and sit just above the sheet (--cmp-sheet-h is measured by CameraPanel) */
+  html .look-picker { transition: opacity var(--twlt-speed) ease, bottom 0.42s cubic-bezier(0.22, 1, 0.36, 1); }
+  html.camera-docked .look-picker { bottom: calc(var(--cmp-sheet-h, 0px) + 16px); }
   /* the sheet covers the lower half: what it would sit on steps out until it closes */
   html.camera-docked .camera-rail,
   html.camera-docked .site-footer,

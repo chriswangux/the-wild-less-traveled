@@ -60,7 +60,10 @@ export class Picker {
         </div>
       </div>
       <div class="look-picker__tiles"></div>
-      <div class="look-picker__caption" aria-live="polite"></div>`
+      <div class="look-picker__caption" aria-live="polite"></div>
+      <div class="look-picker__shader" hidden>
+        <span class="look-picker__label">Shader</span>
+      </div>`
     const tiles = this.el.querySelector('.look-picker__tiles') as HTMLElement
     LOOKS.forEach((look, i) => {
       const b = document.createElement('button')
@@ -115,6 +118,13 @@ export class Picker {
     persistLook(id)
     this.onPick(id)
     this.sync()
+  }
+
+  /** the shader menu lives here, under the looks: a look is the palette, the shader is how it is drawn */
+  addShader(el: HTMLElement): void {
+    const slot = this.el.querySelector<HTMLElement>('.look-picker__shader')!
+    slot.appendChild(el)
+    slot.hidden = false
   }
 
   /** reflect a change made elsewhere (agent API) */

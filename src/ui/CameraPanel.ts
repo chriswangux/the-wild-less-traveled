@@ -198,7 +198,7 @@ export class CameraPanel {
             <p class="cmp-note cmp-readout" aria-live="polite"></p>
           </div>
         </section>
-        <p class="cmp-foot">Drag the picture to look around · right- or ⇧-drag to pan · scroll to dolly. The shot’s tab, or R, glides back.</p>
+        <p class="cmp-foot">Drag the picture to look around · right- or ⇧-drag to pan · scroll to dolly. R glides back to the shot.</p>
         <div class="cmp-actions">
           <button type="button" class="cmp-text" data-act="defaults" title="Native lens, Glide at 1×, Soft obstacles, breath on, depth of field off">Camera defaults</button>
           <button type="button" class="cmp-text" data-act="home" title="Glide home to the opening shot (⇧R)">Home <kbd>⇧R</kbd></button>
@@ -215,6 +215,9 @@ export class CameraPanel {
     cta.innerHTML = `${CAMERA_GLYPH}<span class="cam-cta__text"><span class="cam-cta__label">Camera</span><span class="cam-cta__lens"></span></span><i class="cam-cta__dof" aria-hidden="true"></i>`
     cta.addEventListener('click', () => this.toggle())
     document.body.appendChild(cta)
+
+    // on a phone the Looks sit just above the sheet, so they need its height as it is laid out
+    new ResizeObserver(() => document.documentElement.style.setProperty('--cmp-sheet-h', `${Math.round(el.offsetHeight)}px`)).observe(el)
 
     this.plan = el.querySelector('canvas')!
     this.vec = el.querySelector('.cmp-plan svg')!
@@ -413,12 +416,12 @@ export class CameraPanel {
   private syncCta(): void {
     const { rig, dof } = this.host
     const mm = Math.round(rig.lensMm ?? fovLens(rig.fov))
-    const k = `${mm}|${dof.settings.on}|${rig.mode}`
+    const k = `${mm}|${dof.settings.on}|${rig.mode}|${this.open}`
     if (k === this.ctaKey) return
     this.ctaKey = k
     this.cta.querySelector('.cam-cta__lens')!.textContent = `${mm} mm`
     this.cta.classList.toggle('has-dof', dof.settings.on)
-    this.cta.setAttribute('aria-label', `Camera: ${mm} mm lens${dof.settings.on ? ', depth of field on' : ''}. Open the camera panel (K)`)
+    this.cta.setAttribute('aria-label', `Camera: ${mm} mm lens${dof.settings.on ? ', depth of field on' : ''}. ${this.open ? 'Close' : 'Open'} the camera panel (K)`)
   }
 
   /** the depth of field as a photographer reads it: the focus, and the zone from near to far that is sharp */

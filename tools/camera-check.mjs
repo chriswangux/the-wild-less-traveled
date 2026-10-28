@@ -1054,7 +1054,7 @@ try {
       const chip = [...document.querySelectorAll('.nav-hint')].find((c) => +c.style.opacity > 0.5)
       if (!chip) return null
       const r = chip.getBoundingClientRect(), hits = []
-      for (const el of document.querySelectorAll('.camera-rail, .look-picker, .nav-pad, .time-label, .time-scrubber, .site-footer, .controls-toggle, .brand-title, .chrome-top, .cam-status.on, .shot-bar, .camera-panel.is-open')) {
+      for (const el of document.querySelectorAll('.camera-rail, .look-picker, .nav-pad, .time-label, .time-scrubber, .site-footer, .controls-toggle, .brand-title, .chrome-top, .cam-status.on, .camera-panel.is-open')) {
         const q = el.getBoundingClientRect(), cs = getComputedStyle(el)
         if (el.hidden || !q.width || !q.height || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue
         if (!(q.right <= r.left || q.left >= r.right || q.bottom <= r.top || q.top >= r.bottom)) hits.push(el.className.split(' ')[0])

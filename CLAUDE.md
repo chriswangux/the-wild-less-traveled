@@ -187,7 +187,8 @@ the mirror menu 8px left of v1's own 3D/2D toggle. It is a fourth Vite input (`v
 edit the archive; edit `v1/` only if v1 itself must change. QA: `node tools/version-shots.mjs`
 (`BASE=http://localhost:<preview>/` to run it against `vite preview`) → `.scratch/version/`.
 
-**Shader layer** (`src/render/Shader.ts`, picker `src/ui/ShaderPicker.ts` + `shader-menu.css`; a
+**Shader layer** (`src/render/Shader.ts`, picker `src/ui/ShaderPicker.ts` + `shader-menu.css` — it lives
+in the Looks panel, under the tiles (`Picker.addShader`), its menu opening to the panel's left; a
 self-contained port of chriswang.design's `js/core/shader.js` / `gbuffer.js` and its 2D v2 layer —
 read, never imported). Five shaders over every look: `original` (default) · `cel` · `pop` ·
 `print` (Off-Register) · `wash` (Ink & Wash). **Mode `3d` is the default**: the world draws a second
@@ -282,12 +283,12 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   `?cam=free|director|walk|fly` overrides it for one load.
 - **Nine views** (`views.ts`), each resolved against the live heightfield so it stands on the ground
   of any seed: `valley` (home) · `lakeshore` · `peak` · `ridgeline` · `fog` · `forest` · `campfire` ·
-  `canoe` · `overview` (the shot bar, `⌥1`–`⌥9` in that order, so overview is `⌥9`). `canoe` frames the canoe in the lower
+  `canoe` · `overview` (`⌥1`–`⌥9` and the Camera panel's numbered pins, in that order, so overview is `⌥9`). `canoe` frames the canoe in the lower
   third with the lake and the far range beyond. It resolves from `World.canoe.site`, and on a seed with no
   beach it falls back to looking out over the lake from below the fire. Choosing one flies there on an eased arc above the terrain; `C`/`Shift+C` cycles, `T` tours,
   a hand on the camera stops the tour.
 - **Rail**: left edge (the look Picker owns the right), 40 px collapsed, 176 px with labels on hover or
-  focus. It no longer lists the views (the shot bar does); its Camera button (`K`) docks the Camera panel. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
+  focus. It no longer lists the views (the Camera panel's map and `⌥1`–`⌥9` do; the header shot bar was retired 2026-10-29); its Camera button (`K`) docks the Camera panel. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
   The status pill ("Generating · Draft") sits top centre.
 - **Detail (LOD)** (`Lod.ts`): prefs `auto` · `high` · `medium` · `low`; levels High/Medium/Low/Draft
   (Auto follows the tier/Governor). On boot and on Regenerate the ladder runs Draft (coarse CDLOD,
@@ -304,15 +305,11 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   `scene/Director.tsx`, `track.ts`, `ui/CameraPanel.tsx`, `DofSection.tsx`, `scrollFade.ts`, `scene/dof-pass.ts`).
   Re-implemented in vanilla three.js at landscape scale, **not imported**. Review page
   `_design-reviews/2026-10-28-twlt-camera-axe-kiln.html`.
-  - **Shot bar** (`src/ui/ShotBar.ts`, `shot-bar.css`): the one place for views — the nine as header tabs, a
-    hairline, then your saved views. Centred between the wordmark and the right chrome when the gap holds
-    it, else a row of its own beneath them (phones, narrow windows; it publishes `--twlt-shotbar-push` /
-    `--twlt-shotbar-bottom` so the rail and status pill step down). Tabs scroll inside the pill with
-    edge fades (`scrollFade.ts`, wheel scrolls sideways). Once a real drag frees the camera
-    (`CameraRig.offShot`: Free, a shot, no view/saved, not travelling) the pressed tab grows a turning ↺
-    and the bar reads "· free look" (or walking / flying / director); clicking it or `R` glides back.
-    `CameraRig.shot` remembers the last view, saved view or pose flown to; the opening frame becomes the
-    shot (exact pose) the first time a hand takes it. Hidden in 2D and while booting.
+  - **Shot bar — retired 2026-10-29** (Chris: "we don't need this UI"). The header tabs are gone; the
+    nine views are the Camera panel's numbered map pins, `⌥1`–`⌥9` (handled in `main.ts`) and `C`/`⇧C`;
+    saved views are the map's diamonds and the rail's "Your views" card. `CameraRig.offShot` / `shot`
+    still drive the panel's ↺ back and `R`. `CameraRig.shot` remembers the last view, saved view or pose
+    flown to; the opening frame becomes the shot (exact pose) the first time a hand takes it.
   - **Glide / Cut + speed** (`⇧G`, the panel; `twlt-camera-moves`, `twlt-camera-speed` 0.5–2×; `?moves=`).
     `CameraRig.planRoute` is Axe & Kiln's planner: a cubic Bézier that leaves back along the old sight
     line and arrives along the new one, tried with lifts, handle lengths and swings; samples are checked
@@ -438,7 +435,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 **Keyboard** (all listed in the `?` sheet): `1`–`8` look · `[` `]` prev/next look · `Shift+1`–`6` time presets ·
 `P` controls panel · `Space` tap: pause time, hold + drag: pan, hold in walk: lift off · `Shift+V` 2D/3D · `V` view markers ·
 `M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
-`⌥1`–`⌥9` fly to a view (shot bar) · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
+`⌥1`–`⌥9` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
 `Q`/`E` or PgDn/PgUp down/up · `R`/`Esc` back to the shot (home when on it) · `Shift+R`/double-click home ·
 `K` Camera panel · `,`/`.` lens wider/longer · `Shift+G` Glide⇄Cut · `I` depth of field · `Shift+I` click to focus · `=`/`-` zoom · `B` save a view (click a
 point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X` walk⇄fly · `J`/`Shift+J` follow a trail ·
@@ -479,7 +476,7 @@ distance, format, peaking}), focusAt(x, y, z), pickFocus(on?), panel(open?), pan
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
 `2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`,
-`2026-10-28-twlt-camera-axe-kiln.html` (Axe & Kiln's camera port: shot bar, panel, lenses, DOF, key map).
+`2026-10-28-twlt-camera-axe-kiln.html` (Axe & Kiln's camera port: shot bar (since retired), panel, lenses, DOF, key map).
 
 ### Wordmark (`src/brand/`)
 
@@ -531,7 +528,12 @@ over "LESS TRAVELED", the W climbs out of the cap line as a peak, and a snowline
   - The mark mounts 350 ms in. Its ~2.2 s reveal plays while `startBootCue()` holds it centred at
     `--wm-boot-s` (2.1 desktop, 1.6 mobile; text keeps 1.4 / 1.15).
   - Centring is instant (`html.is-booting .brand-title--mark { transition: none }`). Removing
-    `is-booting` glides it home on `.brand-title`'s 1.8 s transform.
+    `is-booting` hands the mark to `glideHome()` in **`src/brand/choreo.ts`** (2026-10-29): an
+    anticipation dip, an arcing, banking flight home with per-letter stagger and motion blur, then
+    sparks, mist and a sheen on landing (`.is-gliding` in `style.css`). Every number is in
+    `LOGO_MOTION` (glide ms, arc, anticipate, bank, lag, stagger, blur, fx), tunable in ⌘⇧D → Logo
+    motion and via `__twlt.logoMotion()` / `setLogoMotion()` / `resetLogoMotion()`;
+    `__twlt.replayEntrance()` replays the whole arrival. Reduced motion lands without the flight.
   - **`place()` measures `offset*`, never `getBoundingClientRect`.** The rect includes the boot
     transform, so a second `place()` (on `fonts.ready`) measured dx = 0 and stranded the mark in
     the corner at 1.4×.
@@ -633,7 +635,7 @@ The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
 | depends-on | `_OS/lib/shader-library/` | Shared GLSL library, **vendored** | Copied into `src/vendor/shader-library/` by `npm run sync:shaders` (standalone Vercel builds cannot reach `../_OS`). TWLT is its first consumer. |
 | depends-on | `_OS/lib/headless-chrome/` | QA screenshots | `tools/lib.mjs` launches the one browser `verify`/`posters`/`closeups`/`shot` use. |
 | depends-on | `ChrisWangDesign/_iterations/briefs/2026-10-26-twlt-opus-brief.md` | The rebuild brief | Requirements for the procedural world, looks, quality tiers and QA. |
-| depends-on | `copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/` (Axe & Kiln / Maker's Bench) | Camera design source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`ShotBar.ts`, `CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`); no live dependency. |
+| depends-on | `copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/` (Axe & Kiln / Maker's Bench) | Camera design source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`; `ShotBar.ts` retired 2026-10-29); no live dependency. |
 
 ## Design Language
 

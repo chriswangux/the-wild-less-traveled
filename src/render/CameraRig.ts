@@ -410,7 +410,7 @@ export class CameraRig {
     return this.mode === 'free' && this.shot !== null && this.view === null && this.saved === null && this.travel === null
   }
 
-  /** glide back to the shot (the ↺ on the shot bar, R); false if there is none */
+  /** glide back to the shot (the Camera panel's ↺, R); false if there is none */
   returnToShot(): boolean {
     const s = this.shot
     if (!s) return false

@@ -2,6 +2,7 @@
 
 import { roughen, orient, toD, rng, polyLength, dirOf, type Pt } from './geom'
 import { lockup, carve, type CarvePen, type Lockup, type Stroke } from './lockup'
+import { mist, spark } from './choreo'
 import { all, ease, f1, filled, nonNull, pathD, play, sweepMask, type MarkBuild, type MarkDef } from './kit'
 
 interface CarveOut {
@@ -149,7 +150,7 @@ export const summit: MarkDef = {
   id: 'summit',
   name: 'Summit',
   line: 'Carved capitals where the W climbs out of the cap line as a peak, with a cut snow line.',
-  motion: 'The letters rise out of the haze from behind a baseline, the peak first, then outward; the second line settles in. Idle: alpenglow warms the peak and fades.',
+  motion: 'The letters rise out of the haze from behind a baseline, the peak first, then outward, tipping and settling square as mist lifts off the haze line; the second line tracks in from wide-set and a spark catches the summit. Idle: alpenglow warms the peak and fades.',
   build(uid) {
     const L = lockup([
       { text: 'THE WILD', hw: 12.5, hh: 8, track: 7, cond: 0.9, wPeak: -34 },
@@ -191,23 +192,37 @@ export const summit: MarkDef = {
       introMs: 2200,
       intro(svgEl, delay) {
         const out: (Animation | null)[] = []
+        const puffs: { x: number; y: number; w: number; delay: number }[] = []
         for (const g of all(svgEl, '.wm-glyph[data-line="0"]')) {
           const gi = Number(g.getAttribute('data-gi'))
           const d = Math.abs(gi - wGi)
           const isW = gi === wGi
-          out.push(play(g, [{ transform: `translate(0px, ${isW ? 150 : 112}px)` }, { transform: 'translate(0px, 0px)' }], {
-            duration: isW ? 1500 : 1150, delay: delay + (isW ? 0 : 260 + d * 85), easing: ease.out,
-          }))
+          const at = delay + (isW ? 0 : 260 + d * 85)
+          // each letter tips as it climbs, overshoots the cap line a hair, and settles back square
+          const tilt = isW ? 0 : (gi < wGi ? -1 : 1) * Math.min(5, 2 + d * 0.6)
+          const gs = (g as SVGGraphicsElement).style
+          gs.transformBox = 'fill-box'
+          gs.transformOrigin = '50% 100%'
+          out.push(play(g, [
+            { transform: `translate(0px, ${isW ? 150 : 112}px) rotate(${f1(tilt)}deg)`, easing: 'cubic-bezier(0.2, 0.7, 0.25, 1)' },
+            { transform: `translate(0px, ${isW ? -6 : -4}px) rotate(${f1(-tilt * 0.25)}deg)`, offset: 0.74, easing: 'cubic-bezier(0.45, 0, 0.35, 1)' },
+            { transform: 'translate(0px, 0px) rotate(0deg)' },
+          ], { duration: isW ? 1650 : 1300, delay: at, easing: 'linear' }))
+          const b = (g as SVGGraphicsElement).getBBox()
+          if (b.width > 0) puffs.push({ x: b.x + b.width / 2, y: line0Bottom, w: b.width, delay: at + (isW ? 140 : 60) })
         }
+        out.push(...mist(svgEl, puffs, fr.h / 120))
+        // the second line tracks in: wide-set letters close up, centre first, and set down on the baseline
         const line1 = all(svgEl, '.wm-glyph[data-line="1"]')
         const mid = (line1.length - 1) / 2
         line1.forEach((g, i) => {
-          out.push(play(g, [{ opacity: 0, transform: `translate(${f1((i - mid) * -2.2)}px, 3px)` }, { opacity: 1, transform: 'translate(0px, 0px)' }], {
-            duration: 900, delay: delay + 900 + Math.abs(i - mid) * 40, easing: ease.out,
+          out.push(play(g, [{ opacity: 0, transform: `translate(${f1((i - mid) * 6)}px, 7px)` }, { opacity: 1, transform: 'translate(0px, 0px)' }], {
+            duration: 1100, delay: delay + 860 + Math.abs(i - mid) * 45, easing: ease.settle,
           }))
         })
-        // snow glints once the peak is up
+        // snow glints once the peak is up, and the summit catches a spark
         out.push(play(svgEl.querySelector('.wm-glow'), [{ opacity: 0 }, { opacity: 0.55 }, { opacity: 0 }], { duration: 1600, delay: delay + 1250, easing: ease.inOut, fill: 'none' }))
+        out.push(...spark(svgEl, peak[0], peak[1] + 3, fr.h * 0.13, delay + 1380))
         return nonNull(out)
       },
       idle: (svgEl) => nonNull([

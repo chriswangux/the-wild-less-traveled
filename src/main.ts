@@ -7,6 +7,7 @@ import { wireDesignController } from './look/design'
 import { Scene2D } from './scene2d/Scene2D'
 import { Overlay } from './ui/Overlay'
 import { MARKS, VERDICT } from './brand'
+import { glideHome, LOGO_MOTION, LOGO_DEFAULTS, setLogoMotion, type LogoMotion } from './brand/choreo'
 import { MoonToggle, initialMoon } from './ui/MoonToggle'
 import { ShaderPicker, initialShader } from './ui/ShaderPicker'
 import { SHADERS, type ShaderId, type ShaderMode } from './render/Shader'
@@ -15,7 +16,6 @@ import { WATER_DEFS, type WaterParams } from './render/water/params'
 import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
 import { CameraPanel } from './ui/CameraPanel'
-import { ShotBar } from './ui/ShotBar'
 import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
@@ -102,7 +102,6 @@ function boot(): void {
   engine.shader.setMode(sh0.mode)
   engine.shader.set(sh0.shader)
   const shaderPicker = new ShaderPicker(sh0, (s, m) => { engine.shader.setMode(m); engine.shader.set(s) })
-  overlay.addTopControl(shaderPicker.el)
   // the title block is kept calm under the textured shaders (no dots, hatching or grain behind it)
   const calmTitle = (): void => {
     const t = document.querySelector('.brand-title')?.getBoundingClientRect()
@@ -155,6 +154,7 @@ function boot(): void {
 
   // ── looks ──
   const picker = new Picker(engine.look.id, (id) => engine.setLook(id))
+  picker.addShader(shaderPicker.el)
   const design = wireDesignController(engine)
   engine.onLook = (look) => { picker.set(look); design.show(look); overlay.setLook(look) }
   design.show(engine.look)
@@ -207,12 +207,17 @@ function boot(): void {
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
   saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, canoe: () => engine.world?.canoe.site?.center ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
-  // the shot bar: the nine views and your saved ones as tabs in the header (⌥1–9), with the ↺ back to the shot
-  const shotBar = new ShotBar({
-    rig: engine.cam,
-    saved: () => saved,
-    rightInset: () => cameraPanel.rightInset(),
-    blocked: () => sheet.isOpen || !!document.querySelector('[aria-expanded="true"]'),
+  // ⌥1–⌥9 fly to the nine views, in the order of the Camera panel's numbered pins (no tab bar: the
+  // picture keeps the top edge; the panel's map and C / ⇧C reach the same views)
+  addEventListener('keydown', (e) => {
+    if (!e.altKey || e.metaKey || e.ctrlKey || e.defaultPrevented) return
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+    if (sheet.isOpen || document.querySelector('[aria-expanded="true"]:not(.cam-cta)') || document.documentElement.dataset.view === '2d') return
+    const m = /^Digit([1-9])$/.exec(e.code)
+    const v = m ? engine.cam.views()[+m[1] - 1] : undefined
+    if (!v) return
+    e.preventDefault()
+    engine.cam.goToView(v)
   })
   // a focus pick: the next plain click on the picture sets the depth of field's focus there
   engine.cam.onFocusPick = (x, y) => cameraPanel.focusAt(engine.cam.pick(x, y))
@@ -233,7 +238,6 @@ function boot(): void {
     rail.update()
     markers.update()
     savedViews.update()
-    shotBar.update()
     cameraPanel.update()
     navHints.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
@@ -261,6 +265,11 @@ function boot(): void {
     wordmarks: () => [...MARKS.map((m) => ({ id: m.id, name: m.name, ...VERDICT[m.id] })), { id: 'classic', name: 'Classic (Playfair)', status: 'fallback', why: 'the old text line' }],
     setWordmark: (id: string) => overlay.setWordmark(id),
     replayWordmark: () => overlay.replayWordmark(),
+    /** the logo's choreography (brand/choreo.ts): the glide home and its effects. replayEntrance plays the whole arrival */
+    logoMotion: () => ({ ...LOGO_MOTION }),
+    setLogoMotion: (p: Partial<LogoMotion>) => setLogoMotion(p),
+    resetLogoMotion: () => setLogoMotion(LOGO_DEFAULTS),
+    replayEntrance: () => overlay.replayEntrance(),
     setLook: (id: string, instant = false) => { if (!LOOKS.some((l) => l.id === id)) throw new Error(`unknown look "${id}" — valid: ${LOOKS.map((l) => l.id).join(', ')}`); engine.setLook(id, instant) },
     time: () => engine.dayNight.timeOfDay,
     setTime: (t: number) => { engine.dayNight.timeOfDay = ((t % 1) + 1) % 1 },
@@ -341,7 +350,7 @@ function boot(): void {
       },
       /** the shot the camera belongs to ({ kind, id }) and whether a hand has moved it off */
       shot: () => { const s = engine.cam.shot; return { kind: s?.kind ?? null, id: s?.id ?? null, offShot: engine.cam.offShot } },
-      /** moved off the shot by hand? (the ↺ on the shot bar) */
+      /** moved off the shot by hand? (the Camera panel's ↺ back) */
       freeLook: () => engine.cam.offShot,
       offShot: () => engine.cam.offShot,
       /** glide back to the shot a hand moved off (R); false when there is none to return to */
@@ -366,7 +375,6 @@ function boot(): void {
       /** the Camera panel: open / close (no argument toggles); returns whether it is open */
       panel: (open?: boolean) => { if (open === undefined) cameraPanel.toggle(); else cameraPanel.toggle(!!open); return cameraPanel.isOpen },
       panelState: () => cameraPanel.state(),
-      shotBar: () => shotBar.state(),
       /** what a plain drag does in Free: 'look' (orbit) or 'pan' */
       tool: () => engine.cam.tool,
       setTool: (t: HandTool) => { if (engine.cam.mode === 'director') engine.cam.setMode('free'); engine.cam.setTool(t) },
@@ -517,9 +525,16 @@ function startBootCue(engine: Engine): { cancel(): void } {
     // the wordmark lets go of the centre once the summits are out, and is home by the time the lake is
     if (!released && p >= 0.72) {
       released = true
-      root.classList.remove('is-booting')
       removeEventListener('resize', place)
-      setTimeout(() => dispatchEvent(new Event('twlt:settled')), engine.instantRise ? 0 : 1800)
+      // the glide home is choreographed (brand/choreo.ts): it takes the boot pose over in this same task,
+      // before the class goes, so the CSS transition never gets a frame
+      const cs = getComputedStyle(root)
+      const from = { dx: parseFloat(cs.getPropertyValue('--boot-dx')) || 0, dy: parseFloat(cs.getPropertyValue('--boot-dy')) || 0, s: parseFloat(cs.getPropertyValue('--boot-s')) || 1 }
+      const glyphs = title ? [...title.querySelectorAll('.wm-glyph')] : []
+      const introBusy = glyphs.some((g) => g.getAnimations().some((a) => a.playState === 'running'))
+      if (title && !engine.instantRise) void glideHome(title, from, { introBusy })
+      root.classList.remove('is-booting')
+      setTimeout(() => dispatchEvent(new Event('twlt:settled')), engine.instantRise ? 0 : LOGO_MOTION.glideMs)
     }
     if (p >= 1) { cue.classList.add('boot-cue--done'); setTimeout(() => cue.remove(), 900); return }
     raf = requestAnimationFrame(tick)

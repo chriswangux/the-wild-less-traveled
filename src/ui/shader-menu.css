@@ -106,3 +106,44 @@
 .sm-tune__open .sm-key { margin: 0; }
 .sm-tune__status { flex: 1 0 100%; min-height: 14px; margin: 2px 2px 0; font-size: 10.5px; color: var(--vm-muted); }
 @media (prefers-reduced-motion: reduce) { .sm-tune__btn { transition: none; } }
+
+/* In the Looks panel (Picker.addShader): a full-width row under the tiles, its menu opening beside the
+   panel rather than over the posters. Desktop: to the left, foot-aligned. Phone: upward, centred. */
+.look-picker__shader {
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(var(--ink), 0.12);
+  display: grid; gap: 6px; flex: none;
+  position: relative; z-index: 2; /* over the tile captions (z 1) when the menu opens across them */
+}
+.look-picker__shader[hidden] { display: none; }
+.look-picker .shader-menu { width: 100%; }
+.look-picker .sm-button {
+  width: 100%; height: 30px; grid-template-columns: auto 1fr auto auto; justify-items: start;
+  padding: 0 8px; background: rgba(var(--ink), 0.06); backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.look-picker .sm-button:hover, .look-picker .shader-menu.is-open .sm-button { background: rgba(var(--ink), 0.11); }
+.look-picker .sm-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: italic 400 12.5px/1 'Playfair Display', Georgia, serif; letter-spacing: 0.01em;
+}
+.look-picker .sm-caret { transform: rotate(90deg); }
+.look-picker .shader-menu.is-open .sm-caret { transform: rotate(-90deg); }
+.look-picker .sm-menu {
+  top: auto; bottom: -11px; right: calc(100% + 22px);
+  transform: translateX(8px) scale(0.97); transform-origin: bottom right;
+  max-height: min(calc(100vh - 120px), 640px);
+}
+.look-picker .shader-menu.is-open .sm-menu { transform: none; }
+@media (max-width: 720px), (pointer: coarse) and (max-height: 520px) {
+  .look-picker__shader { margin-top: 8px; padding-top: 7px; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
+  .look-picker .sm-label, .look-picker .sm-caret { display: block; }
+  .look-picker .sm-caret { transform: rotate(180deg); }
+  .look-picker .shader-menu.is-open .sm-caret { transform: none; }
+  .look-picker .sm-menu {
+    bottom: calc(100% + 10px); right: 0; left: auto;
+    width: min(92vw, 300px); max-height: 56vh; transform: translateY(8px) scale(0.97); transform-origin: bottom center;
+  }
+}
+
+/* An open menu is a popover: lift the Looks panel over the top chrome (z 22) so a tall menu on a
+   short window is never clipped under the version picker. */
+.look-picker:has(.shader-menu.is-open) { z-index: 23; }

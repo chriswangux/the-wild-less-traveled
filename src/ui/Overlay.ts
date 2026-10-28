@@ -1,4 +1,5 @@
 import { DayNightCycle } from '../scene/DayNightCycle'
+import { replayEntrance } from '../brand/choreo'
 import { mountVersionMenu } from './VersionMenu'
 import { applyFavicon, CLASSIC, markById, mountWordmark, resolveWordmark, WORDMARK_KEY, wordmarkIds, type Mounted } from '../brand'
 
@@ -132,6 +133,9 @@ export class Overlay {
   }
 
   replayWordmark(): void { this.mark.replay(120) }
+
+  /** the whole arrival again: centred, revealed, then the glide home (choreo.ts) */
+  replayEntrance(): Promise<void> { return replayEntrance(this.titleEl, (d) => this.mark.replay(d), this.mark.introMs || 600) }
 
   /** the look decides the ink: paper stocks keep their light ground day and night, so they take dark ink */
   setLook(look: { stock?: string }): void {

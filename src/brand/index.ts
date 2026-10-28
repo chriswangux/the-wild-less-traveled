@@ -69,6 +69,8 @@ let uidN = 0
 export interface Mounted {
   id: string
   svg: SVGSVGElement | null
+  /** the reveal's length, ms (0 for classic) */
+  introMs: number
   /** play the load reveal again (then the idle) */
   replay(delay?: number): void
   /** jump to the final frame, idle off */
@@ -89,7 +91,7 @@ export function mountWordmark(host: HTMLElement, id: string, o: { animate?: bool
     host.removeAttribute('role')
     host.removeAttribute('aria-label')
     host.textContent = NAME
-    return { id: CLASSIC, svg: null, replay() {}, finish() {}, destroy() {} }
+    return { id: CLASSIC, svg: null, introMs: 0, replay() {}, finish() {}, destroy() {} }
   }
   const uid = `wm${++uidN}`
   const b = def.build(uid)
@@ -118,6 +120,7 @@ export function mountWordmark(host: HTMLElement, id: string, o: { animate?: bool
   const m: Mounted = {
     id: def.id,
     svg,
+    introMs: b.introMs,
     replay: (delay = 250) => run(delay),
     finish: () => {
       stop()
