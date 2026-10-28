@@ -7,13 +7,11 @@ import { onTick } from './loop'
 import { clamp, follow, lerp, prefersReducedMotion, smoothstep } from './ease'
 import type { Atmosphere } from './atmosphere'
 import type { Rings } from './rings'
-import type { TextBurn } from './textburn'
 
 export function initScroll(o: {
   root: HTMLElement
   atmosphere: Atmosphere
   rings: Rings
-  quote: TextBurn
   entranceDone: () => boolean
 }) {
   const { root, atmosphere } = o
@@ -21,7 +19,6 @@ export function initScroll(o: {
   const hero = root.querySelector<HTMLElement>('.hero__inner')!
   const pieces = Array.from(root.querySelectorAll<HTMLElement>('.piece'))
   const ringsBox = root.querySelector<HTMLElement>('.craft__rings')!
-  const quoteEl = root.querySelector<HTMLElement>('.quote')!
 
   // reveals
   const io = new IntersectionObserver(
@@ -35,17 +32,6 @@ export function initScroll(o: {
     { rootMargin: '0px 0px -8% 0px', threshold: 0 },
   )
   root.querySelectorAll('.rv').forEach((n) => io.observe(n))
-
-  // the quote burns in as it arrives and un-burns when you scroll back above it
-  new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (e.isIntersecting) o.quote.play(prefersReducedMotion() ? 0 : 1900 * params().motionScale, 150)
-        else if (e.boundingClientRect.top > innerHeight * 0.5) o.quote.reset()
-      }
-    },
-    { rootMargin: '0px 0px -18% 0px' },
-  ).observe(quoteEl)
 
   let sy = scrollY
   let mx = 0.5, my = 0.5

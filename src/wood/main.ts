@@ -91,7 +91,6 @@ function render(app: HTMLElement) {
       <div class="about__text">
         ${COPY.aboutBody.map((p, i) => `<p class="rv" style="--i:${i}">${esc(p)}</p>`).join('')}
       </div>
-      <blockquote class="quote"><p class="quote__text">${esc(COPY.quote.replace(/^"/, '\u201C').replace(/"$/, '\u201D'))}</p></blockquote>
     </section>
   </main>
   <footer class="foot">
@@ -134,7 +133,6 @@ function main() {
   app.querySelector('.craft__rings')!.appendChild(rings.svg)
   const title = splitBurn(app.querySelector<HTMLElement>('.hero__title')!)
   app.querySelector('.hero__title .bw[data-t="for"]')?.classList.add('is-it')
-  const quote = splitBurn(app.querySelector<HTMLElement>('.quote__text')!)
 
   const viewer = initViewer({
     root: document.body,
@@ -263,7 +261,7 @@ function main() {
     })
   })
 
-  initScroll({ root: app, atmosphere, rings, quote, entranceDone: () => done })
+  initScroll({ root: app, atmosphere, rings, entranceDone: () => done })
 
   // ---- agent parity: everything a visitor can do ----
   const api = {

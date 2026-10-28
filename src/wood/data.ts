@@ -84,7 +84,6 @@ export const COPY = {
     'I came to pyrography through a love of both drawing and woodworking — it sits at the intersection of patience and precision, where every stroke is a small commitment.',
     'These pieces explore natural forms — landscapes, botanicals, textures found on trails and in forests. Each one takes between 20 and 60 hours to complete.',
   ],
-  quote: '"The grain remembers what the flame forgets."',
   footerTitle: 'The Wild Less Traveled',
   footerCredit: ['Directed by Chris Wang', 'Made by Claude Code'],
 }
