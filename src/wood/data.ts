@@ -1,6 +1,8 @@
 // Everything the gallery says, verbatim. Do not reword: the copy is Chris's.
 // Slugs are the deep links (/wood/#raven) and the keys of images.generated.json.
 import IMAGES from './images.generated.json'
+import PANELS from './panels.generated.json'
+import PANEL_SOURCE from './panels.source.json'
 
 export interface WorkImage {
   w: number
@@ -8,6 +10,23 @@ export interface WorkImage {
   lqip: string
   sizes: { w: number; url: string }[]
   original: string
+}
+
+/** The board itself, lifted out of its studio photograph by tools/wood-panels.py (rectified from the
+ *  authored corners in panels.source.json). The studio photograph stays the record; this is a
+ *  presentation of the same board, never a replacement for it. */
+export interface WorkPanel {
+  w: number
+  h: number
+  /** silhouette in uv (0..1, y down, clockwise): rounded corners, ragged where an edge is bark */
+  outline: [number, number][]
+  lqip: string
+  albedo: { 512: string; 1024: string }
+  /** grayscale relief: 128 = the surface, darker = burned (recessed) */
+  height: { 512: string; 1024: string }
+  /** board depth as a fraction of its width — presentation only, not a stated measurement */
+  thickness: number
+  live: ('left' | 'right' | 'top' | 'bottom')[]
 }
 
 export interface Work {
@@ -19,16 +38,23 @@ export interface Work {
   /** Where the panel sits inside the photograph [x, y, w, h] as fractions. Presentation only:
    *  the viewer's Detail zoom frames it; the photograph itself is never cropped. */
   focus: [number, number, number, number]
+  panel: WorkPanel
 }
 
 const img = IMAGES as Record<string, WorkImage>
+type PanelGen = Omit<WorkPanel, 'thickness' | 'live'>
+const panel = (slug: string): WorkPanel => {
+  const g = (PANELS as unknown as Record<string, PanelGen>)[slug]
+  const s = (PANEL_SOURCE as unknown as Record<string, { thickness: number; live: WorkPanel['live'] }>)[slug]
+  return { ...g, thickness: s.thickness, live: s.live }
+}
 
 export const WORKS: Work[] = [
-  { slug: 'to-wild', title: 'To Wild', medium: 'Basswood panel', dimensions: '10 x 14 in', image: img['to-wild'], focus: [0.26, 0.24, 0.58, 0.61] },
-  { slug: 'walk-in-the-woods', title: 'Walk in the Woods', medium: 'Basswood panel', dimensions: '10 x 14 in', image: img['walk-in-the-woods'], focus: [0.07, 0.13, 0.7, 0.76] },
-  { slug: 'raven', title: 'The Raven', medium: 'Live-edge slab', dimensions: '12 x 8 in', image: img.raven, focus: [0.12, 0.07, 0.63, 0.83] },
-  { slug: 'drummer', title: 'The Drummer', medium: 'Birch panel', dimensions: '8 x 12 in', image: img.drummer, focus: [0.19, 0.13, 0.78, 0.76] },
-  { slug: 'bush-pilot', title: 'Bush Pilot', medium: 'Birch panel', dimensions: '8 x 12 in', image: img['bush-pilot'], focus: [0.21, 0.24, 0.57, 0.62] },
+  { slug: 'to-wild', title: 'To Wild', medium: 'Basswood panel', dimensions: '10 x 14 in', image: img['to-wild'], focus: [0.26, 0.24, 0.58, 0.61], panel: panel('to-wild') },
+  { slug: 'walk-in-the-woods', title: 'Walk in the Woods', medium: 'Basswood panel', dimensions: '10 x 14 in', image: img['walk-in-the-woods'], focus: [0.07, 0.13, 0.7, 0.76], panel: panel('walk-in-the-woods') },
+  { slug: 'raven', title: 'The Raven', medium: 'Live-edge slab', dimensions: '12 x 8 in', image: img.raven, focus: [0.12, 0.07, 0.63, 0.83], panel: panel('raven') },
+  { slug: 'drummer', title: 'The Drummer', medium: 'Birch panel', dimensions: '8 x 12 in', image: img.drummer, focus: [0.19, 0.13, 0.78, 0.76], panel: panel('drummer') },
+  { slug: 'bush-pilot', title: 'Bush Pilot', medium: 'Birch panel', dimensions: '8 x 12 in', image: img['bush-pilot'], focus: [0.21, 0.24, 0.57, 0.62], panel: panel('bush-pilot') },
 ]
 
 export const COPY = {

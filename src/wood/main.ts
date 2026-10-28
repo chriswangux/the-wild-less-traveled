@@ -15,6 +15,19 @@ import { splitBurn } from './textburn'
 import { buildRings } from './rings'
 import { onTick } from './loop'
 import { clamp, prefersReducedMotion } from './ease'
+import type { Slabs } from './slabs3d'
+import { mountLogo, isLogo, LOGOS, DEFAULT_LOGO, type LogoId, type MountedLogo } from './logo'
+
+// Checked here, inline, so three.js stays out of the first chunk: the boards are a lazy upgrade.
+function canBoard() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  } catch {
+    return false
+  }
+}
 
 const ICON = {
   staggered: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="2.5" width="9" height="6.5" rx="1"/><rect x="8.5" y="11" width="9" height="6.5" rx="1"/></svg>',
@@ -32,7 +45,7 @@ function render(app: HTMLElement) {
   app.innerHTML = `
   <a class="skip" href="#works">Skip to the works</a>
   <header class="nav">
-    <a class="nav__brand" href="/wood/">${esc(COPY.brand)}</a>
+    <a class="nav__brand" href="/wood/" aria-label="${esc(COPY.brand)}"></a>
     <div class="nav__right">
       <a class="nav__link" href="/">${COPY.home}</a>
       <div class="seg" role="group" aria-label="Layout">
@@ -82,7 +95,7 @@ function render(app: HTMLElement) {
     </section>
   </main>
   <footer class="foot">
-    <p class="foot__title">${esc(COPY.footerTitle)}</p>
+    <p class="foot__title" role="img" aria-label="${esc(COPY.footerTitle)}"></p>
     <p class="foot__credit">${COPY.footerCredit.map(esc).join('<br />')}</p>
   </footer>`
   document.body.insertAdjacentHTML('beforeend', viewerHTML())
@@ -94,12 +107,21 @@ function syncLayoutButtons(l: string) {
 
 function main() {
   initConfig()
+  const html = document.documentElement
   const app = document.getElementById('app')!
+  // boards in 3D need WebGL2; decided before the first paint so only one picture of each piece loads
+  const gl2 = canBoard()
+  const boardsWanted = () => gl2 && params().slabs === 'on' && !slabsLost
+  let slabsLost = false
+  html.classList.toggle('has-slabs', boardsWanted())
   render(app)
   initTheme()
   const atmosphere = initAtmosphere(document.getElementById('wall') as HTMLCanvasElement)
   const pen = initPen()
-  const gallery = initGallery(app)
+  let slabs: Slabs | null = null
+  let slabsResolve: (s: Slabs | null) => void = () => {}
+  const slabsComing = new Promise<Slabs | null>((r) => (slabsResolve = r))
+  const gallery = initGallery(app, slabsComing)
   syncLayoutButtons(params().layout)
   onParam((k, p) => k === 'layout' && syncLayoutButtons(p.layout))
   app.addEventListener('click', (e) => {
@@ -120,14 +142,47 @@ function main() {
     atmosphere,
     pen,
     frameOf: gallery.frameOf,
-    reveal: (slug) => {
-      const li = app.querySelector<HTMLElement>(`[data-piece="${slug}"]`)
-      if (li && !li.classList.contains('is-burnt')) {
-        li.querySelector('canvas.burn')?.remove()
-        li.classList.remove('is-burning', 'is-waiting')
-        li.classList.add('is-burnt', 'is-lit')
-      }
-    },
+    reveal: (slug) => gallery.reveal(slug),
+    slabReady: (slug) => !!slabs?.ready(slug) && !!app.querySelector(`[data-piece="${slug}"].is-3d`),
+  })
+
+  // ---- the boards: three.js arrives after the room is up, and every piece upgrades in place ----
+  const loadSlabs = async () => {
+    if (slabs || !boardsWanted()) return slabsResolve(slabs)
+    try {
+      const m = await import('./slabs3d')
+      if (!boardsWanted()) return slabsResolve(null)
+      slabs = m.initSlabs({
+        app,
+        viewer: document.querySelector<HTMLElement>('.viewer')!,
+        flight: () => viewer.flight(),
+        onLost: () => {
+          slabsLost = true
+          html.classList.remove('has-slabs')
+          gallery.attachSlabs(null)
+        },
+      })
+      gallery.attachSlabs(slabs)
+      slabsResolve(slabs)
+    } catch (err) {
+      console.warn('[wood] 3D boards unavailable, keeping the photographs', err)
+      slabsLost = true
+      html.classList.remove('has-slabs')
+      slabsResolve(null)
+    }
+  }
+  if (boardsWanted()) {
+    const idle = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback
+    idle ? idle(loadSlabs, { timeout: 600 }) : setTimeout(loadSlabs, 200)
+  } else slabsResolve(null)
+  onParam((k, p) => {
+    if (k !== 'slabs') return
+    const on = p.slabs === 'on' && gl2 && !slabsLost
+    html.classList.toggle('has-slabs', on)
+    slabs?.setEnabled(on)
+    if (on && !slabs) loadSlabs()
+    gallery.attachSlabs(on ? slabs : null)
+    if (viewer.state().open) viewer.setMode(on ? 'panel' : 'studio')
   })
   // open from the wall, with the flight
   app.addEventListener('click', (e) => {
@@ -138,7 +193,6 @@ function main() {
   })
 
   // ---- entrance: absolute time from arrival, hurried (never skipped) by any intent to move on ----
-  const html = document.documentElement
   const S = () => (prefersReducedMotion() ? 0 : params().motionScale)
   const STEPS: [number, string][] = [
     [1050, 'e-byline'],
@@ -149,6 +203,35 @@ function main() {
   let elapsed = 0
   let rate = 1
   let done = false
+  // ---- the mark: burned in when the nav arrives, again in the footer the first time it is reached ----
+  const navBrand = app.querySelector<HTMLElement>('.nav__brand')!
+  const footBrand = app.querySelector<HTMLElement>('.foot__title')!
+  const logoId = (): LogoId => (isLogo(params().logo) ? (params().logo as LogoId) : DEFAULT_LOGO)
+  const logoSpeed = () => rate / Math.max(0.05, S() || 1)
+  let navLogo: MountedLogo = mountLogo(navBrand, logoId(), { animate: true, delay: 1e7, speed: logoSpeed })
+  let footLogo: MountedLogo = mountLogo(footBrand, logoId(), { animate: true, delay: 1e7, speed: logoSpeed })
+  let footSeen = false
+  const footIO = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting) || footSeen) return
+    footSeen = true
+    footLogo.replay(120)
+    footIO.disconnect()
+  }, { threshold: 0.6 })
+  footIO.observe(footBrand)
+  const setLogo = (id: LogoId, replay = true) => {
+    navLogo.destroy()
+    footLogo.destroy()
+    navLogo = mountLogo(navBrand, id, { animate: replay, speed: logoSpeed })
+    footLogo = mountLogo(footBrand, id, { animate: replay && footSeen, delay: replay && footSeen ? 0 : 1e7, speed: logoSpeed })
+  }
+  onParam((k, p) => k === 'logo' && isLogo(p.logo) && p.logo !== navLogo.id && setLogo(p.logo as LogoId))
+  let navBurnt = false
+  const burnNav = (instant: boolean) => {
+    if (navBurnt) return
+    navBurnt = true
+    if (instant) navLogo.finish()
+    else navLogo.replay(0)
+  }
   const hurry = () => (rate = 4)
   addEventListener('wheel', hurry, { passive: true, once: true })
   addEventListener('touchmove', hurry, { passive: true, once: true })
@@ -158,6 +241,7 @@ function main() {
     done = true
     title.seek(1)
     STEPS.forEach(([, c]) => html.classList.add(c))
+    burnNav(true)
     html.style.setProperty('--rule', '1')
     html.classList.add('e-done')
   }
@@ -171,6 +255,7 @@ function main() {
       title.seek(clamp((elapsed - 150) / 1150))
       html.style.setProperty('--rule', clamp((elapsed - 1250) / 650).toFixed(3))
       for (const [t, c] of STEPS) if (elapsed >= t) html.classList.add(c)
+      if (elapsed >= 1900) burnNav(false)
       if (elapsed >= 2700) {
         finishEntrance()
         stop()
@@ -190,6 +275,7 @@ function main() {
         medium: w.medium,
         dimensions: w.dimensions,
         pixels: { w: w.image.w, h: w.image.h },
+        board: { w: w.panel.w, h: w.panel.h, liveEdges: w.panel.live },
         link: `/wood/#${w.slug}`,
       })),
     open: (slug: string) => viewer.open(slug),
@@ -198,6 +284,14 @@ function main() {
     prev: () => viewer.prev(),
     zoom: (z: number) => viewer.zoom(z),
     loupe: (on?: boolean) => viewer.loupe(on),
+    /** in the viewer: the lifted board ('panel') or the full studio photograph ('studio') */
+    viewMode: () => viewer.mode(),
+    setViewMode: (m: 'panel' | 'studio') => viewer.setMode(m),
+    /** phones: turn the board with the device (asks for motion permission where the OS requires it) */
+    tilt: (on?: boolean) => viewer.tilt(on),
+    /** the 3D boards: on/off, which are loaded, fps, render DPR */
+    boards: () => (slabs ? slabs.state() : { ok: false, enabled: false, wanted: boardsWanted(), webgl2: gl2 }),
+    setBoards: (on: boolean) => setParam('slabs', on ? 'on' : 'off'),
     layout: () => gallery.layout(),
     setLayout: (l: 'staggered' | 'grid') => gallery.setLayout(l),
     theme: () => ({ mode: themeMode(), resolved: resolveTheme() }),
@@ -212,6 +306,11 @@ function main() {
       return dc.isOpen()
     },
     skipEntrance: () => finishEntrance(),
+    /** the drawn mark: which exploration is showing, the choices, and switching (burns it in again) */
+    logo: () => navLogo.id,
+    logos: () => LOGOS.map(({ id, name, line }) => ({ id, name, line })),
+    setLogo: (id: LogoId) => (isLogo(id) ? (setParam('logo', id), true) : false),
+    replayLogo: () => (navLogo.replay(0), footSeen && footLogo.replay(0), true),
     burnAll: () => gallery.burnAll(),
     state: () => ({
       viewer: viewer.state(),
@@ -220,6 +319,8 @@ function main() {
       resolvedTheme: resolveTheme(),
       entranceDone: done,
       webgl: atmosphere.ok,
+      boards: html.classList.contains('has-slabs'),
+      boards3d: Array.from(app.querySelectorAll<HTMLElement>('.piece.is-3d')).map((li) => li.dataset.piece),
       reducedMotion: prefersReducedMotion(),
       scrollY: Math.round(scrollY),
       burnt: Array.from(app.querySelectorAll<HTMLElement>('.piece.is-burnt')).map((li) => li.dataset.piece),

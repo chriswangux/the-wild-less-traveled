@@ -1,0 +1,8 @@
+{
+  "_": "Authored geometry of each board inside its studio photograph. quad = the board's outer corners in source px, TL TR BR BL (bark included where it has it). aspect = the board's width/height once rectified (the stated size where the photo agrees; the live-edge Raven uses its measured face). live = edges that are bark: the quad sits at the bark's outer extent and tools/wood-panels.py roughens those edges inward with a seeded wobble (a drawn approximation, not a trace). thickness = board depth as a fraction of its width — presentation only, not a stated fact. radius = corner rounding (fraction of the short side, default 0.012). Read by tools/wood-images.mjs and src/wood/data.ts.",
+  "to-wild": { "quad": [[250, 302], [749, 303], [745, 1003], [230, 1012]], "aspect": 0.7143, "live": ["left", "right"], "thickness": 0.055 },
+  "walk-in-the-woods": { "quad": [[78, 202], [615, 172], [688, 1010], [114, 1057]], "aspect": 0.7143, "live": ["left", "right"], "thickness": 0.055 },
+  "raven": { "quad": [[186, 80], [1008, 64], [1034, 680], [178, 684]], "aspect": 1.4, "live": ["top", "bottom"], "thickness": 0.07, "radius": 0.05 },
+  "drummer": { "quad": [[398, 180], [852, 298], [688, 1058], [180, 942]], "aspect": 0.6667, "live": [], "thickness": 0.06 },
+  "bush-pilot": { "quad": [[212, 305], [675, 302], [679, 1014], [206, 1018]], "aspect": 0.6667, "live": [], "thickness": 0.06 }
+}

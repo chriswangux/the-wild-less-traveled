@@ -1,14 +1,13 @@
 /* Reverence for Wood — "The Burning Room".
    A candlelit room of burned wood. Basswood by day, charred walnut by night; each piece hangs in
    its own pool of picture light. Type: Cormorant Garamond (voice), Instrument Sans (labels),
-   Playfair Display italic (the wordmark only). Every motion value reads a --w-* variable that the
+   and a drawn mark (src/wood/logo.ts) — no wordmark font. Every motion value reads a --w-* variable that the
    ⌘⇧D panel owns. Never write a star-slash inside a comment. */
 
 /* ---------------------------------------------------------------- tokens */
 :root {
   --font-display: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif;
   --font-ui: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mark: 'Playfair Display', Georgia, serif;
 
   --ease-ember: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-settle: cubic-bezier(0.22, 0.9, 0.24, 1);
@@ -286,12 +285,52 @@ html.has-pen [data-native-cursor] select {
 html.is-viewing .nav {
   right: var(--sbw, 0px);
 }
-.nav__brand {
-  font: italic 500 19px/1 var(--font-mark);
-  color: var(--accent);
+/* the drawn mark (src/wood/logo.ts): burnt umber on basswood; char that still holds an ember in dark */
+.nav__brand,
+.foot__title {
+  --logo-ink: #4a2610;
+  --logo-scorch: #7a4a22;
+  --logo-hot: #e2601c;
+  --logo-tip: #ff9a3c;
+  --logo-scorch-k: 0.12;
+  --logo-halo-k: 0;
+  display: block;
+  color: var(--logo-ink);
   text-decoration: none;
-  letter-spacing: 0.005em;
-  white-space: nowrap;
+  line-height: 0;
+}
+[data-mode='dark'] .nav__brand,
+[data-mode='dark'] .foot__title {
+  --logo-ink: #e9c79c;
+  --logo-scorch: #ff7a2a;
+  --logo-hot: #ff6a1e;
+  --logo-tip: #ffc46a;
+  --logo-scorch-k: 0.09;
+  --logo-halo-k: 0.14;
+}
+.wlogo {
+  display: block;
+  height: calc(var(--logo-h, 38px) * var(--logo-k, 1));
+  width: auto;
+  overflow: visible;
+}
+.wl-scorchset {
+  opacity: var(--logo-scorch-k);
+}
+.wl-haloset {
+  opacity: var(--logo-halo-k);
+}
+.wl-ember {
+  mix-blend-mode: normal;
+}
+.nav__brand {
+  --logo-h: 38px;
+  border-radius: 4px;
+}
+.nav__brand:focus-visible,
+.foot__title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
 }
 .nav__right {
   display: flex;
@@ -846,6 +885,107 @@ html.is-viewing .nav {
   }
 }
 
+/* ---------------------------------------------------------------- the boards (html.has-slabs)
+   The board lifted out of each studio photograph, hung bare on the wall. Until its 3D slab is
+   ready (.is-3d) the flat board stands in, clipped to its outline; then the slab — drawn on the
+   fixed .slabs canvas exactly over this box — takes over and the flat image fades out under it.
+   Without WebGL2, or with the boards turned off, the matted studio photographs return. */
+.piece__board {
+  display: none;
+}
+html.has-slabs .piece__studio {
+  display: none;
+}
+html.has-slabs .piece__board {
+  display: block;
+  aspect-ratio: var(--arb);
+  background: transparent;
+  box-shadow: none;
+}
+html.has-slabs .piece {
+  --ar: var(--arb);
+  --arn: var(--arnb);
+}
+html.has-slabs .piece__mount,
+html[data-mode='dark'].has-slabs .piece__mount {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+html.has-slabs .piece__mount {
+  /* a flat stand-in still casts something on the wall while its slab loads */
+  filter: drop-shadow(0 16px 22px rgb(var(--shadow) / 0.3));
+  transition: filter calc(500ms * var(--ms)) var(--ease-settle);
+}
+html.has-slabs .piece.is-3d .piece__mount {
+  filter: none;
+}
+html.has-slabs .piece__mount::after {
+  display: none;
+}
+html.has-slabs .piece__pool {
+  /* the canvas sits at z -1 inside #app: the pool goes behind it, never across the board */
+  z-index: -2;
+}
+html.has-slabs .piece__lamp {
+  /* the picture light is fixed to the wall above the board, clear of its swing */
+  top: calc(var(--lamp-h) * -1 - 12px);
+}
+html.has-slabs .piece__lamp::after {
+  bottom: 12px;
+}
+html.has-slabs .piece__board .piece__lqip {
+  filter: blur(10px) saturate(0.85);
+  transform: none;
+}
+html.has-slabs .piece.is-3d .piece__board img,
+html.has-slabs .piece.is-3d .piece__board .piece__lqip,
+html.has-slabs .piece.is-3d .piece__board canvas.burn {
+  opacity: 0;
+  transition: opacity calc(380ms * var(--ms)) var(--ease-breath);
+}
+@media (hover: hover) {
+  /* the flat mat's hover ring and lift would float, untilted, over the turning slab */
+  html.has-slabs .piece__frame:hover .piece__mount,
+  html[data-mode='dark'].has-slabs .piece__frame:hover .piece__mount {
+    transform: none;
+    box-shadow: none;
+  }
+  html.has-slabs .piece__frame:hover .piece__lamp i {
+    opacity: var(--w-lamp, 1);
+  }
+}
+.slabs {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+}
+.viewer > .slabs {
+  z-index: 0;
+}
+.vbtn--3d {
+  display: none;
+}
+html.has-slabs .vbtn--3d {
+  display: inline-flex;
+}
+.viewer.is-panel .viewer__photo,
+[data-mode='dark'] .viewer.is-panel .viewer__photo {
+  background: transparent;
+  box-shadow: none;
+}
+.viewer.can-turn .viewer__photo {
+  cursor: grab;
+}
+.viewer.is-turning .viewer__photo {
+  cursor: grabbing;
+}
+
 /* the placard */
 .piece__placard {
   flex: 0 1 260px;
@@ -1092,9 +1232,10 @@ html.is-viewing .nav {
   background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
 }
 .foot__title {
+  --logo-h: 56px;
   margin: 0;
-  font: italic 500 22px/1 var(--font-mark);
-  color: var(--accent);
+  display: flex;
+  justify-content: center;
 }
 .foot__credit {
   margin: 16px 0 0;
@@ -1319,6 +1460,9 @@ html.is-viewing body {
     color 0.3s var(--ease-settle),
     border-color 0.3s var(--ease-settle);
 }
+.vbtn[hidden] {
+  display: none;
+}
 .vbtn:hover {
   color: var(--text-primary);
   border-color: var(--text-muted);
@@ -1484,12 +1628,14 @@ html.is-theming .viewer__backdrop {
     /* a shelf of wall under the caption, so a detail zoom never runs text over the art */
     background: linear-gradient(to bottom, color-mix(in srgb, var(--viewer-bg) 0%, transparent), var(--viewer-bg) 22px);
     display: grid;
-    grid-template-columns: 1fr auto;
+    /* the caption keeps the full width; the view tools take their own row beneath it */
+    grid-template-columns: 1fr;
     grid-template-areas:
-      'count tools'
-      'title tools'
-      'meta  tools'
-      'nav   nav';
+      'count'
+      'title'
+      'meta'
+      'tools'
+      'nav';
     align-items: end;
     column-gap: 12px;
     transform: translateY(calc((1 - var(--p)) * 20px));
@@ -1512,7 +1658,9 @@ html.is-theming .viewer__backdrop {
   }
   .viewer__tools {
     grid-area: tools;
-    margin: 0;
+    margin: 12px 0 0;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
   .viewer__nav {
     grid-area: nav;
@@ -1549,7 +1697,10 @@ html.is-theming .viewer__backdrop {
     gap: 8px;
   }
   .nav__brand {
-    font-size: 17px;
+    --logo-h: 32px;
+  }
+  .foot__title {
+    --logo-h: 46px;
   }
   .nav__right {
     gap: 4px;
@@ -1599,6 +1750,9 @@ html.is-theming .viewer__backdrop {
     /* portraits keep a gallery margin rather than running edge to edge */
     width: min(100%, calc(66vh * var(--arn) + 20px));
     align-self: center;
+  }
+  html.has-slabs .piece.is-portrait .piece__frame {
+    width: min(100%, calc(66vh * var(--arnb)));
   }
   .piece__placard,
   .piece[data-side='r'] .piece__placard {
@@ -1671,7 +1825,10 @@ html.is-theming .viewer__backdrop {
   .piece.is-waiting .piece__lqip::after {
     animation: none;
   }
-  .piece__mount {
+  .piece__mount,
+  html.has-slabs .piece__mount,
+  html.has-slabs .piece.is-3d .piece__board img,
+  html.has-slabs .piece.is-3d .piece__board .piece__lqip {
     transition: none;
   }
   .bw {

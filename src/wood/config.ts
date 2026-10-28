@@ -51,6 +51,21 @@ export const DEFAULTS = {
   // Loupe
   loupeSize: 240,
   loupeZoom: 2.4,
+  // Boards (3D)
+  slabs: 'on' as 'on' | 'off', // real boards in perspective (WebGL); off = the flat photographs
+  tilt: 6, // deg the board turns toward the cursor on its hanger
+  swing: 1, // pendulum swing on hover enter
+  tiltSpring: 170,
+  tiltDamping: 0.55,
+  relief: 1, // burn-line depth in the lighting
+  rake: 0.6, // cursor raking light
+  sheen: 0.35,
+  thickness: 1,
+  fov: 30,
+  liftDepth: 160, // px the board rises off the wall on its way into the viewer
+  dprCap: 2,
+  // Logo
+  logo: 'burnt-summit',
 }
 export type Params = typeof DEFAULTS
 type Key = keyof Params
@@ -106,6 +121,27 @@ const SECTIONS = [
       sl('trailOpacity', 'Scorch trail opacity', 0, 1, 0.05),
       sel('cursorSmoke', 'Resting smoke', ['on', 'off']),
     ],
+  },
+  {
+    title: 'Boards (3D)',
+    controls: [
+      sel('slabs', 'Real boards', ['on', 'off']),
+      sl('tilt', 'Hover tilt', 0, 14, 0.5, '°'),
+      sl('swing', 'Hover swing', 0, 2, 0.05),
+      sl('tiltSpring', 'Tilt spring', 40, 400, 5),
+      sl('tiltDamping', 'Tilt damping', 0.15, 1.2, 0.01),
+      sl('relief', 'Burn relief', 0, 2.5, 0.05),
+      sl('rake', 'Raking light', 0, 1.5, 0.05),
+      sl('sheen', 'Sheen', 0, 1, 0.01),
+      sl('thickness', 'Board thickness', 0.3, 2, 0.05),
+      sl('fov', 'Lens (fov)', 12, 60, 1, '°'),
+      sl('liftDepth', 'Lift depth', 0, 400, 5, 'px'),
+      sl('dprCap', 'Pixel ratio cap', 1, 3, 0.25),
+    ],
+  },
+  {
+    title: 'Logo',
+    controls: [sel('logo', 'Mark', ['burnt-summit', 'brand-iron', 'single-line', 'plaque'])],
   },
   {
     title: 'Loupe',

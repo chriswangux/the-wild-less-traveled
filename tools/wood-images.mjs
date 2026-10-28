@@ -7,6 +7,11 @@
 // public/wood/images/web/<slug>-<w>.webp and a manifest the gallery imports:
 // src/wood/images.generated.json → { slug: { w, h, lqip, sizes: [{ w, url }], original } }.
 // The LQIP is a ~24px WebP inlined as a data URI so the placeholder paints with the HTML.
+//
+// Panels (the 3D boards): tools/wood-panels.py lifts each board out of its photograph using the
+// quads authored in src/wood/panels.source.json and writes rectified textures to
+// public/wood/images/panel/<slug>-{albedo,height}-{1024,512}.webp plus
+// src/wood/panels.generated.json → { slug: { w, h, outline, lqip, albedo, height } }.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -60,5 +65,25 @@ for (const [slug, file] of Object.entries(WORKS)) {
   console.log(`${slug.padEnd(18)} ${w}×${h}  ${sizes.map((s) => s.w).join(' / ')}  lqip ${lqip.length}b`)
 }
 writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2) + '\n')
-rmSync(SCRATCH, { recursive: true, force: true })
 console.log(`→ ${MANIFEST}`)
+
+// ── panels: the boards themselves, rectified, with an outline and a relief map ──
+const PANEL_OUT = join(root, 'public/wood/images/panel')
+const PANEL_MANIFEST = join(root, 'src/wood/panels.generated.json')
+const files = join(SCRATCH, 'files.json')
+writeFileSync(files, JSON.stringify(WORKS))
+const panels = JSON.parse(
+  execFileSync('python3', [join(root, 'tools/wood-panels.py'), SRC, PANEL_OUT, join(root, 'src/wood/panels.source.json'), files], {
+    encoding: 'utf8',
+    maxBuffer: 16 << 20,
+  }),
+)
+for (const [slug, p] of Object.entries(panels)) {
+  const at = (kind) => Object.fromEntries([1024, 512].map((n) => [n, `/wood/images/panel/${slug}-${kind}-${n}.webp`]))
+  p.albedo = at('albedo')
+  p.height = at('height')
+  console.log(`${slug.padEnd(18)} panel ${p.w}×${p.h}  outline ${p.outline.length} pts`)
+}
+writeFileSync(PANEL_MANIFEST, JSON.stringify(panels, null, 2) + '\n')
+rmSync(SCRATCH, { recursive: true, force: true })
+console.log(`→ ${PANEL_MANIFEST}`)
