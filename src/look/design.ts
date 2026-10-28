@@ -10,6 +10,7 @@ import { SHADERS } from '../render/Shader'
 import { SHADER_PARAMS, PARAMS_EVENT, SHADER_EVENT, paramsOf, setParam, type TunableId } from '../render/shaderParams'
 import { WATER_DEFS, WATER_EVENT, type WaterParams } from '../render/water/params'
 import { LOGO_MOTION, setLogoMotion, type LogoMotion } from '../brand/choreo'
+import { getLevels, LEVEL_DEFS, LEVEL_EVENT, setLevel as setSoundLevel } from '../audio/levels'
 
 /** the wordmark's arrival (brand/choreo.ts); replay it with __twlt.replayEntrance() */
 const LOGO: { k: keyof LogoMotion; label: string; min: number; max: number; step: number; unit?: string }[] = [
@@ -101,6 +102,12 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       defaults[`water_${d.key}`] = wv[d.key]
       return { key: `water_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-water-${d.key}`, min: d.min, max: d.max, step: d.step }
     }) })
+    // the soundscape's levels (src/audio/levels.ts is the truth; __twlt.sound.setLevel moves the same store)
+    const lv = getLevels()
+    sections.push({ title: 'Sound', controls: LEVEL_DEFS.map((d) => {
+      defaults[`snd_${d.key}`] = lv[d.key]
+      return { key: `snd_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-snd-${d.key}`, min: d.min, max: d.max, step: d.step }
+    }) })
     sections.push({ title: 'Logo motion', controls: LOGO.map((l) => {
       defaults[`logo_${l.k}`] = LOGO_MOTION[l.k]
       return { key: `logo_${l.k}`, label: l.label, type: 'slider', cssVar: `--twlt-logo-${l.k}`, min: l.min, max: l.max, step: l.step, unit: l.unit }
@@ -130,6 +137,11 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       if (!syncing && Number.isFinite(v) && engine.water.get()[k] !== v) { syncing = true; try { engine.water.set({ [k]: v }) } finally { syncing = false } }
       return
     }
+    if (key.startsWith('snd_')) {
+      const k = key.slice(4)
+      if (!syncing && Number.isFinite(v) && getLevels()[k as keyof ReturnType<typeof getLevels>] !== v) { syncing = true; try { setSoundLevel(k, v) } finally { syncing = false } }
+      return
+    }
     if (key.startsWith('logo_')) {
       if (Number.isFinite(v)) setLogoMotion({ [key.slice(5)]: v })
       return
@@ -154,6 +166,7 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       const sid = shaderOf()
       if (sid) { const vals = paramsOf(sid); for (const k of Object.keys(vals)) dc.set(`sp_${sid}_${k}`, vals[k]) }
       mirrorWater()
+      mirrorSound()
     } finally { syncing = false }
   }
   const mirrorWater = (): void => {
@@ -163,6 +176,14 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     syncing = true
     try { for (const d of WATER_DEFS) dc.set(`water_${d.key}`, wv[d.key]) } finally { syncing = was }
   }
+  const mirrorSound = (): void => {
+    if (!dc || !inited) return
+    const lv = getLevels()
+    const was = syncing
+    syncing = true
+    try { for (const d of LEVEL_DEFS) dc.set(`snd_${d.key}`, lv[d.key]) } finally { syncing = was }
+  }
+  window.addEventListener(LEVEL_EVENT, () => { if (!syncing) mirrorSound() })
   // the lake changed from the API, a look or a reset: mirror it, unless the panel itself moved it
   window.addEventListener(WATER_EVENT, () => { if (!syncing) mirrorWater() })
   window.addEventListener(SHADER_EVENT, () => show(currentLook))

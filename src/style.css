@@ -604,6 +604,31 @@ html.is-first-paint #canvas { opacity: 0; }
   color: rgba(var(--ink), 0.85);
 }
 
+/* ─── Sound (src/audio/SoundToggle.ts): a speaker whose three bars follow the live mix ─── */
+.sound-toggle .seg-toggle__glyph { padding: 0 1px 0 9px; }
+.sound-toggle .sb {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleY(var(--b1, 0.18));
+  transition: transform 0.12s linear, opacity 0.4s ease;
+}
+.sound-toggle .sb2 { transform: scaleY(var(--b2, 0.18)); }
+.sound-toggle .sb3 { transform: scaleY(var(--b3, 0.18)); }
+.sound-toggle[data-sound='off'] .sb { opacity: 0.55; transition-duration: 0.6s; }
+/* left on last visit: the bars breathe until the first click or key lets the browser play */
+.sound-toggle[data-sound='pending'] .sb { animation: sound-wait 2.4s ease-in-out infinite; }
+.sound-toggle[data-sound='pending'] .sb2 { animation-delay: 0.3s; }
+.sound-toggle[data-sound='pending'] .sb3 { animation-delay: 0.6s; }
+.sound-toggle[data-sound='starting'] .sb { animation: sound-wait 0.9s ease-in-out infinite; }
+@keyframes sound-wait { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sound-toggle .sb { transition: none; animation: none !important; }
+}
+@media (max-width: 720px) {
+  /* a phone's row is full: the speaker alone is the switch */
+  .sound-toggle__btn { font-size: 0; padding: 0 9px 0 4px; }
+}
+
 /* Light chrome: solid text tokens so muted labels clear AA on paper */
 :root[data-mode='light'] .controls-panel { color: #2A2420; }
 :root[data-mode='light'] .cp-title,

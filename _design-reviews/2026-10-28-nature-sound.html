@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TWLT — Nature sound · design review 2026-10-28</title>
+<script>(function(){try{var m=localStorage.getItem('twlt-theme')||'dark';var r=m==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):m;document.documentElement.dataset.mode=r;document.documentElement.dataset.pref=m}catch(e){}})()</script>
+<style>
+:root{--bg:#1A1816;--surface:#22201D;--surface2:#2A2724;--border:#3A3631;--text:#E8E2DA;--text2:#B8B0A4;--muted:#9A9186;--accent:#C8A064;--bar:#C8A064;--ease:cubic-bezier(.2,.7,.2,1)}
+:root[data-mode=light]{--bg:#F5F2EE;--surface:#EBE7E1;--surface2:#E2DDD5;--border:#D2CBC0;--text:#2A2420;--text2:#4A4A4A;--muted:#6B6B6B;--accent:#8A6820;--bar:#8A6820}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;transition:background .3s var(--ease),color .3s var(--ease)}
+header{max-width:1240px;margin:0 auto;padding:40px 28px 8px;display:flex;gap:24px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+h1{font:italic 32px/1.15 Georgia,serif;margin:0 0 6px;color:var(--accent)}
+.lede{max-width:760px;color:var(--text2);margin:0}
+.theme{display:flex;border:1px solid var(--border);border-radius:999px;padding:3px;background:var(--surface)}
+.theme button{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;color:var(--text2);font-size:13px;display:flex;align-items:center;gap:6px}
+.theme button[aria-pressed=true]{background:var(--surface2);color:var(--text)}
+.theme button:focus-visible{outline:2px solid var(--accent)}
+.theme svg{width:14px;height:14px}
+main{max-width:1240px;margin:0 auto;padding:16px 28px 64px}
+section{margin-top:36px}
+h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+figure{margin:0;position:relative;aspect-ratio:16/9;background:#000}
+figure img{width:100%;height:100%;object-fit:cover;display:block}
+figcaption{position:absolute;left:10px;bottom:8px;font:12px ui-monospace,Menlo,monospace;color:#F2EDE6;background:rgba(20,18,16,.62);padding:2px 8px;border-radius:6px}
+.body{padding:16px 18px 18px}
+h2{font:italic 21px/1.2 Georgia,serif;margin:0 0 6px}
+.body p{margin:0 0 12px;color:var(--text2);font-size:14px}
+audio{width:100%;height:36px;margin:2px 0 12px}
+.mix{display:grid;gap:5px;margin-bottom:12px}
+.bar{display:grid;grid-template-columns:86px 1fr 38px;align-items:center;gap:10px;font-size:12px;color:var(--text2)}
+.bar i{height:6px;border-radius:3px;background:var(--surface2);position:relative;overflow:hidden}
+.bar i::after{content:"";position:absolute;inset:0;width:calc(var(--v)*100%);background:var(--bar);border-radius:3px}
+.bar b{font:500 11px ui-monospace,Menlo,monospace;color:var(--muted);text-align:right}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}
+.nums div{background:var(--surface2);border-radius:8px;padding:6px 8px}
+.nums dt{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.nums dd{margin:0;font:500 13px ui-monospace,Menlo,monospace}
+.ev{font-size:12px!important;color:var(--muted)!important;margin:0!important}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.shot{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px}
+.shot img{width:100%;display:block;border-radius:6px}
+.shot p{margin:8px 2px 0;font-size:12px;color:var(--muted)}
+.prose{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 22px;color:var(--text2)}
+.prose li{margin:6px 0} .prose b{color:var(--text)}
+code,kbd{font:12.5px ui-monospace,Menlo,monospace;background:var(--surface2);padding:1px 6px;border-radius:5px;color:var(--text)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Nature sound for The Wild Less Traveled</h1>
+    <p class="lede">The valley now sounds like the place and the time on screen. Nothing is recorded: wind, leaves, water, fire, birds, insects, frogs, the loon and the owl are all synthesised live in the browser (Web Audio), driven by the camera, the view and the time of day. Below are 18-second clips of the actual mix, rendered offline from the same graph at eight places. Loudness ranges from -29.8 to -22.3 LUFS, and the highest true peak is -5.2 dBTP.</p>
+  </div>
+  <div class="theme" role="group" aria-label="Theme">
+    <button data-set="light" aria-label="Light"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>Light</button>
+    <button data-set="dark" aria-label="Dark"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13.5 9.6A5.6 5.6 0 0 1 6.4 2.5a5.6 5.6 0 1 0 7.1 7.1z"/></svg>Dark</button>
+    <button data-set="system" aria-label="System"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.8" y="2.5" width="12.4" height="8.5" rx="1.4"/><path d="M5.5 14h5M8 11v3"/></svg>System</button>
+  </div>
+</header>
+<main>
+<section><h3>Eight places, eight times</h3><div class="grid">
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/dawn.webp" alt="Dawn chorus — the view" loading="lazy"><figcaption>valley · 05:53</figcaption></figure>
+  <div class="body">
+    <h2>Dawn chorus</h2>
+    <p>The dawn chorus. About twenty songs in 18 seconds from robins, thrushes, chickadees, juncos and sparrows, each perched on land 35–190 m around you and singing in bouts, near and far, left and right. A soft wind bed underneath.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/dawn.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.199"></i><b>0.20</b></div><div class="bar"><span>Canopy</span><i style="--v:1.000"></i><b>1.00</b></div><div class="bar"><span>Lake</span><i style="--v:0.151"></i><b>0.15</b></div><div class="bar"><span>Fire</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Birds</span><i style="--v:0.999"></i><b>1.00</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.140"></i><b>0.14</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-25.8 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-13.1 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>10.6 dB</dd></div>
+      <div><dt>Centroid</dt><dd>2575 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: bird ×22</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/valley-day.webp" alt="The valley, late morning — the view" loading="lazy"><figcaption>valley · 11:02</figcaption></figure>
+  <div class="body">
+    <h2>The valley, late morning</h2>
+    <p>Late morning over the lake. A few birds now and then, the wind breathing in slow gusts, and the forest below answering each gust with a rustle.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/valley-day.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.200"></i><b>0.20</b></div><div class="bar"><span>Canopy</span><i style="--v:1.000"></i><b>1.00</b></div><div class="bar"><span>Lake</span><i style="--v:0.150"></i><b>0.15</b></div><div class="bar"><span>Fire</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Birds</span><i style="--v:0.221"></i><b>0.22</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.000"></i><b>0.00</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-28.8 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-13.2 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>11.9 dB</dd></div>
+      <div><dt>Centroid</dt><dd>1805 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: bird ×4</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/forest-midday.webp" alt="Above the forest, midday — the view" loading="lazy"><figcaption>forest · 12:00</figcaption></figure>
+  <div class="body">
+    <h2>Above the forest, midday</h2>
+    <p>The midday lull above the trees. Birds are sparse, the canopy rustle carries the scene, and the trees hush the wind.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/forest-midday.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.296"></i><b>0.30</b></div><div class="bar"><span>Canopy</span><i style="--v:0.575"></i><b>0.57</b></div><div class="bar"><span>Lake</span><i style="--v:0.408"></i><b>0.41</b></div><div class="bar"><span>Fire</span><i style="--v:0.001"></i><b>0.00</b></div><div class="bar"><span>Birds</span><i style="--v:0.224"></i><b>0.22</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.000"></i><b>0.00</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-29.1 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-14.2 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>9.3 dB</dd></div>
+      <div><dt>Centroid</dt><dd>890 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: bird ×4</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/peak.webp" alt="Hero Peak, afternoon wind — the view" loading="lazy"><figcaption>peak · 13:55</figcaption></figure>
+  <div class="body">
+    <h2>Hero Peak, afternoon wind</h2>
+    <p>Hero Peak at 560 m, 276 m above the ground. Only wind: a hollow bed, two whistling resonances that wander with the gusts, and a low rumble. No birds this high.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/peak.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.460"></i><b>0.46</b></div><div class="bar"><span>Canopy</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Lake</span><i style="--v:0.093"></i><b>0.09</b></div><div class="bar"><span>Fire</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Birds</span><i style="--v:0.156"></i><b>0.16</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.000"></i><b>0.00</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-22.7 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-8.9 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>8.6 dB</dd></div>
+      <div><dt>Centroid</dt><dd>763 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: bird ×2</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/canoe.webp" alt="The canoe on the beach — the view" loading="lazy"><figcaption>canoe · 15:22</figcaption></figure>
+  <div class="body">
+    <h2>The canoe on the beach</h2>
+    <p>On the beach by the canoe. Water laps at your feet with an occasional hull knock, the campfire crackles 30 m off to one side, and afternoon birds sing in the shore woods.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/canoe.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.205"></i><b>0.20</b></div><div class="bar"><span>Canopy</span><i style="--v:0.481"></i><b>0.48</b></div><div class="bar"><span>Lake</span><i style="--v:0.943"></i><b>0.94</b></div><div class="bar"><span>Fire</span><i style="--v:0.169"></i><b>0.17</b></div><div class="bar"><span>Birds</span><i style="--v:0.761"></i><b>0.76</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.000"></i><b>0.00</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-24.3 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-12 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>11.8 dB</dd></div>
+      <div><dt>Centroid</dt><dd>2439 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: lap ×21, bird ×16, pop ×7, hiss ×1</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/lakeshore-dusk.webp" alt="Lakeshore at dusk, a loon — the view" loading="lazy"><figcaption>lakeshore · 18:36</figcaption></figure>
+  <div class="body">
+    <h2>Lakeshore at dusk, a loon</h2>
+    <p>Dusk at the water. The first frogs and crickets start up, and at 4 s a loon wails from far across the lake.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/lakeshore-dusk.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.266"></i><b>0.27</b></div><div class="bar"><span>Canopy</span><i style="--v:0.376"></i><b>0.38</b></div><div class="bar"><span>Lake</span><i style="--v:1.000"></i><b>1.00</b></div><div class="bar"><span>Fire</span><i style="--v:0.010"></i><b>0.01</b></div><div class="bar"><span>Birds</span><i style="--v:0.442"></i><b>0.44</b></div><div class="bar"><span>Insects</span><i style="--v:0.034"></i><b>0.03</b></div><div class="bar"><span>Frogs</span><i style="--v:0.600"></i><b>0.60</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.703"></i><b>0.70</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-28 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-9.6 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>7.3 dB</dd></div>
+      <div><dt>Centroid</dt><dd>972 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: lap ×16, pop ×3, loon ×2, bird ×2, frog ×1, hiss ×1 (forced: loon at 4 s)</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/campfire-night.webp" alt="The campfire at night — the view" loading="lazy"><figcaption>campfire · 22:05</figcaption></figure>
+  <div class="body">
+    <h2>The campfire at night</h2>
+    <p>Night at the fire, 9 m away and panned to where it sits: crackle, pops and the odd hiss. Crickets and frogs fill in behind, and an owl calls far off at 10 s.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/campfire-night.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.176"></i><b>0.18</b></div><div class="bar"><span>Canopy</span><i style="--v:0.600"></i><b>0.60</b></div><div class="bar"><span>Lake</span><i style="--v:0.932"></i><b>0.93</b></div><div class="bar"><span>Fire</span><i style="--v:0.867"></i><b>0.87</b></div><div class="bar"><span>Birds</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Insects</span><i style="--v:0.966"></i><b>0.97</b></div><div class="bar"><span>Frogs</span><i style="--v:0.961"></i><b>0.96</b></div><div class="bar"><span>Loon & owl</span><i style="--v:1.000"></i><b>1.00</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-22.3 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-5.2 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>5.4 dB</dd></div>
+      <div><dt>Centroid</dt><dd>2330 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: pop ×11, owl ×2, frog ×1, loon ×1, hiss ×1 (forced: owl at 10 s)</p>
+  </div>
+</article>
+<article class="card">
+  <figure><img src="2026-10-28-nature-sound/fog.webp" alt="Valley floor in the fog — the view" loading="lazy"><figcaption>fog · 07:12</figcaption></figure>
+  <div class="body">
+    <h2>Valley floor in the fog</h2>
+    <p>The valley floor in fog. The whole mix sits behind a closing lowpass, birds are thinned out, and water drips from the trees.</p>
+    <audio controls preload="none" src="2026-10-28-nature-sound/fog.m4a"></audio>
+    <div class="mix" aria-label="Layer gains"><div class="bar"><span>Wind</span><i style="--v:0.307"></i><b>0.31</b></div><div class="bar"><span>Canopy</span><i style="--v:0.287"></i><b>0.29</b></div><div class="bar"><span>Lake</span><i style="--v:0.932"></i><b>0.93</b></div><div class="bar"><span>Fire</span><i style="--v:0.013"></i><b>0.01</b></div><div class="bar"><span>Birds</span><i style="--v:0.242"></i><b>0.24</b></div><div class="bar"><span>Insects</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Frogs</span><i style="--v:0.000"></i><b>0.00</b></div><div class="bar"><span>Loon & owl</span><i style="--v:0.068"></i><b>0.07</b></div></div>
+    <dl class="nums">
+      <div><dt>Loudness</dt><dd>-29.8 LUFS</dd></div>
+      <div><dt>True peak</dt><dd>-15.1 dBTP</dd></div>
+      <div><dt>Movement</dt><dd>8.3 dB</dd></div>
+      <div><dt>Centroid</dt><dd>662 Hz</dd></div>
+    </dl>
+    <p class="ev">Events in the clip: bird ×11, drip ×6, pop ×6, hiss ×1</p>
+  </div>
+</article>
+</div></section>
+
+<section><h3>The toggle, in the top chrome</h3>
+<div class="shots">
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-crop-1440-dark.webp" alt="Sound toggle, dark, 1440"><p>1440 · dark · on (bars follow the live mix)</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-crop-1440-light.webp" alt="Sound toggle, light, 1440"><p>1440 · light · on</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-crop-390-dark.webp" alt="Sound toggle, dark, 390"><p>390 · dark · icon only</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-crop-390-light.webp" alt="Sound toggle, light, 390"><p>390 · light · icon only</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-1440-dark.webp" alt="Full chrome, dark, 1440"><p>1440 · dark · with Looks</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-1440-light.webp" alt="Full chrome, light, 1440"><p>1440 · light · with Looks</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-1024-dark.webp" alt="Full chrome, dark, 1024"><p>1024 · dark</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-1024-light.webp" alt="Full chrome, light, 1024"><p>1024 · light</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-390-dark-panel.webp" alt="Phone, dark, Camera panel open"><p>390 · dark · Camera panel open</p></div>
+  <div class="shot"><img src="2026-10-28-nature-sound/toggle-390-light-panel.webp" alt="Phone, light, Camera panel open"><p>390 · light · Camera panel open</p></div>
+</div>
+<p class="lede" style="margin-top:12px">Checked at 1440, 1024 and 390 px, in light and dark, with the Camera panel docked and closed: no overlap with any chrome element. Label contrast is #2A2420 on paper in light mode and warm cream on the dark glass, the same tokens the Moon toggle uses. The three bars breathe with the live levels of wind, water and wildlife. They hold still under reduced motion.</p>
+</section>
+
+<section><h3>How it works</h3><div class="prose"><ul>
+<li><b>Turning it on.</b> Use the <b>Sound</b> button in the top chrome, or press <kbd>H</kbd>. Sound is off until you choose it. The choice is remembered in <code>twlt-sound</code>, and on the next visit sound comes back at your first click or key press (browsers forbid starting audio without one). Until then the button breathes quietly. It fades in over 1.8 s and out over 0.9 s, with no clicks. Audio suspends when the tab is hidden and resumes when you come back. On iOS a touch resumes it after a call.</li>
+<li><b>Drivers, sampled 10 times a second.</b> The time of day sets the dawn, day, midday, evening, dusk and night phases. The camera's height above the ground and above the canopy sets altitude and openness. Forest density is sampled in rings around the listener. Distance and direction to the lake come from the terrain plus a baked distance field. The view also matters, along with the fog and mist levels, the wind speed, and the fire's and canoe's distance and bearing. Every gain is a continuous function of these drivers, eased with <code>setTargetAtTime</code>.</li>
+<li><b>Layers.</b>
+  <ul>
+  <li><b>Wind</b>: stereo noise, gust-modulated. Whistles and a rumble join it with altitude, and the forest hushes it.</li>
+  <li><b>Canopy</b>: band-limited rustle, its top end opening on each gust, and softer under the crowns.</li>
+  <li><b>Lake</b>: a lapping swell plus individual laps near the shore, hull knocks by the canoe, and a far wash that swells with the wind.</li>
+  <li><b>Fire</b>: crackle grains, pops and hisses, placed in distance and pan.</li>
+  <li><b>Birds</b>: ten individuals of seven species-like voices. Each perches on land and sings in bouts with its own pitch and tempo. Activity peaks at dawn, is sparse at midday and returns in the evening.</li>
+  <li><b>Insects</b>: crickets from dusk in the grass, but not on peaks or over the water.</li>
+  <li><b>Frogs</b>: peepers and pulse-croakers near the lake at night.</li>
+  <li><b>Calls</b>: a rare loon over the water at dusk and night, and a distant owl.</li>
+  </ul></li>
+<li><b>Controls.</b> ⌘⇧D → <b>Sound</b> sets the master volume, each layer, the wildlife density and the spatial width. For agents, <code>__twlt.sound.state()</code>, <code>enable()</code>, <code>disable()</code>, <code>toggle()</code>, <code>setLevel(layer, v)</code>, <code>levels()</code>, <code>trigger('loon' | 'owl' | 'bird' | 'bird:thrush' | …)</code>, and <code>render(seconds)</code> (an offline WAV of this exact place).</li>
+<li><b>Cost.</b> The sound code is a separate lazy chunk, loaded only on the first enable. A clip renders in about 1.6 s. The live update runs at 12 Hz with no per-frame work. One-shot voices are capped: 6 birds at once and 24 voices in all. Buffers are built once.</li>
+<li><b>Never on capture pages.</b> Automated browsers (posters, QA, captures) never resume a remembered "on", and the <code>/wood/</code> gallery has no sound.</li>
+</ul></div></section>
+
+<section><h3>Honest weaknesses</h3><div class="prose"><ul>
+<li><b>I cannot hear.</b> Every judgement here comes from measurements: loudness, peaks, spectra, envelope movement, click detection and event counts. Please listen to the clips before trusting any of it.</li>
+<li><b>Birds are the most synthetic layer.</b> The songs are FM and additive phrases shaped like species, with no breathiness or harmonic roughness. At a distance they read as birds. Close up, robin and thrush especially sound clean and electronic.</li>
+<li><b>The loon's wail</b> is believable far off, but its tremolo call sounds electronic. The owl hoot is the more convincing of the two.</li>
+<li><b>Frog croaks</b> are 7 ms pulse trains and can sound like a toy when near. The peepers are better. The click detector flags the croak onsets; the waveform is smooth, but they are sharp.</li>
+<li><b>Crickets</b> are a narrow band (90% of their energy sits in 4–10 kHz), closer to a steady pad than to individual insects. They could use more individual chirpers and wider stereo.</li>
+<li><b>The wind and the lake wash are filtered noise.</b> They move by 8–12 dB with the gusts, so they are not static, but past ~1.5× in ⌘⇧D the peak whistles start to sound sci-fi.</li>
+<li><b>Loudness spread.</b> Scenes run from -29.8 to -22.3 LUFS. The fog and the forest sit just below −28 on purpose, since they are the hushed places, and the campfire at night is the loudest. No scene clips: the true peak never exceeds -5.2 dBTP, and a soft limiter guards the bus.</li>
+<li><b>Fire "clicks" are counted on purpose.</b> They are the crackle. Every non-fire layer measures 0 clicks solo, apart from the frog onsets above.</li>
+<li><b>Resuming a remembered "on"</b> was verified once in a browser. Automated runs now deliberately skip it, so it cannot be re-tested headless.</li>
+</ul></div></section>
+</main>
+<script>
+(function(){
+  var KEY='twlt-theme',root=document.documentElement;
+  function apply(m){var r=m==='system'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):m;root.dataset.mode=r;root.dataset.pref=m;
+    document.querySelectorAll('.theme button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.set===m))})}
+  var cur=root.dataset.pref||'dark';apply(cur);
+  document.querySelectorAll('.theme button').forEach(function(b){b.addEventListener('click',function(){cur=b.dataset.set;try{localStorage.setItem(KEY,cur)}catch(e){}apply(cur)})});
+  matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){if(cur==='system')apply(cur)});
+  // one clip at a time
+  document.addEventListener('play',function(e){document.querySelectorAll('audio').forEach(function(a){if(a!==e.target)a.pause()})},true);
+})();
+</script>
+</body>
+</html>

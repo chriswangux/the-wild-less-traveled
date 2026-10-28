@@ -9,6 +9,8 @@ import { Overlay } from './ui/Overlay'
 import { MARKS, VERDICT } from './brand'
 import { glideHome, LOGO_MOTION, LOGO_DEFAULTS, setLogoMotion, type LogoMotion } from './brand/choreo'
 import { MoonToggle, initialMoon } from './ui/MoonToggle'
+import { SoundToggle } from './audio/SoundToggle'
+import { getLevels, resetLevels, setLevel as setSoundLevel, LEVEL_DEFS } from './audio/levels'
 import { ShaderPicker, initialShader } from './ui/ShaderPicker'
 import { SHADERS, type ShaderId, type ShaderMode } from './render/Shader'
 import { allParams, setParam as setShaderParam, resetParams as resetShaderParams, SHADER_PARAMS } from './render/shaderParams'
@@ -98,6 +100,9 @@ function boot(): void {
   engine.moonMode = initialMoon(params)
   const moon = new MoonToggle(engine.moonMode, (m) => { engine.moonMode = m })
   overlay.addTopControl(moon.el)
+  // the soundscape: off until the visitor turns it on (src/audio/, built on first enable)
+  const sound = new SoundToggle(engine, () => activeView === '2d')
+  overlay.addTopControl(sound.el)
   const sh0 = initialShader(params)
   engine.shader.setMode(sh0.mode)
   engine.shader.set(sh0.shader)
@@ -442,6 +447,21 @@ function boot(): void {
       overrides: () => engine.water.overrides(),
       defs: () => WATER_DEFS.map((d) => ({ ...d })),
       info: () => ({ ...engine.water.info }),
+    },
+    /** the soundscape: state() mix + drivers · enable()/disable()/toggle() · setLevel(key, v) · levels() · defs()
+     *  · trigger('loon' | 'owl' | 'bird' | 'bird:thrush' | 'pop' | …) · triggers() · render(seconds, events?) offline WAV */
+    sound: {
+      state: () => sound.state(),
+      enable: () => sound.enable(),
+      disable: () => sound.disable(),
+      toggle: () => sound.toggle(),
+      setLevel: (key: string, v: number) => setSoundLevel(key, v),
+      levels: () => getLevels(),
+      resetLevels: () => resetLevels(),
+      defs: () => LEVEL_DEFS.map((d) => ({ ...d })),
+      trigger: (id: string) => sound.trigger(id),
+      triggers: () => sound.triggers(),
+      render: (seconds?: number, events?: { t: number; id: string }[], seed?: number) => sound.render(seconds, events, seed),
     },
     setView: setActiveView,
     ready: () => engine.info().ready,

@@ -478,6 +478,59 @@ Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-sha
 `2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`,
 `2026-10-28-twlt-camera-axe-kiln.html` (Axe & Kiln's camera port: shot bar (since retired), panel, lenses, DOF, key map).
 
+### Sound (`src/audio/`) — procedural nature soundscape (2026-10-28)
+
+Every sound is synthesised live with Web Audio. There are no recordings and no audio files. The sound is
+**off until the visitor turns it on**: use the **Sound** button in the top chrome or the **H** key
+(it is in the shortcut sheet). The choice is stored in `twlt-sound`. On the next visit it resumes on the
+first gesture, and the button shows a quiet *pending* state until then.
+
+- **Files:**
+  - `SoundToggle.ts` is the chrome button and lifecycle. It is always loaded, but stays tiny until first
+    enable.
+  - `runtime.ts` lazy-imports the synthesis chunk on first enable.
+  - `Soundscape.ts` is the Web Audio graph, the schedulers and the one-shot voices.
+  - `voices.ts` holds the synths: FM/additive birds, loon, owl, frogs, crickets, pops and laps.
+  - `noise.ts` holds the decorrelated stereo noise buffers.
+  - `mix.ts` is a pure `drivers → target gains/filters/rates` function. **This is the tuning surface.**
+  - `drivers.ts` holds `SceneProbe`. It samples the camera, time of day and view, the baked distance to
+    water, tree density and the distance to the campfire, and gives each placed voice its position and
+    stereo pan.
+  - `levels.ts` holds the user levels, persisted in `twlt-sound-levels`.
+- **Layers:** each one is a continuous, eased function of the drivers.
+  - **Wind:** always on. It gets whistly up high and is soft in the forest.
+  - **Canopy:** rustle near trees, following the gusts.
+  - **Lake:** laps at the shore, hull knocks in the canoe view, and a faint far wash that breathes.
+  - **Campfire:** spatialised to the fire's position, and louder at night.
+  - **Birds:** ten individuals drawn from eight voices (chickadee, sparrow, thrush, junco, robin,
+    woodpecker, raven, twitter) perch on land 34–190 m away. There is a dawn chorus peak,
+    sparse song at midday and none at night.
+  - **Night:** crickets from dusk, frogs near the lake, a rare owl, and a rare loon (wail or tremolo) at
+    dusk and at night.
+  - **Fog:** the fog view applies a lowpass muffle and thins the birds.
+- **Runtime:** the mix updates at about 12 Hz (every 80 ms) with `setTargetAtTime`, with no per-frame work. Voices are capped
+  at 6 birds and 24 voices in all. A soft limiter has a ceiling of about −1.8 dBFS. Sound fades in over
+  1.8 s and out over 0.9 s. The context suspends when the tab is hidden.
+  - An automated browser (`navigator.webdriver`) never auto-resumes a remembered *on*, so captures stay
+    silent.
+  - `/wood/` never loads it.
+- **Tune:** the ⌘⇧D **Sound** section has master volume, the per-layer levels (0–2), wildlife density
+  and spatial width. Mix curves live in `mix.ts`.
+- **Agent API:** `__twlt.sound`
+  - `state()` returns on, status, the live gains per layer and the drivers.
+  - `enable()`, `disable()` and `toggle()`.
+  - `setLevel(key, v)`, `levels()`, `resetLevels()` and `defs()`.
+  - `trigger(id)` plays a one-shot. The ids are `'loon' | 'loon-tremolo' | 'owl' | 'bird' | 'bird:<species>' | 'flock' | 'frog' | 'pop' | 'hiss' | 'lap' | 'knock' | 'drip'`;
+    `triggers()` lists them.
+  - `render(seconds, events?, seed?)` renders the same graph offline.
+- **Record and analyse clips:**
+  - Run `node tools/sound-clips.mjs [--only dawn,peak] [--solo] [--noshots] [--seconds 18] [--wav]`.
+  - It renders the 8 review scenes offline to `.m4a` with stills. It reports LUFS, true peak, DC,
+    sample-jump clicks, movement and spectral centroid, per layer with `--solo`, and writes
+    `clips.json`.
+  - Crackle, pops and frog onsets count as "clicks" by design.
+  - Review page: `_design-reviews/2026-10-28-nature-sound.html`.
+
 ### Wordmark (`src/brand/`)
 
 The logo is **custom-drawn SVG**, not type: original letterforms built as polygons in code. It uses no

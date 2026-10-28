@@ -16,6 +16,7 @@ const GROUPS: { title: string; rows: [string[], string][] }[] = [
       [['Space'], 'Tap: pause or play the day'],
       [['P'], 'Scene panel'],
       [['M'], 'Moon: natural / cinematic'],
+      [['H'], 'Sound: the valley’s ambience on / off'],
     ],
   },
   {
