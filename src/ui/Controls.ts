@@ -1,13 +1,10 @@
 import * as THREE from 'three'
 import type { DayNightCycle } from '../scene/DayNightCycle'
-import type { CameraMode } from '../render/CameraRig'
 import { QUALITY_PRESETS } from '../render/tiers'
 
 /** What the panel drives. `main.ts` implements it over the Engine. */
 export interface ControlHost {
   dayNight: DayNightCycle
-  /** Free / Director, and the director drift's knobs (CameraRig) */
-  cameraController: { mode: CameraMode; setMode(m: CameraMode): void; orbitSpeed: number; baseRadius: number; baseHeight: number; fov: number }
   fogDensityMultiplier: number
   exposure: number
   grainAmount: number
@@ -141,42 +138,6 @@ export class Controls {
       </div>
 
       <div class="cp-section">
-        <div class="cp-section-label">Camera</div>
-
-        <div class="cp-row cp-row--inline">
-          <label class="cp-label">Mode</label>
-          <div class="cp-toggle-pair" id="cp-camera-mode">
-            <button class="cp-pill${sm.cameraController.mode === 'free' ? ' cp-pill--active' : ''}" data-cam="free">Free</button>
-            <button class="cp-pill${sm.cameraController.mode === 'director' ? ' cp-pill--active' : ''}" data-cam="director">Director</button>
-          </div>
-        </div>
-
-        <div class="cp-row" id="cp-orbit-speed-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
-          <label class="cp-label">Drift Speed</label>
-          <input type="range" class="cp-slider" id="cp-orbit-speed" min="0" max="0.15" step="0.001" value="${sm.cameraController.orbitSpeed}" />
-          <span class="cp-value" id="cp-orbit-speed-val">${sm.cameraController.orbitSpeed.toFixed(2)}</span>
-        </div>
-
-        <div class="cp-row" id="cp-distance-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
-          <label class="cp-label">Drift Range</label>
-          <input type="range" class="cp-slider" id="cp-distance" min="0" max="160" step="1" value="${sm.cameraController.baseRadius}" />
-          <span class="cp-value" id="cp-distance-val">${sm.cameraController.baseRadius}</span>
-        </div>
-
-        <div class="cp-row" id="cp-height-row"${sm.cameraController.mode !== 'director' ? ' style="display:none"' : ''}>
-          <label class="cp-label">Height</label>
-          <input type="range" class="cp-slider" id="cp-height" min="4" max="80" step="1" value="${sm.cameraController.baseHeight}" />
-          <span class="cp-value" id="cp-height-val">${sm.cameraController.baseHeight}</span>
-        </div>
-
-        <div class="cp-row">
-          <label class="cp-label">FOV</label>
-          <input type="range" class="cp-slider" id="cp-fov" min="24" max="90" step="1" value="${sm.cameraController.fov}" />
-          <span class="cp-value" id="cp-fov-val">${sm.cameraController.fov}</span>
-        </div>
-      </div>
-
-      <div class="cp-section">
         <div class="cp-section-label">Environment</div>
 
         <div class="cp-row">
@@ -298,30 +259,6 @@ export class Controls {
       sm.dayNight.timeOfDay = parseFloat(btn.dataset.time!)
     })
 
-    // --- Camera ---
-    this.panel.querySelector('#cp-camera-mode')!.addEventListener('click', (e) => {
-      const btn = (e.target as HTMLElement).closest('[data-cam]') as HTMLElement | null
-      if (!btn) return
-      sm.cameraController.setMode(btn.dataset.cam as CameraMode)
-      this.syncCamera()
-    })
-
-    this.bindSlider('cp-orbit-speed', 'cp-orbit-speed-val', (v) => {
-      sm.cameraController.orbitSpeed = v
-    }, 2)
-
-    this.bindSlider('cp-distance', 'cp-distance-val', (v) => {
-      sm.cameraController.baseRadius = v
-    }, 0)
-
-    this.bindSlider('cp-height', 'cp-height-val', (v) => {
-      sm.cameraController.baseHeight = v
-    }, 0)
-
-    this.bindSlider('cp-fov', 'cp-fov-val', (v) => {
-      sm.cameraController.fov = v
-    }, 0)
-
     // --- Environment ---
     this.bindSlider('cp-fog', 'cp-fog-val', (v) => {
       sm.fogDensityMultiplier = v
@@ -407,18 +344,6 @@ export class Controls {
 
   syncPause() {
     this.playPauseBtn.innerHTML = this.config.sceneManager.dayNight.paused ? ICON_PLAY : ICON_PAUSE
-  }
-
-  private camMode: CameraMode | null = null
-  /** reflect a camera mode set elsewhere (the rail, F, the agent API); drift knobs only show in Director */
-  syncCamera() {
-    const mode = this.config.sceneManager.cameraController.mode
-    if (mode === this.camMode) return
-    this.camMode = mode
-    this.panel.querySelectorAll<HTMLElement>('#cp-camera-mode .cp-pill').forEach(p =>
-      p.classList.toggle('cp-pill--active', p.dataset.cam === mode))
-    this.panel.querySelectorAll<HTMLElement>('#cp-orbit-speed-row, #cp-distance-row, #cp-height-row')
-      .forEach(el => (el.style.display = mode !== 'director' ? 'none' : ''))
   }
 
   /** reflect a quality change made elsewhere (governor, agent API) */
@@ -556,7 +481,6 @@ export class Controls {
 
   update() {
     if (!this.isOpen) return
-    this.syncCamera()
     const t = this.config.sceneManager.dayNight.timeOfDay
     this.updateClock(t)
   }

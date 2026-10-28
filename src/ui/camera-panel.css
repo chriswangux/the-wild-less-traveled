@@ -36,7 +36,67 @@ html.is-booting .camera-panel,
 html[data-view='2d'] .camera-panel { display: none; }
 /* one thing on the right edge at a time: the looks and the controls button step back while it is docked */
 html.camera-docked .look-picker,
-html.camera-docked .controls-toggle { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+html.camera-docked .controls-toggle,
+html.camera-docked .cam-cta { opacity: 0 !important; pointer-events: none; transition: opacity 0.25s ease; }
+
+/* ─── The Camera button: the camera's own front door, beside the Controls button (bottom right).
+   A labelled glass pill: the glyph, "Camera", the lens in use, and a gold dot while depth of field is on. */
+.cam-cta {
+  position: fixed;
+  bottom: 32px;
+  right: calc(32px + 40px + 10px);
+  z-index: 20;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 14px 0 11px;
+  border: 1px solid rgba(var(--ink), 0.14);
+  border-radius: 10px;
+  background: rgba(var(--paper), 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(var(--ink), 0.86);
+  cursor: pointer;
+  font: inherit;
+  opacity: 0;
+  animation: fadeIn 2s ease 1.5s both;
+  transition: background 0.25s ease, border-color 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.cam-cta:hover { background: rgba(var(--paper), 0.82); border-color: rgba(var(--ink), 0.24); transform: translateY(-1px); }
+.cam-cta:active { transform: translateY(0) scale(0.98); }
+.cam-cta:focus-visible { outline: 2px solid var(--twlt-accent); outline-offset: 3px; }
+.cam-cta__glyph { flex: none; }
+.cam-cta__iris { transform-box: fill-box; transform-origin: center; transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.cam-cta:hover .cam-cta__iris,
+.cam-cta[aria-expanded='true'] .cam-cta__iris { transform: rotate(60deg); }
+.cam-cta__text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.cam-cta__label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.cam-cta__lens {
+  margin-top: 2px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: rgba(var(--ink), 0.74);
+  font-variant-numeric: tabular-nums;
+}
+.cam-cta__dof {
+  width: 6px;
+  height: 6px;
+  margin-left: 1px;
+  border-radius: 50%;
+  border: 1px solid rgba(var(--ink), 0.4);
+  transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.cam-cta.has-dof .cam-cta__dof { background: var(--twlt-accent); border-color: var(--twlt-accent); box-shadow: 0 0 6px var(--twlt-accent); }
+:root[data-mode='light'] .cam-cta { color: #2A2420; }
+:root[data-mode='light'] .cam-cta__lens { color: #4A4A4A; }
+html.is-booting .cam-cta,
+html[data-view='2d'] .cam-cta { display: none; }
 
 .cmp-head {
   display: flex;
@@ -285,6 +345,11 @@ html.camera-docked .controls-toggle { opacity: 0 !important; pointer-events: non
 
 /* ── a phone: a sheet from the bottom, the picture left where it is ── */
 @media (max-width: 720px) {
+  /* a phone has no room for the label: the glyph alone, the depth-of-field dot as a corner badge */
+  .cam-cta { width: 40px; padding: 0; justify-content: center; }
+  .cam-cta__text { display: none; }
+  .cam-cta__dof { position: absolute; top: 6px; right: 6px; width: 5px; height: 5px; margin: 0; border-color: transparent; }
+
   .camera-panel {
     top: auto;
     left: 8px;
@@ -302,5 +367,11 @@ html.camera-docked .controls-toggle { opacity: 0 !important; pointer-events: non
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cam-cta, .cam-cta__iris { transition: none; }
+  .cam-cta:hover { transform: none; }
+
   .camera-panel, .camera-panel.is-open, .cmp-dof-body, .cmp-switch, .cmp-switch i, .cmp-back svg, .cmp-seg button { transition: none; }
 }
+
+/* the Director drift only shows while the Director is flying */
+.camera-panel .cmp-drift[hidden] { display: none; }

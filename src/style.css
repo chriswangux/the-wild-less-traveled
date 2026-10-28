@@ -786,9 +786,9 @@ html:not(.is-booting) .boot-cue { opacity: 0; }
   .chrome-top .vm-menu { right: auto; left: 0; transform-origin: top left; }
   .brand-title { top: 62px; left: 20px; font-size: 26px; }
   .brand-subtitle { top: 98px; left: 22px; }
-  /* the centred time label ran into the credit line on a phone; park it beside the controls button */
+  /* the centred time label ran into the credit line on a phone; park it beside the Camera and Controls buttons */
   .site-footer { left: 20px; bottom: 22px; }
-  .time-label { left: auto; right: 76px; transform: none; bottom: 34px; }
+  .time-label { left: auto; right: 132px; transform: none; bottom: 34px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .look-tile, .look-tile__poster, .brand-title, .brand-subtitle, .boot-cue, .boot-cue__fill { transition: none; }

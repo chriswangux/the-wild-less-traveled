@@ -61,6 +61,8 @@ const FOCUS_TIP: Record<DofFocus, string> = {
 const BACK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'
 const CLOSE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
 const TARGET = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>'
+/** the Camera button's glyph: a camera body whose lens is an aperture (the blades turn on hover / while open) */
+const CAMERA_GLYPH = '<svg class="cam-cta__glyph" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5h3.2l1.7-2.5h7.2l1.7 2.5h3.2v10.5H3.5z"/><g class="cam-cta__iris"><circle cx="12" cy="13.5" r="3.6"/><path d="M12 9.9l1.6 2.8M15.1 12.3l-1.6 2.8M13.6 16.6h-3.2M8.9 14.7l1.6-2.8M10.4 11.1h3.2"/></g></svg>'
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
 const metres = (m: number): string => (!Number.isFinite(m) ? '∞' : m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1)} km` : m >= 10 ? `${Math.round(m)} m` : `${m.toFixed(1)} m`)
 const fstopText = (n: number): string => `f/${n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n)}`
@@ -76,6 +78,14 @@ const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
 const PALETTE = {
   dark: { land: [60, 56, 48], forest: [46, 60, 44], rock: [74, 70, 63], snow: [108, 106, 102], water: [46, 86, 108], deep: [28, 56, 76], night: 0.42 },
   light: { land: [226, 219, 204], forest: [184, 198, 168], rock: [206, 198, 186], snow: [246, 244, 240], water: [168, 196, 208], deep: [120, 160, 180], night: 0.7 },
+}
+
+/** the Director drift's knobs on the rig (moved here from the old Controls panel) */
+type DriftKey = 'orbitSpeed' | 'baseRadius' | 'baseHeight'
+const DRIFT_TEXT: Record<DriftKey, (v: number) => string> = {
+  orbitSpeed: (v) => `${(v / 0.05).toFixed(2).replace(/0$/, '')}×`,
+  baseRadius: (v) => `${Math.round(v)} m`,
+  baseHeight: (v) => `${Math.round(v)} m`,
 }
 
 export class CameraPanel {
@@ -97,6 +107,9 @@ export class CameraPanel {
   private readonly dist: HTMLInputElement
   private readonly readout: HTMLElement
   private key = ''
+  /** the Camera button: its own place beside the Controls button, not a row inside that panel */
+  private readonly cta: HTMLButtonElement
+  private ctaKey = ''
   // the plan: the world it was drawn for, the square it covers (centre x, z and side, m), the baked relief
   private planWorld: World | null = null
   private span = { cx: 0, cz: 0, side: 4000 }
@@ -145,6 +158,21 @@ export class CameraPanel {
             <button type="button" class="cmp-switch" role="switch" aria-checked="false" data-act="breath" aria-label="Operator breath"><i></i></button>
           </div>
         </section>
+        <section class="cmp-sec cmp-drift" hidden>
+          <h3 class="cmp-label">Director’s drift <span>the authored flight, F</span></h3>
+          <div class="cmp-row"><label class="cmp-key" for="cmp-drift-speed" title="How fast the drift travels its path">Pace</label>
+            <input id="cmp-drift-speed" class="cmp-range" type="range" min="0" max="0.15" step="0.001" data-drift="orbitSpeed">
+            <span class="cmp-val" data-drift-val="orbitSpeed"></span>
+          </div>
+          <div class="cmp-row"><label class="cmp-key" for="cmp-drift-range" title="How far the drift wanders from its centre">Range</label>
+            <input id="cmp-drift-range" class="cmp-range" type="range" min="0" max="160" step="1" data-drift="baseRadius">
+            <span class="cmp-val" data-drift-val="baseRadius"></span>
+          </div>
+          <div class="cmp-row"><label class="cmp-key" for="cmp-drift-height" title="How high above the ground the drift flies">Height</label>
+            <input id="cmp-drift-height" class="cmp-range" type="range" min="4" max="80" step="1" data-drift="baseHeight">
+            <span class="cmp-val" data-drift-val="baseHeight"></span>
+          </div>
+        </section>
         <section class="cmp-sec cmp-dof">
           <div class="cmp-row"><h3 class="cmp-key cmp-key--head">Depth of field <kbd>I</kbd></h3>
             <button type="button" class="cmp-switch" role="switch" aria-checked="false" data-act="dof" aria-label="Depth of field"><i></i></button>
@@ -177,6 +205,16 @@ export class CameraPanel {
         </div>
       </div>`
     document.body.appendChild(el)
+
+    const cta = (this.cta = document.createElement('button'))
+    cta.type = 'button'
+    cta.className = 'cam-cta'
+    cta.setAttribute('aria-controls', 'camera-panel')
+    cta.setAttribute('aria-expanded', 'false')
+    cta.title = 'Camera — lens, moves, depth of field and the plan (K)'
+    cta.innerHTML = `${CAMERA_GLYPH}<span class="cam-cta__text"><span class="cam-cta__label">Camera</span><span class="cam-cta__lens"></span></span><i class="cam-cta__dof" aria-hidden="true"></i>`
+    cta.addEventListener('click', () => this.toggle())
+    document.body.appendChild(cta)
 
     this.plan = el.querySelector('canvas')!
     this.vec = el.querySelector('.cmp-plan svg')!
@@ -212,6 +250,11 @@ export class CameraPanel {
       const m = Math.exp(DIST_LO + Number(this.dist.value) * (DIST_HI - DIST_LO))
       this.host.dof.set({ focus: 'manual', distance: Math.round(m * 10) / 10 })
     })
+    el.querySelectorAll<HTMLInputElement>('[data-drift]').forEach((r) => r.addEventListener('input', () => {
+      const k = r.dataset.drift as DriftKey
+      this.host.rig[k] = Number(r.value)
+      this.key = ''
+    }))
     addEventListener('resize', () => this.shift())
   }
 
@@ -226,6 +269,7 @@ export class CameraPanel {
     if (open) this.host.closeOther()
     const back = !open && this.el.contains(document.activeElement)
     this.el.classList.toggle('is-open', open)
+    this.cta.setAttribute('aria-expanded', String(open))
     this.el.inert = !open
     document.documentElement.classList.toggle('camera-docked', open)
     if (!open && this.host.rig.focusArmed) this.host.rig.armFocus(false)
@@ -315,6 +359,7 @@ export class CameraPanel {
 
   /** per frame from main.ts: controls when something changed; the live plan every frame while open */
   update(): void {
+    this.syncCta()
     if (!this.open) return
     const { rig, dof } = this.host
     const s = dof.settings, L = dof.last
@@ -323,7 +368,7 @@ export class CameraPanel {
     const savedName = (id: string | null | undefined): string => this.host.saved()?.list.find((v) => v.id === id)?.name ?? 'your view'
     const shotName = rig.view ? viewName(rig.view) : rig.saved ? savedName(rig.saved) : shot ? (shot.kind === 'view' ? viewName(shot.id) : shot.kind === 'saved' ? savedName(shot.id) : 'Your pick') : ''
     const how = rig.mode === 'walk' ? 'walking' : rig.mode === 'fly' ? 'flying' : rig.mode === 'director' ? 'director' : rig.offShot ? 'free look' : rig.travelling ? (rig.route.cut ? 'cut — the way was blocked' : 'gliding') : ''
-    const k = [shotName, how, rig.offShot, rig.lensMm, Math.round(rig.fov), rig.moves, rig.speed, rig.avoid, rig.breathOn, rig.focusArmed,
+    const k = [shotName, how, rig.mode, rig.orbitSpeed, rig.baseRadius, rig.baseHeight, rig.offShot, rig.lensMm, Math.round(rig.fov), rig.moves, rig.speed, rig.avoid, rig.breathOn, rig.focusArmed,
       s.on, s.fstop, s.focus, Math.round(s.distance), s.format, s.peaking, dof.hasPoint, Math.round(L.focus), Math.round(L.hyperfocal), L.reason, this.host.tier()].join('|')
     if (k !== this.key) {
       this.key = k
@@ -353,8 +398,27 @@ export class CameraPanel {
       if (document.activeElement !== this.dist) this.dist.value = String((Math.log(Math.max(1, s.distance)) - DIST_LO) / (DIST_HI - DIST_LO))
       this.el.querySelector('.cmp-dist-val')!.textContent = metres(s.distance)
       this.readout.textContent = this.zone()
+      const drift = this.el.querySelector<HTMLElement>('.cmp-drift')!
+      drift.hidden = rig.mode !== 'director'
+      drift.querySelectorAll<HTMLInputElement>('[data-drift]').forEach((r) => {
+        const k = r.dataset.drift as DriftKey
+        if (document.activeElement !== r) r.value = String(rig[k])
+        drift.querySelector(`[data-drift-val="${k}"]`)!.textContent = DRIFT_TEXT[k](rig[k])
+      })
     }
     this.drawPlan()
+  }
+
+  /** the Camera button's live readout: the lens in use, and a lit dot while depth of field is on */
+  private syncCta(): void {
+    const { rig, dof } = this.host
+    const mm = Math.round(rig.lensMm ?? fovLens(rig.fov))
+    const k = `${mm}|${dof.settings.on}|${rig.mode}`
+    if (k === this.ctaKey) return
+    this.ctaKey = k
+    this.cta.querySelector('.cam-cta__lens')!.textContent = `${mm} mm`
+    this.cta.classList.toggle('has-dof', dof.settings.on)
+    this.cta.setAttribute('aria-label', `Camera: ${mm} mm lens${dof.settings.on ? ', depth of field on' : ''}. Open the camera panel (K)`)
   }
 
   /** the depth of field as a photographer reads it: the focus, and the zone from near to far that is sharp */

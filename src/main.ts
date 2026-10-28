@@ -117,7 +117,6 @@ function boot(): void {
   // ── controls panel over the engine ──
   const host: ControlHost = {
     dayNight: engine.dayNight,
-    cameraController: engine.cam,
     get fogDensityMultiplier() { return engine.fogMul },
     set fogDensityMultiplier(v) { engine.fogMul = v },
     get exposure() { return engine.exposureMul },
