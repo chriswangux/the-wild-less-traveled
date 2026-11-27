@@ -61,12 +61,17 @@ export class Controls {
     this.toggleBtn.className = 'controls-toggle'
     this.toggleBtn.innerHTML = ICON_SLIDERS
     this.toggleBtn.title = 'Controls (P)'
+    this.toggleBtn.setAttribute('aria-label', 'Controls')
+    this.toggleBtn.setAttribute('aria-expanded', 'false')
+    this.toggleBtn.setAttribute('aria-controls', 'controls-panel')
     this.toggleBtn.addEventListener('click', () => this.toggle())
     document.body.appendChild(this.toggleBtn)
 
     // Panel
     this.panel = document.createElement('div')
     this.panel.className = 'controls-panel'
+    this.panel.id = 'controls-panel'
+    this.panel.inert = true
     this.panel.innerHTML = this.buildPanelHTML()
     document.body.appendChild(this.panel)
 
@@ -80,7 +85,7 @@ export class Controls {
     return `
       <div class="cp-header">
         <span class="cp-title">Controls</span>
-        <button class="cp-close" id="cp-close">${ICON_CLOSE}</button>
+        <button class="cp-close" id="cp-close" aria-label="Close Controls">${ICON_CLOSE}</button>
       </div>
 
       <div class="cp-section">
@@ -380,11 +385,14 @@ export class Controls {
   onToggle: ((open: boolean) => void) | null = null
 
   get opened(): boolean { return this.isOpen }
+  get element(): HTMLElement { return this.panel }
 
   toggle() {
     this.isOpen = !this.isOpen
     this.panel.classList.toggle('controls-panel--open', this.isOpen)
     this.toggleBtn.classList.toggle('controls-toggle--hidden', this.isOpen)
+    this.toggleBtn.setAttribute('aria-expanded', String(this.isOpen))
+    this.panel.inert = !this.isOpen
     this.onToggle?.(this.isOpen)
   }
 
@@ -396,57 +404,44 @@ export class Controls {
 
   private setupClockDrag() {
     const sm = this.config.sceneManager
-    const wrap = this.panel.querySelector('#cp-clock-wrap')!
+    const clock = this.clockSvg
+    let pointer: number | null = null
 
-    const getTimeFromEvent = (e: MouseEvent | TouchEvent) => {
-      const rect = this.clockSvg.getBoundingClientRect()
+    const getTimeFromEvent = (e: PointerEvent) => {
+      const rect = clock.getBoundingClientRect()
       const cx = rect.left + rect.width / 2
       const cy = rect.top + rect.height / 2
-      const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX
-      const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY
       // Angle from top (12 o'clock = 0h = midnight)
-      let angle = Math.atan2(clientX - cx, -(clientY - cy))
+      let angle = Math.atan2(e.clientX - cx, -(e.clientY - cy))
       if (angle < 0) angle += Math.PI * 2
       return angle / (Math.PI * 2)
     }
 
-    wrap.addEventListener('mousedown', (e) => {
+    clock.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || pointer !== null) return
+      pointer = e.pointerId
       this.clockDragging = true
-      const t = getTimeFromEvent(e as MouseEvent)
+      try { clock.setPointerCapture(e.pointerId) } catch { /* synthetic input */ }
+      const t = getTimeFromEvent(e)
       sm.dayNight.timeOfDay = t
       sm.dayNight.setOverrideTime(t)
     })
 
-    window.addEventListener('mousemove', (e) => {
-      if (!this.clockDragging) return
-      const t = getTimeFromEvent(e)
-      sm.dayNight.setOverrideTime(t)
+    clock.addEventListener('pointermove', (e) => {
+      if (e.pointerId === pointer) sm.dayNight.setOverrideTime(getTimeFromEvent(e))
     })
 
-    window.addEventListener('mouseup', () => {
+    const release = (): void => {
       if (!this.clockDragging) return
+      pointer = null
       this.clockDragging = false
       sm.dayNight.setOverrideTime(null)
-    })
-
-    wrap.addEventListener('touchstart', (e) => {
-      this.clockDragging = true
-      const t = getTimeFromEvent(e as TouchEvent)
-      sm.dayNight.timeOfDay = t
-      sm.dayNight.setOverrideTime(t)
-    }, { passive: true })
-
-    window.addEventListener('touchmove', (e) => {
-      if (!this.clockDragging) return
-      const t = getTimeFromEvent(e)
-      sm.dayNight.setOverrideTime(t)
-    }, { passive: true })
-
-    window.addEventListener('touchend', () => {
-      if (!this.clockDragging) return
-      this.clockDragging = false
-      sm.dayNight.setOverrideTime(null)
-    })
+    }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      clock.addEventListener(type, (e) => { if ((e as PointerEvent).pointerId === pointer) release() })
+    }
+    window.addEventListener('blur', release)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) release() })
   }
 
   private updateClock(t: number) {

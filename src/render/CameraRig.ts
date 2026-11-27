@@ -1844,7 +1844,20 @@ export class CameraRig {
 
   private wire(): void {
     const el = this.dom, sig = { signal: this.ac.signal }
+    const cancel = (): void => {
+      this.pointers.clear()
+      this.drag = null
+      this.pinch = null
+      clearTimeout(this.pressTimer)
+      this.onPress?.(null)
+      this.zeroFling()
+      this.look.gy = this.look.gp = 0
+      this.hand()
+    }
     el.style.touchAction = 'none'
+    window.addEventListener('blur', cancel, sig)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) cancel() }, sig)
+    el.addEventListener('lostpointercapture', (e) => { if (this.pointers.has(e.pointerId)) cancel() }, sig)
     window.addEventListener('pointermove', (e) => {
       this.pointer.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1)
     }, sig)
@@ -1854,6 +1867,9 @@ export class CameraRig {
       try { el.setPointerCapture(e.pointerId) } catch { /* synthetic */ }
       if (this.pointers.size === 2 && this.mode === 'free') {
         const [a, b] = [...this.pointers.values()]
+        clearTimeout(this.pressTimer)
+        this.onPress?.(null)
+        this.zeroFling()
         this.drag = null
         this.handTook()
         this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }
@@ -1899,8 +1915,25 @@ export class CameraRig {
       this.dragBy(dx, dy, d)
     }, sig)
     const up = (e: PointerEvent): void => {
+      if (e.type === 'pointercancel') { cancel(); return }
       this.pointers.delete(e.pointerId)
-      if (this.pinch) { if (this.pointers.size < 2) this.pinch = null; return }
+      if (this.pinch) {
+        if (this.pointers.size < 2) {
+          this.pinch = null
+          const remaining = [...this.pointers.entries()][0]
+          // Continue from the finger still on the glass, without turning its release into a pick.
+          this.drag = remaining ? {
+            id: remaining[0], x0: remaining[1].x, y0: remaining[1].y,
+            pan: this.panArmed, live: true, lastT: performance.now(),
+            vy: 0, vp: 0, vx: 0, vyy: 0, vz: 0, pick: false,
+          } : null
+          this.hand()
+        } else {
+          const [a, b] = [...this.pointers.values()]
+          this.pinch = { d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }
+        }
+        return
+      }
       const d = this.drag
       if (!d || d.id !== e.pointerId) return
       this.drag = null
@@ -1986,7 +2019,7 @@ export class CameraRig {
     if (!a || !b) return
     const dd = Math.hypot(a.x - b.x, a.y - b.y)
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
-    this.zoomGoal(Math.exp(-Math.log(dd / Math.max(pc.d0, 1)) * 1.8))
+    this.zoomGoal(Math.exp(-Math.log(Math.max(dd, 1) / Math.max(pc.d0, 1)) * 1.8))
     const fake = { id: -1, x0: 0, y0: 0, pan: true, live: true, lastT: performance.now(), vy: 0, vp: 0, vx: 0, vyy: 0, vz: 0, pick: false }
     this.dragBy(mx - pc.mx, my - pc.my, fake)
     pc.d0 = dd; pc.mx = mx; pc.my = my

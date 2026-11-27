@@ -153,6 +153,21 @@ html[data-view='2d'] .view-markers { display: none; }
   color: rgba(var(--ink), 0.72);
 }
 .poi.is-hover .poi-label { opacity: 1; translate: 0 -50%; pointer-events: auto; }
+.poi-label .poi-action { display: none; }
+.poi.is-preview .poi-label {
+  left: var(--poi-label-x, 24px); top: var(--poi-label-y, 0px); translate: 0 0;
+  width: max-content; max-width: min(260px, calc(100vw - 24px)); box-sizing: border-box;
+  padding: 12px; flex-direction: column; align-items: flex-start; gap: 4px; white-space: normal;
+  background: rgb(var(--paper)); opacity: 1; pointer-events: auto; cursor: pointer;
+}
+.poi.is-preview .poi-label b { font-size: 16px; }
+.poi.is-preview .poi-label span { color: var(--twlt-text); font-size: 11px; line-height: 1.5; }
+.poi.is-preview .poi-label .poi-action { display: block; margin-top: 4px; text-decoration: underline; text-underline-offset: 4px; }
+.poi.is-preview .poi-label kbd { display: none; }
+.poi.is-preview .poi-head i { outline: 1px solid rgb(var(--poi-ink)); outline-offset: 4px; }
+@media (hover: none), (pointer: coarse) {
+  .poi-head { width: 44px; height: 44px; margin: -22px 0 0 -22px; scale: 1; touch-action: manipulation; }
+}
 
 /* per look: the head takes the look's own mark */
 .view-markers[data-look='firewatch'] .poi-head i { border: 0; width: 11px; height: 11px; box-shadow: 0 0 0 2px rgba(var(--poi-shade), 0.6); }

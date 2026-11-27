@@ -44,6 +44,7 @@ export function viewerHTML() {
       <h2 class="viewer__title" id="viewer-title" tabindex="-1"></h2>
       <span class="viewer__rule" aria-hidden="true"></span>
       <p class="viewer__meta"><span class="viewer__medium"></span><span class="piece__dot" aria-hidden="true"></span><span class="viewer__dims"></span></p>
+      <p class="viewer__hint"></p>
       <div class="viewer__tools" role="toolbar" aria-label="View">
         <button class="vbtn" type="button" data-v="detail" aria-pressed="false"><span class="vbtn__i">${ICON.detail}</span><span class="vbtn__l">Detail</span><kbd>Z</kbd></button>
         <button class="vbtn vbtn--fine" type="button" data-v="loupe" aria-pressed="false"><span class="vbtn__i">${ICON.loupe}</span><span class="vbtn__l">Loupe</span><kbd>L</kbd></button>
@@ -97,6 +98,7 @@ export function initViewer(opts: {
   const side = el.querySelector<HTMLElement>('.viewer__side')!
   const titleEl = el.querySelector<HTMLElement>('.viewer__title')!
   const status = el.querySelector<HTMLElement>('.viewer__status')!
+  const hint = el.querySelector<HTMLElement>('.viewer__hint')!
   const fine = matchMedia('(hover: hover) and (pointer: fine)')
   const html = document.documentElement
   const boards = () => html.classList.contains('has-slabs')
@@ -138,14 +140,18 @@ export function initViewer(opts: {
   let from: Rect = { x: 0, y: 0, w: 1, h: 1 } // the hung rect, re-measured while animating
 
   const ar = () => (work ? (panelMode() ? work.panel.w / work.panel.h : work.image.w / work.image.h) : 1)
+  const landscape = matchMedia('(orientation: landscape) and (max-height: 520px)')
   function stageBox(): Rect {
-    const W = innerWidth, H = innerHeight
-    if (W >= 900) {
-      const sideW = Math.min(380, Math.max(300, W * 0.24))
-      return { x: 56, y: 64, w: W - sideW - 56 - 40, h: H - 128 }
+    const r = stage.getBoundingClientRect(), room = el.getBoundingClientRect()
+    // offset* excludes the caption's entrance transform.
+    const sideX = room.left + side.offsetLeft, sideY = room.top + side.offsetTop
+    if (landscape.matches) {
+      return { x: r.left + 16, y: r.top + 16, w: Math.max(1, sideX - r.left - 32), h: Math.max(1, r.height - 32) }
     }
-    const sideH = side.offsetHeight || 190
-    return { x: 16, y: 60, w: W - 32, h: H - 60 - sideH - 12 }
+    if (innerWidth >= 900) {
+      return { x: r.left + 56, y: r.top + 64, w: Math.max(1, sideX - r.left - 96), h: Math.max(1, r.height - 128) }
+    }
+    return { x: r.left + 16, y: r.top + 60, w: Math.max(1, r.width - 32), h: Math.max(1, sideY - r.top - 72) }
   }
   function fitRect(): Rect {
     const b = stageBox()
@@ -170,7 +176,8 @@ export function initViewer(opts: {
     // a zoomed photo may not leave a gap inside the stage on either axis
     const cx = (lo2: number, size: number, bx: number, bw: number) =>
       size <= bw ? bx + (bw - size) / 2 : clamp(lo2, bx + bw - size, bx)
-    const W = innerWidth >= 900 ? { x: 0, w: b.x + b.w + 40 } : { x: 0, w: innerWidth }
+    const W = landscape.matches ? { x: 0, w: b.x + b.w + 16 }
+      : innerWidth >= 900 ? { x: 0, w: b.x + b.w + 40 } : { x: 0, w: innerWidth }
     target.x = cx(target.x, target.w, W.x, W.w)
     target.y = cx(target.y, target.h, 0, innerHeight)
   }
@@ -223,6 +230,9 @@ export function initViewer(opts: {
     el.classList.toggle('is-zoomed', zoomed)
     if (loupeOn) delete photo.dataset.cursor
     else photo.dataset.cursor = zoomed ? 'Fit' : 'Zoom'
+    const text = zoomed ? 'Drag to pan. Double-tap to fit.'
+      : panelMode() ? 'Drag to turn. Pinch to zoom.' : 'Pinch or double-tap to zoom.'
+    if (hint.textContent !== text) hint.textContent = text
   }
 
   function load(w: Work) {
@@ -306,6 +316,7 @@ export function initViewer(opts: {
     setDetail(false, true)
     Object.assign(target, fitRect())
     Object.assign(shown, target)
+    sync()
     measureFrom()
     flyDir = Math.sign(target.x + target.w / 2 - (from.x + from.w / 2)) || 1
     slabMix = opts.slabReady?.(slug) && panelMode() ? 1 : 0
@@ -333,6 +344,7 @@ export function initViewer(opts: {
     if (!o.fromPop && location.hash) history.replaceState(null, '', location.pathname + location.search)
     pushed = false
     isOpen = false
+    resetGesture()
     setLoupe(false)
     loupeEl.classList.remove('is-on')
     el.classList.remove('is-open')
@@ -369,6 +381,7 @@ export function initViewer(opts: {
     setDetail(false, true)
     Object.assign(target, fitRect())
     Object.assign(shown, target)
+    sync()
     swapDir = dir
     swap.jump(0)
     swap.set(1, d * 1.2, ease('settle'))
@@ -404,6 +417,7 @@ export function initViewer(opts: {
     setDetail(false, true)
     Object.assign(target, fitRect())
     Object.assign(shown, target)
+    sync()
     swapDir = 0
     swap.jump(0)
     swap.set(1, d * 1.2, ease('settle'))
@@ -487,24 +501,37 @@ export function initViewer(opts: {
 
   // pointer: click to zoom, drag to pan, pinch, double-tap, swipe to navigate
   const pts = new Map<number, { x: number; y: number }>()
-  let drag: { x: number; y: number; tx: number; ty: number; moved: number; t: number; touch: boolean; turning: boolean } | null = null
+  let drag: { x: number; y: number; tx: number; ty: number; moved: number; t: number; touch: boolean; turning: boolean; fromPinch?: boolean } | null = null
   // at fit, on a board drawn in 3D, a drag turns it in the hand to show its edge and thickness
   const canTurn = () => !!work && panelMode() && zoomLevel() <= 1.02 && !loupeOn && slabMix > 0.5
   let pinch: { d: number; w: number; cx: number; cy: number } | null = null
   let lastTap = 0
   let swipeX = 0
   let dragEndedAt = -1e9
+  function resetGesture(): void {
+    pts.clear()
+    drag = null
+    pinch = null
+    swipeX = lastTap = 0
+    turn.yaw = turn.pitch = 0
+    el.classList.remove('is-turning')
+    dragEndedAt = performance.now()
+  }
   stage.addEventListener('pointerdown', (e) => {
     if (!isOpen || e.button > 0) return
     const onPhoto = (e.target as HTMLElement).closest('.viewer__photo')
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    stage.setPointerCapture(e.pointerId)
+    try { stage.setPointerCapture(e.pointerId) } catch { /* synthetic input */ }
     if (pts.size === 2) {
       const [a, b] = [...pts.values()]
-      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), w: target.w, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }
+      pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), w: target.w, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }
       drag = null
+      turn.yaw = turn.pitch = 0
+      el.classList.remove('is-turning')
+      lastTap = swipeX = 0
       return
     }
+    if (pts.size > 2) return
     drag = { x: e.clientX, y: e.clientY, tx: target.x, ty: target.y, moved: 0, t: performance.now(), touch: e.pointerType !== 'mouse', turning: false }
     if (!onPhoto) drag.moved = -1 // backdrop press: a click there closes
   })
@@ -542,9 +569,21 @@ export function initViewer(opts: {
     if (loupeOn && e.pointerType === 'mouse') moveLoupe(e.clientX, e.clientY)
   })
   const end = (e: PointerEvent) => {
+    if (e.type === 'pointercancel') { resetGesture(); return }
     pts.delete(e.pointerId)
     if (pinch) {
-      if (pts.size < 2) pinch = null
+      dragEndedAt = performance.now()
+      if (pts.size < 2) {
+        pinch = null
+        const remaining = [...pts.values()][0]
+        drag = remaining ? {
+          x: remaining.x, y: remaining.y, tx: target.x, ty: target.y,
+          moved: 7, t: performance.now(), touch: true, turning: false, fromPinch: true,
+        } : null
+      } else {
+        const [a, b] = [...pts.values()]
+        pinch = { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), w: target.w, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }
+      }
       return
     }
     const d = drag
@@ -556,12 +595,12 @@ export function initViewer(opts: {
       // let go: the board swings back to face you; a quick flick still moves to the next piece
       turn.yaw = turn.pitch = 0
       el.classList.remove('is-turning')
-      const flick = d.touch && Math.abs(swipeX) > 90 && now - d.t < 350
+      const flick = d.touch && !d.fromPinch && Math.abs(swipeX) > 90 && now - d.t < 350
       swipeX = 0
       if (flick) step(e.clientX - d.x < 0 ? 1 : -1)
       return
     }
-    if (d.touch && zoomLevel() <= 1.02 && Math.abs(swipeX) > 60 && now - d.t < 600) {
+    if (d.touch && !d.fromPinch && zoomLevel() <= 1.02 && Math.abs(swipeX) > 60 && now - d.t < 600) {
       step(swipeX < 0 ? 1 : -1)
       swipeX = 0
       return
@@ -581,6 +620,9 @@ export function initViewer(opts: {
   }
   stage.addEventListener('pointerup', end)
   stage.addEventListener('pointercancel', end)
+  stage.addEventListener('lostpointercapture', (e) => { if (pts.has(e.pointerId)) resetGesture() })
+  addEventListener('blur', resetGesture)
+  document.addEventListener('visibilitychange', () => { if (document.hidden) resetGesture() })
   stage.addEventListener('wheel', (e) => {
     if (!isOpen) return
     e.preventDefault()
@@ -601,12 +643,17 @@ export function initViewer(opts: {
     pen.hide(false)
   })
 
-  addEventListener('resize', () => {
+  const reframe = (): void => {
     if (!isOpen) return
+    resetGesture()
     if (detailOn) setDetail(true)
-    else if (zoomLevel() <= 1.02) Object.assign(target, fitRect())
+    // The old fitted width divided by the NEW fit is not the visitor's zoom.
+    else if (!el.classList.contains('is-zoomed')) Object.assign(target, fitRect())
     clampTarget()
-  })
+    sync()
+  }
+  addEventListener('resize', reframe)
+  new ResizeObserver(reframe).observe(side)
 
   // ---- frame ----
   let flightNow: Flight = { slug: null, rect: { x: 0, y: 0, w: 0, h: 0 }, p: 0, open: false, alpha: 0, board: false, yaw: 0, pitch: 0, dir: 1, ghost: null }

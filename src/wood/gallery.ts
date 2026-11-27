@@ -45,6 +45,7 @@ export function pieceHTML(w: Work, i: number) {
       <h3 class="piece__title">${esc(w.title)}</h3>
       <span class="piece__rule" aria-hidden="true"></span>
       <p class="piece__meta"><span>${esc(w.medium)}</span><span class="piece__dot" aria-hidden="true"></span><span>${esc(w.dimensions)}</span></p>
+      <a class="piece__view" href="#${w.slug}" aria-label="View ${esc(w.title)}">View piece<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
     </div>
   </li>`
 }

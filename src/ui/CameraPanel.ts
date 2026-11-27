@@ -25,6 +25,7 @@ import { sunDirection } from '../render/sky'
 import { VIEWS, type ViewId } from '../render/views'
 import type { World } from '../render/World'
 import type { SavedViews } from './SavedViews'
+import { MOBILE_QUERY } from './MobileControls'
 import './camera-panel.css'
 
 export interface CameraPanelHost {
@@ -138,6 +139,11 @@ export class CameraPanel {
           <svg viewBox="0 0 ${PLAN} ${PLAN}" role="group" aria-label="Plan of the valley, north up, with the views"></svg>
         </div>
         <div class="cmp-status"><span class="cmp-shot"></span><button type="button" class="cmp-back" data-act="back" hidden>${BACK}<span></span></button></div>
+        <section class="cmp-view-chooser">
+          <h3 class="cmp-label">Choose a viewpoint</h3>
+          <div class="cmp-views" role="group" aria-label="Scenic views">${VIEWS.map((v, i) =>
+            `<button type="button" data-pin="v:${v.id}" aria-pressed="false"><span class="cmp-view-num">${i + 1}</span><span>${esc(v.label)}</span></button>`).join('')}</div>
+        </section>
         <section class="cmp-sec">
           <h3 class="cmp-label">Lens <span>full-frame equivalent</span></h3>
           <div class="cmp-seg cmp-lens" role="group" aria-label="Lens">${LENSES.map((mm) => `<button type="button" data-lens="${mm ?? 'native'}" aria-pressed="false" title="${mm === null ? 'The view’s own lens' : `${mm} mm`}">${mm === null ? 'Native' : mm}</button>`).join('')}</div>
@@ -154,6 +160,7 @@ export class CameraPanel {
           <div class="cmp-row"><span class="cmp-key">Obstacles</span>
             <div class="cmp-seg cmp-mini" role="group" aria-label="Obstacles">${AVOID.map((a) => `<button type="button" data-avoid="${a.id}" aria-pressed="false" title="${esc(a.tip)} (O)">${a.label}</button>`).join('')}</div>
           </div>
+          <p class="cmp-note cmp-touch-note cmp-avoid-note"></p>
           <div class="cmp-row"><span class="cmp-key" title="A slow hand-held drift on a resting shot">Operator breath</span>
             <button type="button" class="cmp-switch" role="switch" aria-checked="false" data-act="breath" aria-label="Operator breath"><i></i></button>
           </div>
@@ -184,7 +191,7 @@ export class CameraPanel {
             <div class="cmp-row"><span class="cmp-key">Focus</span>
               <div class="cmp-seg cmp-mini" role="group" aria-label="Focus">${DOF_FOCUS.map((m) => `<button type="button" data-focus="${m}" aria-pressed="false" title="${esc(FOCUS_TIP[m])}">${FOCUS_LABEL[m]}</button>`).join('')}</div>
             </div>
-            <button type="button" class="cmp-wide cmp-pick" data-act="pick" aria-pressed="false">${TARGET}<span>Click the picture to focus</span><kbd>⇧I</kbd></button>
+            <button type="button" class="cmp-wide cmp-pick" data-act="pick" aria-pressed="false">${TARGET}<span>Pick a focus point</span><kbd>⇧I</kbd></button>
             <div class="cmp-row cmp-dist-row"><label class="cmp-key" for="cmp-dist">Distance</label>
               <input id="cmp-dist" class="cmp-range" type="range" min="0" max="1" step="0.001">
               <span class="cmp-val cmp-dist-val"></span>
@@ -198,7 +205,8 @@ export class CameraPanel {
             <p class="cmp-note cmp-readout" aria-live="polite"></p>
           </div>
         </section>
-        <p class="cmp-foot">Drag the picture to look around · right- or ⇧-drag to pan · scroll to dolly. R glides back to the shot.</p>
+        <p class="cmp-foot cmp-mouse-note">Drag the picture to look around · right- or ⇧-drag to pan · scroll to dolly. R glides back to the shot.</p>
+        <p class="cmp-foot cmp-touch-note">Drag to look around. Pinch to zoom. Choose Pan or Save in Explore for more ways to move and keep a view.</p>
         <div class="cmp-actions">
           <button type="button" class="cmp-text" data-act="defaults" title="Native lens, Glide at 1×, Soft obstacles, breath on, depth of field off">Camera defaults</button>
           <button type="button" class="cmp-text" data-act="home" title="Glide home to the opening shot (⇧R)">Home <kbd>⇧R</kbd></button>
@@ -259,9 +267,11 @@ export class CameraPanel {
       this.key = ''
     }))
     addEventListener('resize', () => this.shift())
+    addEventListener('twlt:mobile-layout', () => this.shift())
   }
 
   get isOpen(): boolean { return this.open }
+  onToggle: ((open: boolean) => void) | null = null
 
   /** CSS px the open card covers on the right of a desktop window (0 when shut or on a phone) */
   rightInset(): number { return this.open && !this.phone() ? CARD_W + CARD_INSET : 0 }
@@ -278,6 +288,7 @@ export class CameraPanel {
     if (!open && this.host.rig.focusArmed) this.host.rig.armFocus(false)
     if (back) document.querySelector<HTMLElement>('.camera-rail [data-act="panel"]')?.focus()
     this.shift()
+    this.onToggle?.(open)
     this.key = ''
     if (open) this.update()
     return open
@@ -299,8 +310,10 @@ export class CameraPanel {
   pickFocus(on = !this.host.rig.focusArmed): boolean {
     const { rig, dof } = this.host
     if (on && !dof.settings.on) dof.set({ on: true })
+    // Closing a compact panel normally cancels a pick; close it before arming this one.
+    if (on && this.phone()) this.toggle(false)
     rig.armFocus(on)
-    if (on) this.host.say('Click the picture to focus')
+    if (on) this.host.say(matchMedia('(hover: none), (pointer: coarse)').matches ? 'Tap the picture to focus' : 'Click the picture to focus')
     return on
   }
 
@@ -315,7 +328,7 @@ export class CameraPanel {
     this.host.say(`Focused at ${metres(d)}`)
   }
 
-  private phone(): boolean { return innerWidth <= 720 }
+  private phone(): boolean { return matchMedia(MOBILE_QUERY).matches }
 
   private shift(): void {
     this.host.rig.setPictureShift(this.rightInset(), innerWidth)
@@ -358,6 +371,7 @@ export class CameraPanel {
     const { rig } = this.host
     if (id.startsWith('v:')) rig.goToView(id.slice(2) as ViewId)
     else this.host.saved()?.go(id.slice(2))
+    if (this.phone()) this.toggle(false)
   }
 
   /** per frame from main.ts: controls when something changed; the live plan every frame while open */
@@ -384,6 +398,7 @@ export class CameraPanel {
       press('[data-lens]', (b) => (b.dataset.lens === 'native' ? rig.lensMm === null : Number(b.dataset.lens) === rig.lensMm))
       press('[data-moves]', (b) => b.dataset.moves === rig.moves)
       press('[data-avoid]', (b) => b.dataset.avoid === rig.avoid)
+      this.el.querySelector('.cmp-avoid-note')!.textContent = AVOID.find((a) => a.id === rig.avoid)!.tip
       press('[data-fstop]', (b) => Math.abs(Number(b.dataset.fstop) - s.fstop) < 0.05)
       press('[data-focus]', (b) => b.dataset.focus === s.focus)
       press('[data-format]', (b) => b.dataset.format === s.format)
@@ -561,6 +576,7 @@ export class CameraPanel {
     const key = `${saved?.version}|${active}|${this.span.cx}|${this.span.side}`
     if (key === this.pinsKey) return
     this.pinsKey = key
+    this.el.querySelectorAll<HTMLElement>('.cmp-views [data-pin]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pin === active)))
     const ang = (ex: number, ez: number, tx: number, tz: number): number => (Math.atan2(tx - ex, -(tz - ez)) * 180) / Math.PI
     const pin = (id: string, x: number, z: number, a: number, mark: string, label: string, shape: 'circle' | 'diamond'): string => {
       const [px, py] = this.toPlan(x, z)

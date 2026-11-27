@@ -77,8 +77,10 @@ export class Picker {
         <span class="look-tile__num">${i + 1}</span>
         <span class="look-tile__name">${look.name}</span>`
       b.addEventListener('click', () => this.pick(look.id))
-      b.addEventListener('mouseenter', () => this.showCaption(look.id))
-      b.addEventListener('mouseleave', () => this.showCaption(this.current))
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.showCaption(look.id) })
+      b.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.showCaption(this.current) })
+      b.addEventListener('focus', () => { if (b.matches(':focus-visible')) this.showCaption(look.id) })
+      b.addEventListener('blur', () => this.showCaption(this.current))
       tiles.appendChild(b)
       this.tiles.set(look.id, b)
     })

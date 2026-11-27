@@ -18,6 +18,7 @@ import { WATER_DEFS, type WaterParams } from './render/water/params'
 import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
 import { CameraPanel } from './ui/CameraPanel'
+import { MobileControls, type MobilePanel } from './ui/MobileControls'
 import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
@@ -66,6 +67,7 @@ function boot(): void {
 
   // ── 2D / 3D ──
   let activeView: '2d' | '3d' = '3d'
+  let mobile: MobileControls | null = null
   let raf2d = 0
   let last2d = performance.now()
   const loop2d = (): void => {
@@ -87,6 +89,7 @@ function boot(): void {
     document.querySelectorAll<HTMLElement>('.view-toggle__btn').forEach((b) =>
       b.classList.toggle('view-toggle__btn--active', b.dataset.view === view))
     document.documentElement.dataset.view = view
+    mobile?.viewChanged()
     if (view === '2d') { engine.stop(); last2d = performance.now(); loop2d() }
     else { cancelAnimationFrame(raf2d); if (engine.info().ready) engine.start() }
   }
@@ -115,6 +118,7 @@ function boot(): void {
   calmTitle()
   addEventListener('resize', calmTitle)
   addEventListener('twlt:settled', calmTitle)
+  addEventListener('twlt:mobile-layout', calmTitle)
   addEventListener('twlt:wordmark', () => requestAnimationFrame(calmTitle))
   document.fonts?.ready.then(calmTitle)
 
@@ -197,7 +201,8 @@ function boot(): void {
     say: (m) => rail.say(m),
     tier: () => engine.tierKey,
   })
-  controls.onToggle = (open) => { if (open) cameraPanel.close() }
+  controls.onToggle = (open) => { if (open) cameraPanel.close(); mobile?.reflect('settings', open) }
+  cameraPanel.onToggle = (open) => mobile?.reflect('camera', open)
   const rail = new CameraRail({
     rig: engine.cam,
     lod: engine.lod,
@@ -212,6 +217,15 @@ function boot(): void {
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
   saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, canoe: () => engine.world?.canoe.site?.center ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
+  mobile = new MobileControls({
+    rig: engine.cam,
+    explore: rail.el,
+    looks: picker.el,
+    camera: cameraPanel,
+    settings: controls,
+    moon: moon.el,
+    footer: document.querySelector<HTMLElement>('.site-footer')!,
+  })
   // ⌥1–⌥9 fly to the nine views, in the order of the Camera panel's numbered pins (no tab bar: the
   // picture keeps the top edge; the panel's map and C / ⇧C reach the same views)
   addEventListener('keydown', (e) => {
@@ -244,6 +258,7 @@ function boot(): void {
     markers.update()
     savedViews.update()
     cameraPanel.update()
+    mobile?.update()
     navHints.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
   }
@@ -263,6 +278,7 @@ function boot(): void {
 
   // ── agent / QA surface ──
   w.__twlt = {
+    mobile: { state: () => mobile!.state(), open: (panel: MobilePanel | null) => mobile!.set(panel) },
     looks: () => LOOKS.map((l, i) => ({ id: l.id, name: l.name, key: i + 1, cost: l.cost, blurb: l.blurb })),
     look: () => engine.look.id,
     /** the drawn wordmark (src/brand/): its id, the choices with their review verdicts, switch, replay */
@@ -391,6 +407,7 @@ function boot(): void {
       zoom: () => (engine.cam.mode === 'director' ? null : engine.cam.zoomPercent()),
       markers: () => markers.state(),
       setMarkers: (on: boolean) => markers.set(!!on),
+      previewMarker: (id: string | null) => markers.preview(id),
       shortcuts: (open?: boolean) => { if (open === undefined || open !== sheet.isOpen) sheet.toggle(); return sheet.isOpen },
       /** move forward (+) or back (−) along the line of sight, in metres — how a hand walks into the forest */
       dollyBy: (m: number) => { if (engine.cam.mode === 'director') engine.cam.setMode('free'); engine.cam.dollyBy(m) },

@@ -290,6 +290,15 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 - **Rail**: left edge (the look Picker owns the right), 40 px collapsed, 176 px with labels on hover or
   focus. It no longer lists the views (the Camera panel's map and `⌥1`–`⌥9` do; the header shot bar was retired 2026-10-29); its Camera button (`K`) docks the Camera panel. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
   The status pill ("Generating · Draft") sits top centre.
+- **Mobile** (`MobileControls.ts`, `mobile.css`): at <=720px, or <=1100px with a coarse pointer,
+  Explore / Looks / Camera / Controls share one safe-area-aware bottom dock and one scrollable panel.
+  Moon lives in Controls; desktop keeps its existing layout. Pinch can continue as a one-finger drag,
+  and hiding the movement pad releases held movement. `__twlt.mobile.state()` returns `{compact, panel, hint}`;
+  `.open('explore'|'looks'|'camera'|'settings'|null)` uses the same panel state as touch.
+  Touch never needs hover: markers reveal their name and a "Tap again to visit" action before moving
+  (`__twlt.camera.previewMarker(id|null)`, current preview in `.markers().preview`). The Camera panel
+  also lists numbered, named viewpoints. Save, Pan and focus picking keep a visible instruction and
+  Cancel action above the dock; focusing closes the compact panel before arming the scene tap.
 - **Detail (LOD)** (`Lod.ts`): prefs `auto` · `high` · `medium` · `low`; levels High/Medium/Low/Draft
   (Auto follows the tier/Governor). On boot and on Regenerate the ladder runs Draft (coarse CDLOD,
   impostor-only forest) → … → target, every rung crossfaded. `L`/`Shift+L` cycles, `?lod=`, persisted in
@@ -473,6 +482,7 @@ distance, format, peaking}), focusAt(x, y, z), pickFocus(on?), panel(open?), pan
 | `node tools/closeups.mjs` | terrain / trees / water / sky close-ups per look → `_design-reviews/closeups/` |
 | `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
 | `node tools/water-shots.mjs --out <dir>` | 12 lake poses (+ `--seq N` motion frames, `--uncapped --noshots` perf) with composite/mirror GPU ms |
+| `node tools/mobile-check.mjs` | Small phones, landscape and touch tablets; panel exclusivity, hover-free previews and actions, real touch gestures, contrast, gallery rotation, reduced motion and desktop. `BASE=` supports production preview; `--only landing,touch,affordances,gallery,desktop` selects groups. Output: `.scratch/mobile-check/`. |
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
 `2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`,
@@ -639,7 +649,11 @@ mark rather than a font. The review is `_design-reviews/2026-10-29-wood-3d-logo.
 
 - **Panel pipeline:** `node tools/wood-images.mjs` runs `tools/wood-panels.py` (Python + Pillow + numpy). That script rectifies each quad, masks the live edge into alpha, and derives the height map from the burn lines (dark, thin strokes are deep). It writes `public/wood/images/panel/<slug>-{albedo,height}-{512,1024}.webp` and the outline polygon (in uv) to the manifest. The originals are never touched. Only the five published pieces have a panel; a piece without one keeps the flat CSS hang.
 - **Fallbacks:** with no WebGL, a failed three.js import, or `slabs: 'off'`, it falls back to the 2026-10-28 CSS hang (`html.has-slabs` is never set). Under reduced motion there is no tilt, swing or parallax, the viewer opens with a crossfade, and the logo is drawn already burned. In the viewer, P switches between the rectified board and the full studio photograph (`viewMode`).
-- **Touch:** drag turns the board in the viewer. Device tilt is an opt-in button that asks for permission on iOS.
+- **Touch:** each placard has a visible View piece link, theme/layout icons carry text labels, and
+  the viewer explains turn, zoom and pan gestures without the desktop cursor. Drag turns the board
+  in the viewer. Device tilt is an opt-in button that asks for permission on iOS.
+- **Mobile viewer:** short landscape places the caption beside the board. Fit follows the measured safe
+  stage and caption on resize; intentional zoom remains zoomed. A remaining pinch finger continues to pan.
 - **Favicon:** `node tools/wood-logo.mjs` writes `public/wood/favicon.svg` (the peak-W monogram, light and dark via `prefers-color-scheme`) and `.scratch/wood-3d/logos.json` for reviews. Re-run it after changing `logo.ts` or `src/brand/`.
 - **Wall grain:** the `grain` param (default 0.5; 1 = the original contrast) scales the wall's band contrast. Light and dark are tuned separately in `atmosphere.ts`.
 - ⌘⇧D gained **Boards (3D)** (real boards on/off, tilt, swing, tilt spring and damping, burn relief, raking light, sheen, thickness, lens, lift depth, pixel-ratio cap) and **Logo** (mark). **Grain** is under Light & atmosphere.

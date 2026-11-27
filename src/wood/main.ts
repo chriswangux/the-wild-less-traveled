@@ -49,13 +49,13 @@ function render(app: HTMLElement) {
     <div class="nav__right">
       <a class="nav__link" href="/">${COPY.home}</a>
       <div class="seg" role="group" aria-label="Layout">
-        <button type="button" data-layout-set="staggered" aria-label="Staggered layout" title="Staggered">${ICON.staggered}</button>
-        <button type="button" data-layout-set="grid" aria-label="Grid layout" title="Grid">${ICON.grid}</button>
+        <button type="button" data-layout-set="staggered" aria-label="Staggered layout" title="Staggered">${ICON.staggered}<span class="seg__label">Staggered</span></button>
+        <button type="button" data-layout-set="grid" aria-label="Grid layout" title="Grid">${ICON.grid}<span class="seg__label">Grid</span></button>
       </div>
       <div class="seg" role="group" aria-label="Theme">
-        <button type="button" data-theme-set="light" aria-label="Light theme" title="Light">${ICON.light}</button>
-        <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark">${ICON.dark}</button>
-        <button type="button" data-theme-set="system" aria-label="System theme" title="System">${ICON.system}</button>
+        <button type="button" data-theme-set="light" aria-label="Light theme" title="Light">${ICON.light}<span class="seg__label">Light</span></button>
+        <button type="button" data-theme-set="dark" aria-label="Dark theme" title="Dark">${ICON.dark}<span class="seg__label">Dark</span></button>
+        <button type="button" data-theme-set="system" aria-label="System theme" title="System">${ICON.system}<span class="seg__label">System</span></button>
       </div>
     </div>
   </header>
@@ -184,7 +184,7 @@ function main() {
   })
   // open from the wall, with the flight
   app.addEventListener('click', (e) => {
-    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.piece__frame')
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('.piece__frame, .piece__view')
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return
     e.preventDefault()
     viewer.open(a.closest<HTMLElement>('.piece')!.dataset.piece!)

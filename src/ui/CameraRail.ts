@@ -407,13 +407,15 @@ export class CameraRail {
     const z = rig.mode !== 'director' ? `${rig.zoomPercent()}%` : '—'
     if (z !== this.zoomShown) { this.zoomShown = z; this.zoomOut.textContent = z }
     this.pad.progress(rig.launchProgress())
+    const html = document.documentElement
+    const panelOpen = html.classList.contains('is-mobile') && html.dataset.mobilePanel !== 'none'
+    this.pad.show(isNavMode(rig.mode) && this.touch.matches && !panelOpen && html.dataset.view !== '2d', rig.mode === 'fly')
     if (k === this.key) return
     const modeChanged = this.key.split('|')[0] !== rig.mode || this.key.split('|')[1] !== String(rig.view)
     if (this.key.split('|')[0] !== rig.mode) this.steer(false)
     this.key = k
     const nav = isNavMode(rig.mode)
     this.el.classList.toggle('is-nav', nav)
-    this.pad.show(nav && this.touch.matches, rig.mode === 'fly')
     this.trailBtn.setAttribute('aria-pressed', String(!!rig.following))
     this.trailBtn.querySelector('.cam-label')!.innerHTML = rig.following ? `Following<b>${rig.following}</b>` : 'Follow trail'
     for (const b of this.toolBtns) b.setAttribute('aria-checked', String((rig.mode === 'free' && b.dataset.tool === rig.tool) || (nav && b.dataset.tool === 'look')))
@@ -548,7 +550,9 @@ export class CameraRail {
     this.card.innerHTML =
       `<header class="cam-yours-head"><span>Your views</span><span class="cam-yours-n">${sv.list.length} of 12</span></header>` +
       (rows ? `<ul class="cam-yours-list">${rows}</ul>` :
-        `<p class="cam-yours-empty">Press <kbd>B</kbd> and click a point in the valley — or <kbd>⌥</kbd>-click anywhere — to keep a view of it.</p>`) +
+        `<p class="cam-yours-empty">${matchMedia('(hover: hover) and (pointer: fine)').matches
+          ? 'Press <kbd>B</kbd> and click a point in the valley — or <kbd>⌥</kbd>-click anywhere — to keep a view of it.'
+          : 'Choose Save in Explore, then press and hold a spot in the valley — or save the current view below.'}</p>`) +
       `<footer class="cam-yours-foot">` +
       `<button type="button" class="cam-yours-act" data-act="save-here">${ICON.save}<span>Save this view</span></button>` +
       `<button type="button" class="cam-yours-act" data-act="copy-link">${ICON.link}<span>Copy link</span></button>` +

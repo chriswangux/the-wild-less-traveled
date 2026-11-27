@@ -2,6 +2,7 @@
  * Viewpoints of interest: the nine views as small beacons standing in the valley itself, at the
  * spot each view puts the eye. A thin stem drops from the beacon toward the ground beneath it; the
  * label shows on hover; a click flies there (the same eased arc as the rail and ⌥1–9).
+ * Touch previews the name first; a second tap visits, and a tap elsewhere dismisses it.
  *
  * They are DOM, projected every frame from the 3D anchor, so they stay crisp in every look and
  * shader. Occlusion is a march along camera → beacon against the terrain; opacity follows its target
@@ -55,34 +56,60 @@ export class ViewMarkers {
   private on = initialMarkers()
   private anchoredFor: unknown = undefined
   private hover: string | null = null
+  private peek: string | null = null
   private frame = 0
   private last = performance.now()
   private lookId = ''
   private readonly v = new THREE.Vector3()
   private readonly reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly fine = window.matchMedia('(hover: hover) and (pointer: fine)')
   onToggle: ((on: boolean) => void) | null = null
 
   constructor(private readonly host: MarkerHost) {
     const el = (this.el = document.createElement('div'))
     el.className = 'view-markers'
-    el.setAttribute('aria-hidden', 'true')
+    el.setAttribute('role', 'group')
+    el.setAttribute('aria-label', 'Viewpoints')
     this.pins = VIEWS.map((v, i) => this.pin(v.id, false, v.label, v.hint, `⌥${i + 1}`, () => this.host.rig.goToView(v.id as ViewId)))
     document.body.appendChild(el)
+    document.addEventListener('pointerdown', (e) => {
+      if (!(e.target as Element).closest('.poi')) this.preview(null)
+    })
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.peek) { this.preview(null); e.preventDefault() }
+    })
+    addEventListener('blur', () => this.preview(null))
   }
 
   private pin(id: string, mine: boolean, label: string, hint: string, kbd: string, go: () => void): Pin {
     const b = document.createElement('button')
     b.type = 'button'
-    b.className = mine ? 'poi poi--mine' : 'poi'
+    b.className = mine ? 'poi poi--mine is-hidden' : 'poi is-hidden'
     b.tabIndex = -1 // the keyboard path is ⌥1–9 and the rail; beacons are for the pointer
     b.dataset[mine ? 'saved' : 'view'] = id
+    b.setAttribute('aria-label', label)
+    b.setAttribute('aria-expanded', 'false')
     const esc = (t: string): string => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
     b.innerHTML =
       `<span class="poi-stem"></span><span class="poi-head"><i></i></span>` +
-      `<span class="poi-label"><b>${esc(label)}</b><span>${esc(hint)}</span>${kbd ? `<kbd>${kbd}</kbd>` : ''}</span>`
-    b.addEventListener('pointerenter', () => { this.hover = id; b.classList.add('is-hover') })
-    b.addEventListener('pointerleave', () => { if (this.hover === id) this.hover = null; b.classList.remove('is-hover') })
-    b.addEventListener('click', () => { go(); b.classList.remove('is-hover'); this.hover = null })
+      `<span class="poi-label"><b>${esc(label)}</b><span>${esc(hint)}</span>${kbd ? `<kbd>${kbd}</kbd>` : ''}<span class="poi-action">Tap again to visit</span></span>`
+    let pointerType = ''
+    b.addEventListener('pointerdown', (e) => { pointerType = e.pointerType })
+    b.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse') return
+      this.hover = id; b.classList.add('is-hover')
+    })
+    b.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return
+      if (this.hover === id) this.hover = null
+      b.classList.remove('is-hover')
+    })
+    b.addEventListener('click', (e) => {
+      const touch = e.detail > 0 && (pointerType ? pointerType !== 'mouse' : !this.fine.matches)
+      if (touch && this.peek !== id) { this.preview(id); return }
+      this.preview(null)
+      go(); b.classList.remove('is-hover'); this.hover = null
+    })
     this.el.appendChild(b)
     return { id, mine, el: b, head: new THREE.Vector3(), foot: new THREE.Vector3(), alpha: 0, hidden: true, occluded: false }
   }
@@ -92,6 +119,7 @@ export class ViewMarkers {
     const s = this.host.saved
     if (!s || s.version === this.savedVersion) return
     this.savedVersion = s.version
+    if (this.pins.some((p) => p.mine && p.id === this.peek)) this.preview(null)
     for (const p of this.pins.filter((q) => q.mine)) p.el.remove()
     this.pins = this.pins.filter((q) => !q.mine)
     for (const v of s.list) {
@@ -108,16 +136,33 @@ export class ViewMarkers {
   set(on: boolean): void {
     if (on === this.on) return
     this.on = on
+    if (!on) this.preview(null)
     try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* private mode */ }
     this.onToggle?.(on)
   }
 
   toggle(): void { this.set(!this.on) }
 
+  preview(id: string | null): string | null {
+    if (id !== null) {
+      const pin = this.pins.find((p) => p.id === id)
+      if (!pin) throw new Error(`Unknown viewpoint: ${id}; valid: ${this.pins.map((p) => p.id).join(', ')}`)
+      if (!this.on || pin.hidden || this.el.classList.contains('is-off')) id = null
+    }
+    if (this.peek === id) return id
+    this.peek = id
+    for (const p of this.pins) {
+      p.el.classList.toggle('is-preview', p.id === id)
+      p.el.setAttribute('aria-expanded', String(p.id === id))
+    }
+    return id
+  }
+
   /** what the markers are doing, for the agent API and QA */
-  state(): { on: boolean; visible: { id: string; mine: boolean; x: number; y: number; alpha: number }[] } {
+  state(): { on: boolean; preview: string | null; visible: { id: string; mine: boolean; x: number; y: number; alpha: number }[] } {
     return {
       on: this.on,
+      preview: this.peek,
       visible: this.pins.filter((p) => p.alpha > 0.05 && !p.hidden).map((p) => {
         const r = p.el.getBoundingClientRect()
         const h = p.el.querySelector('.poi-head')!.getBoundingClientRect()
@@ -140,7 +185,9 @@ export class ViewMarkers {
       this.el.style.setProperty('--poi-accent', look.accent)
     }
     const want = this.on && !!world && this.host.live() && rig.mode === 'free' && !rig.touring && !rig.travelling
+      && rig.tool === 'look' && !rig.focusArmed
     this.el.classList.toggle('is-off', !want)
+    if (!want) this.preview(null)
     if (world && this.anchoredFor !== world.fire) { this.anchor(world); this.savedVersion = -1 }
     if (!world) return
     this.syncSaved(world)
@@ -156,7 +203,8 @@ export class ViewMarkers {
       const onScreen = v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1
       const here = p.mine ? rig.saved === p.id : rig.view === p.id && d < 160
       const dist = smooth(NEAR, NEAR * 2.5, d) * (1 - smooth(FAR * 0.6, FAR, d))
-      const target = want && onScreen && !p.occluded && !here ? dist * (this.hover === p.id ? 1 : 0.82) : 0
+      const target = want && onScreen && !p.occluded && !here ? dist * (this.hover === p.id || this.peek === p.id ? 1 : 0.82) : 0
+      if (!target && this.peek === p.id) this.preview(null)
       p.alpha += (target - p.alpha) * k
       if (p.alpha < 0.01 && target === 0) {
         if (!p.hidden) { p.hidden = true; p.el.classList.add('is-hidden') }
@@ -168,10 +216,22 @@ export class ViewMarkers {
       const stem = Math.min(34, Math.max(6, (-f.y * 0.5 + 0.5) * H - y))
       const scale = Math.min(1.1, Math.max(0.72, 1.15 - d / 3600))
       p.el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
-      p.el.style.opacity = p.alpha.toFixed(3)
+      p.el.style.opacity = this.peek === p.id ? '1' : p.alpha.toFixed(3)
       p.el.style.setProperty('--poi-stem', `${stem.toFixed(1)}px`)
       p.el.style.setProperty('--poi-scale', scale.toFixed(3))
-      p.el.style.zIndex = String(Math.round(10000 - d / 2))
+      p.el.style.zIndex = String(this.peek === p.id ? 11000 : Math.round(10000 - d / 2))
+      if (this.peek === p.id) {
+        const label = p.el.querySelector<HTMLElement>('.poi-label')!
+        const dock = document.querySelector<HTMLElement>('.mobile-dock')!
+        const compact = document.documentElement.classList.contains('is-mobile')
+        const top = compact ? document.querySelector('.chrome-top')!.getBoundingClientRect().bottom + 64 : 12
+        const bottom = compact ? dock.getBoundingClientRect().top - 12 : H - 12
+        const beside = x + 24 + label.offsetWidth <= W - 12
+        const lx = Math.max(12, Math.min(W - label.offsetWidth - 12, beside ? x + 24 : x - label.offsetWidth / 2))
+        const ly = Math.max(top, Math.min(bottom - label.offsetHeight, beside ? y - label.offsetHeight / 2 : y - label.offsetHeight - 24))
+        p.el.style.setProperty('--poi-label-x', `${(lx - x).toFixed(1)}px`)
+        p.el.style.setProperty('--poi-label-y', `${(ly - y).toFixed(1)}px`)
+      }
     }
   }
 

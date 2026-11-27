@@ -26,6 +26,7 @@ export class NavPad {
   private fly = false
   private ring: SVGCircleElement | null = null
   private shownP = -1
+  private release = (): void => {}
 
   constructor(private readonly press: (code: string, down: boolean) => void) {
     const el = (this.el = document.createElement('div'))
@@ -46,18 +47,33 @@ export class NavPad {
       el.querySelector(`[data-code="${code}"]`)?.classList.remove('is-down')
       this.press(code, false)
     }
+    this.release = () => {
+      for (const code of held.values()) {
+        el.querySelector(`[data-code="${code}"]`)?.classList.remove('is-down')
+        this.press(code, false)
+      }
+      held.clear()
+    }
     el.addEventListener('pointerdown', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-code]')
       if (!b) return
       e.preventDefault()
       e.stopPropagation()
+      try { b.setPointerCapture(e.pointerId) } catch { /* synthetic input */ }
       held.set(e.pointerId, b.dataset.code!)
       b.classList.add('is-down')
       this.press(b.dataset.code!, true)
     })
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
-    el.addEventListener('pointerout', up)
+    el.addEventListener('lostpointercapture', up)
+    el.addEventListener('pointermove', (e) => {
+      const code = held.get(e.pointerId)
+      const r = code && el.querySelector(`[data-code="${code}"]`)?.getBoundingClientRect()
+      if (r && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) up(e)
+    })
+    window.addEventListener('blur', this.release)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.release() })
     el.addEventListener('contextmenu', (e) => e.preventDefault())
     document.body.append(el)
   }
@@ -72,6 +88,7 @@ export class NavPad {
 
   show(on: boolean, fly: boolean): void {
     if (on === this.shown && fly === this.fly) return
+    this.release()
     this.shown = on
     this.fly = fly
     this.el.hidden = !on
