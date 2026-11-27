@@ -743,7 +743,9 @@ Standalone Vercel project — NOT routed through the `chrisos` Vercel project.
 - **Vercel project**: `the-wild-less-traveled` (standalone, `deploy.manifest.json`)
 - **Deploy command**: `cd TheWildLessTraveled && npx vercel --prod --yes`
 - **Build**: `tsc && vite build` → `dist/` (runs on Vercel)
-- First deployed: 2026-03-02 · Last updated: 2026-03-04
+- **Upload scope**: `.vercelignore` allows only the MPA build inputs and runtime assets;
+  local scratch data, design reviews and internal docs are not uploaded.
+- First deployed: 2026-03-02 · Last updated: 2026-11-27
 
 ### Git & Repos
 
