@@ -782,7 +782,7 @@ Standalone Vercel project — NOT routed through the `chrisos` Vercel project.
 - **Build**: `tsc && vite build` → `dist/` (runs on Vercel)
 - **Upload scope**: `.vercelignore` allows only the MPA build inputs and runtime assets;
   local scratch data, design reviews and internal docs are not uploaded.
-- First deployed: 2026-03-02 · Last updated: 2026-11-27
+- First deployed: 2026-03-02 · Last updated: 2026-12-01
 
 ### Git & Repos
 
