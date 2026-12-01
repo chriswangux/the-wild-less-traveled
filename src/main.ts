@@ -19,6 +19,9 @@ import { Controls, type ControlHost } from './ui/Controls'
 import { CameraRail } from './ui/CameraRail'
 import { CameraPanel } from './ui/CameraPanel'
 import { MobileControls, type MobilePanel } from './ui/MobileControls'
+import { FieldMap } from './ui/FieldMap'
+import { FieldNavigation, TRAVEL_MODES, type TravelMode } from './render/FieldNavigation'
+import { MAP_DEFS, MAP_DEFAULTS, mapParams, setMapParams, type MapParams } from './ui/fieldMapParams'
 import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
@@ -68,6 +71,7 @@ function boot(): void {
   // ── 2D / 3D ──
   let activeView: '2d' | '3d' = '3d'
   let mobile: MobileControls | null = null
+  let fieldMap: FieldMap | null = null
   let raf2d = 0
   let last2d = performance.now()
   const loop2d = (): void => {
@@ -89,6 +93,7 @@ function boot(): void {
     document.querySelectorAll<HTMLElement>('.view-toggle__btn').forEach((b) =>
       b.classList.toggle('view-toggle__btn--active', b.dataset.view === view))
     document.documentElement.dataset.view = view
+    if (view === '2d') fieldMap?.close()
     mobile?.viewChanged()
     if (view === '2d') { engine.stop(); last2d = performance.now(); loop2d() }
     else { cancelAnimationFrame(raf2d); if (engine.info().ready) engine.start() }
@@ -180,7 +185,7 @@ function boot(): void {
     return t * t * (3 - 2 * t) * 26
   }
   let saved: SavedViews | null = null
-  const live3d = (): boolean => activeView === '3d' && !document.documentElement.classList.contains('is-booting')
+  const live3d = (): boolean => activeView === '3d' && !fieldMap?.isOpen && !document.documentElement.classList.contains('is-booting')
   const markers = new ViewMarkers({
     rig: engine.cam,
     camera: engine.cam.camera,
@@ -197,11 +202,11 @@ function boot(): void {
     world: () => engine.world,
     timeOfDay: () => engine.dayNight.timeOfDay,
     saved: () => saved,
-    closeOther: () => controls.close(),
+    closeOther: () => { controls.close(); fieldMap?.close() },
     say: (m) => rail.say(m),
     tier: () => engine.tierKey,
   })
-  controls.onToggle = (open) => { if (open) cameraPanel.close(); mobile?.reflect('settings', open) }
+  controls.onToggle = (open) => { if (open) { cameraPanel.close(); fieldMap?.close() } mobile?.reflect('settings', open) }
   cameraPanel.onToggle = (open) => mobile?.reflect('camera', open)
   const rail = new CameraRail({
     rig: engine.cam,
@@ -217,12 +222,27 @@ function boot(): void {
   // your views: click a point (B, or ⌥-click) and keep a view of it — after the rail, whose pill they speak on
   saved = new SavedViews({ rig: engine.cam, fire: () => engine.world?.fire ?? null, canoe: () => engine.world?.canoe.site?.center ?? null, live: live3d, say: (m) => rail.say(m) })
   const savedViews = saved
+  const navigation = new FieldNavigation(engine.cam, () => engine.world, () => regenerating || document.documentElement.classList.contains('is-booting'))
+  fieldMap = new FieldMap({
+    navigation,
+    world: () => engine.world,
+    closeOther: () => {
+      if (mobile?.state().panel !== 'map') mobile?.set(null)
+      cameraPanel.close()
+      controls.close()
+      sheet.close()
+      rail.dismissTransient()
+    },
+  })
+  const map = fieldMap
+  map.onToggle = (open) => mobile?.reflect('map', open)
   mobile = new MobileControls({
     rig: engine.cam,
     explore: rail.el,
     looks: picker.el,
     camera: cameraPanel,
     settings: controls,
+    map,
     moon: moon.el,
     footer: document.querySelector<HTMLElement>('.site-footer')!,
   })
@@ -242,6 +262,10 @@ function boot(): void {
   engine.cam.onFocusPick = (x, y) => cameraPanel.focusAt(engine.cam.pick(x, y))
   // walk ⇄ fly: "X Land" near the ground in Fly, "Hold Space Fly" once walking (the chip lands on touch)
   const navHints = new NavHints(engine.cam, () => { engine.cam.noteGesture('land'); engine.cam.setMode('walk') })
+  const fieldActions = document.createElement('div')
+  fieldActions.className = 'field-actions'
+  fieldActions.append(navHints.el, map.button)
+  document.body.append(fieldActions)
   // trunks and boulders hold the camera out (every obstacle mode); rebuilt for each new valley
   let obstaclesFor: unknown = null
   markers.onToggle = () => rail.update()
@@ -258,6 +282,7 @@ function boot(): void {
     markers.update()
     savedViews.update()
     cameraPanel.update()
+    map.update()
     mobile?.update()
     navHints.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
@@ -272,6 +297,7 @@ function boot(): void {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault()
     engine.stop()
+    map.close()
     fallback('The graphics context was lost. Restoring…', true)
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
@@ -279,6 +305,30 @@ function boot(): void {
   // ── agent / QA surface ──
   w.__twlt = {
     mobile: { state: () => mobile!.state(), open: (panel: MobilePanel | null) => mobile!.set(panel) },
+    map: {
+      open: (on = true) => { map.toggle(on); return map.state() },
+      close: () => { map.close(); return map.state() },
+      state: () => map.state(),
+      places: () => navigation.places().map((p) => ({ ...p, walk: { ...p.walk } })),
+      select: (id: string | null) => { map.select(id); return map.state() },
+      modes: () => [...TRAVEL_MODES],
+      setMode: (mode: TravelMode) => { navigation.setMode(mode); map.update(); return map.state() },
+      travel: (id?: string, mode?: TravelMode) => { map.start(id, mode); return map.state() },
+      pause: () => { navigation.pause(); return map.state() },
+      resume: () => { navigation.resume(); return map.state() },
+      cancel: () => { navigation.cancel(); return map.state() },
+      route: (id?: string) => {
+        const r = navigation.plan(id)
+        if (!r) return null
+        const points: number[][] = []
+        for (let i = 0; i < r.points.length; i += 3) points.push([...r.points.subarray(i, i + 3)])
+        return { ...r, points }
+      },
+      params: mapParams,
+      setParams: (p: Partial<MapParams>) => setMapParams(p),
+      resetParams: () => setMapParams(MAP_DEFAULTS),
+      defs: () => MAP_DEFS.map((d) => ({ ...d })),
+    },
     looks: () => LOOKS.map((l, i) => ({ id: l.id, name: l.name, key: i + 1, cost: l.cost, blurb: l.blurb })),
     look: () => engine.look.id,
     /** the drawn wordmark (src/brand/): its id, the choices with their review verdicts, switch, replay */

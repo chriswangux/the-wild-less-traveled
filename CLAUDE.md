@@ -291,14 +291,41 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   focus. It no longer lists the views (the Camera panel's map and `⌥1`–`⌥9` do; the header shot bar was retired 2026-10-29); its Camera button (`K`) docks the Camera panel. It sleeps only where it would cover text (`wireSleep` measures the title, footer and Picker).
   The status pill ("Generating · Draft") sits top centre.
 - **Mobile** (`MobileControls.ts`, `mobile.css`): at <=720px, or <=1100px with a coarse pointer,
-  Explore / Looks / Camera / Controls share one safe-area-aware bottom dock and one scrollable panel.
+  Map / Explore / Looks / Controls share one safe-area-aware bottom dock. Map opens the field map;
+  the other entries share one scrollable panel, with Camera available inside Explore.
   Moon lives in Controls; desktop keeps its existing layout. Pinch can continue as a one-finger drag,
   and hiding the movement pad releases held movement. `__twlt.mobile.state()` returns `{compact, panel, hint}`;
-  `.open('explore'|'looks'|'camera'|'settings'|null)` uses the same panel state as touch.
+  `.open('map'|'explore'|'looks'|'camera'|'settings'|null)` uses the same panel state as touch.
   Touch never needs hover: markers reveal their name and a "Tap again to visit" action before moving
   (`__twlt.camera.previewMarker(id|null)`, current preview in `.markers().preview`). The Camera panel
   also lists numbered, named viewpoints. Save, Pan and focus picking keep a visible instruction and
   Cancel action above the dock; focusing closes the compact panel before arming the scene tap.
+- **Field map** (`FieldMap.ts`, `FieldMapTerrain.ts`, `field-map.css`; `U`, the Map dock entry,
+  or desktop's **Open your map**): a paper chart of the actual generated heightfield, forest,
+  lake, contours and footpaths, with a live position/heading arrow. Places are named, finger-sized
+  buttons, never hover-only markers. The compact sheet has one travel selector and a destination
+  row with a single action, not a descriptive sidebar. The map and controls fit together on phones;
+  short landscape screens place them side by side. Tiny charts use label-only pins with room reserved
+  for the position arrow. The close button remains reachable. The desktop map shortcut and walk/fly
+  hint share a bottom stack; touch keeps the map in its dock and the hint clear of the movement pad.
+  - Destinations come from the baked world: Campfire, North Shore, Ridge Lookout, Horn Approach
+    (the col, not the summit), Old Forest, Deer Meadow, and Cedar Canoe when that seed has one.
+  - **Guided Tour** joins the nearest footpath, then follows the mapped route. The join distance
+    is shown before departure. `TrailNetwork.ts` routes through trail junctions and validates short,
+    dry, gentle endpoint connectors; an unmapped final gap over 12 m disables guided walking.
+    Looking around keeps the guide; movement takes over. The compass card offers pause/resume
+    and end-journey actions.
+  - **Find my way** leaves movement to the visitor, with a compass and distance. **Scenic glide**
+    flies to the mapped destination, overriding the global Cut choice but respecting reduced motion.
+  - `FieldNavigation.ts` owns selection, route previews and journey state. Reading the map holds
+    the camera's navigation clock, not the world's clock; held movement is released. Closing resumes
+    the journey. Regeneration invalidates the old route. Only the travel-style preference persists
+    (`twlt-map-travel`); reload never starts an unsolicited journey.
+  - The map is modal: focus stays inside, scene shortcuts are isolated, `U`/Esc put it away,
+    and other panels close on entry. It is unavailable in the illustrated 2D view.
+  - `fieldMapParams.ts` supplies bounded unfold time, paper grain, relief and contour controls in
+    Cmd+Shift+D's **Field map** section, persisted with `twlt-design-params`. The same controls and
+    every navigation action are exposed through `__twlt.map` below.
 - **Detail (LOD)** (`Lod.ts`): prefs `auto` · `high` · `medium` · `low`; levels High/Medium/Low/Draft
   (Auto follows the tier/Governor). On boot and on Regenerate the ladder runs Draft (coarse CDLOD,
   impostor-only forest) → … → target, every rung crossfaded. `L`/`Shift+L` cycles, `?lod=`, persisted in
@@ -446,7 +473,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
 `M` moon Natural/Cinematic · `S`/`Shift+S` next/prev shader · `G` shader 3D/2D · `F` Free/Director ·
 `⌥1`–`⌥9` fly to a view · `C`/`Shift+C` next/prev view · `T` tour · arrows orbit/tilt (Shift pans) ·
 `Q`/`E` or PgDn/PgUp down/up · `R`/`Esc` back to the shot (home when on it) · `Shift+R`/double-click home ·
-`K` Camera panel · `,`/`.` lens wider/longer · `Shift+G` Glide⇄Cut · `I` depth of field · `Shift+I` click to focus · `=`/`-` zoom · `B` save a view (click a
+`K` Camera panel · `U` field map · `,`/`.` lens wider/longer · `Shift+G` Glide⇄Cut · `I` depth of field · `Shift+I` click to focus · `=`/`-` zoom · `B` save a view (click a
 point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X` walk⇄fly · `J`/`Shift+J` follow a trail ·
 `WASD` move in walk/fly · `N` regenerate ·
 `L`/`Shift+L` detail level · `?` shortcut sheet · `Cmd+Shift+D` design controller.
@@ -457,7 +484,8 @@ point) · `⌥`-click save without arming · `O` obstacles soft/strict/off · `X
 `?moves=glide|cut` · `?lens=native|18|24|35|50|85` · `?breath=0` · `?dof=1&fstop=2&focus=auto|point|manual&format=35|medium|large`.
 Persisted choices: `twlt-theme`, `twlt-look`, `twlt-moon`, `twlt-shader`, `twlt-shader-mode`,
 `twlt-camera-mode`, `twlt-lod`, `twlt-poi`, `twlt-saved-views`, `twlt-camera-avoid`, `twlt-wordmark`,
-`twlt-camera-moves`, `twlt-camera-speed`, `twlt-camera-lens`, `twlt-camera-breath`, `twlt-camera-dof`.
+`twlt-camera-moves`, `twlt-camera-speed`, `twlt-camera-lens`, `twlt-camera-breath`, `twlt-camera-dof`,
+`twlt-map-travel`.
 
 **Agent API — `window.__twlt`:** `looks()`, `look`, `setLook(id, instant?)`, `time`, `setTime(t)`,
 `setPaused(b)`, `moon()`, `setMoon('natural'|'cinematic')`, `shader()`, `setShader(id)`, `shaderMode()`, `setShaderMode('3d'|'2d')`, `quality`, `setQuality(tier|'auto')`, `freeze(filmTime|null)`, `info()` (tier, scale,
@@ -473,6 +501,14 @@ lens(), lenses(), setLens(mm|null), stepLens(±1), breath(), setBreath(b), dof()
 distance, format, peaking}), focusAt(x, y, z), pickFocus(on?), panel(open?), panelState(), shotBar()}`,
 `wordmark()`, `wordmarks()` (id, name, status, why), `setWordmark(id)`, `replayWordmark()`. Invalid ids throw an error naming the valid values.
 
+**Field-map API — `__twlt.map`:** `open(on?)`, `close()`, `state()`, `places()`,
+`select(id|null)`, `modes()`, `setMode('guided'|'wayfinding'|'glide')`, `travel(id?, mode?)`,
+`pause()`, `resume()`, `cancel()`, `route(id?)`, `params()`, `setParams({...})`,
+`resetParams()`, `defs()`. `state()` includes `open`, `ready`, `generation`, `selected`, `mode`
+and `journey` (destination, status, remaining route metres and straight-line distance).
+`route()` returns `{points:[[x,y,z]...], length, joinDistance, gap, trails}`, or null.
+Invalid destinations, modes and parameters throw rather than silently falling back.
+
 **QA tools** (`tools/`, all via one headless Chrome from `_OS/lib/headless-chrome/`, dev server on 5242):
 
 | Command | What it does |
@@ -482,7 +518,8 @@ distance, format, peaking}), focusAt(x, y, z), pickFocus(on?), panel(open?), pan
 | `node tools/closeups.mjs` | terrain / trees / water / sky close-ups per look → `_design-reviews/closeups/` |
 | `node tools/shot.mjs --eval '<js>' --tag x` | one screenshot after arbitrary `__twlt` calls |
 | `node tools/water-shots.mjs --out <dir>` | 12 lake poses (+ `--seq N` motion frames, `--uncapped --noshots` perf) with composite/mirror GPU ms |
-| `node tools/mobile-check.mjs` | Small phones, landscape and touch tablets; panel exclusivity, hover-free previews and actions, real touch gestures, contrast, gallery rotation, reduced motion and desktop. `BASE=` supports production preview; `--only landing,touch,affordances,gallery,desktop` selects groups. Output: `.scratch/mobile-check/`. |
+| `node tools/mobile-check.mjs` | Small phones, landscape and touch tablets; field-map travel/focus/compass, panel exclusivity, hover-free actions, real touch gestures, contrast, gallery rotation, reduced motion and desktop. `--built` serves `dist/` on a temporary port and closes it afterward; `BASE=` targets another server. `--only map,map-hints,landing,touch,affordances,gallery,desktop` selects groups; `map-hints` checks the map/launch/land layout in both themes and touch orientations. Output: `.scratch/mobile-check/`. |
+| `node tools/map-network.test.mjs` | Trail routing across junctions, dry endpoint connectors, rejected water/cliff approaches and disconnected/empty networks. |
 
 Review pages: `_design-reviews/2026-10-27-twlt-looks.html`, `2026-10-27-twlt-shaders.html`,
 `2026-10-27-twlt-camera-v2.html`, `2026-10-27-twlt-wordmark.html`, `2026-10-27-twlt-water.html`,

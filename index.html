@@ -12,12 +12,12 @@
   <!-- fonts must not hold the first paint: the page's first frame is the look's sky (head script above) -->
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500&family=JetBrains+Mono:wght@300&display=swap" onload="this.onload=null;this.rel='stylesheet'" />
   <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500&family=JetBrains+Mono:wght@300&display=swap" /></noscript>
+  <script defer src="/vendor/design-controller.js"></script>
 </head>
 <body>
   <canvas id="canvas"></canvas>
   <canvas id="canvas2d"></canvas>
   <div id="overlay"></div>
-  <script defer src="/vendor/design-controller.js"></script>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ import { SHADER_PARAMS, PARAMS_EVENT, SHADER_EVENT, paramsOf, setParam, type Tun
 import { WATER_DEFS, WATER_EVENT, type WaterParams } from '../render/water/params'
 import { LOGO_MOTION, setLogoMotion, type LogoMotion } from '../brand/choreo'
 import { getLevels, LEVEL_DEFS, LEVEL_EVENT, setLevel as setSoundLevel } from '../audio/levels'
+import { MAP_DEFS } from '../ui/fieldMapParams'
 
 /** the wordmark's arrival (brand/choreo.ts); replay it with __twlt.replayEntrance() */
 const LOGO: { k: keyof LogoMotion; label: string; min: number; max: number; step: number; unit?: string }[] = [
@@ -112,6 +113,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       defaults[`logo_${l.k}`] = LOGO_MOTION[l.k]
       return { key: `logo_${l.k}`, label: l.label, type: 'slider', cssVar: `--twlt-logo-${l.k}`, min: l.min, max: l.max, step: l.step, unit: l.unit }
     }) })
+    sections.push({ title: 'Field map', controls: MAP_DEFS.map((d) => {
+      defaults[`map_${d.key}`] = d.value
+      return { key: `map_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-map-${d.key}`, min: d.min, max: d.max, step: d.step, unit: 'unit' in d ? d.unit : undefined }
+    }) })
     sections.push({ title: `${look.name} — grade`, controls: grade }, camera(), ...BASE)
     return { sections, defaults }
   }
@@ -144,6 +149,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     }
     if (key.startsWith('logo_')) {
       if (Number.isFinite(v)) setLogoMotion({ [key.slice(5)]: v })
+      return
+    }
+    if (key.startsWith('map_')) {
+      dispatchEvent(new Event('twlt:map-params'))
       return
     }
     if (key === 'camDrift' && Number.isFinite(v)) engine.cam.orbitSpeed = v

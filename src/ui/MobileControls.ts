@@ -1,17 +1,19 @@
 import type { CameraPanel } from './CameraPanel'
 import type { Controls } from './Controls'
 import type { CameraRig } from '../render/CameraRig'
+import { MAP_ICON, type FieldMap } from './FieldMap'
 import './mobile.css'
 
 export const MOBILE_QUERY = '(max-width: 720px), (pointer: coarse) and (max-width: 1100px)'
-export type MobilePanel = 'explore' | 'looks' | 'camera' | 'settings'
+export type MobilePanel = 'map' | 'explore' | 'looks' | 'camera' | 'settings'
+const PANEL_IDS = ['explore', 'looks', 'camera', 'settings'] as const
 
 const svg = (path: string): string =>
   `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`
 const ITEMS: { id: MobilePanel; label: string; icon: string }[] = [
+  { id: 'map', label: 'Map', icon: MAP_ICON },
   { id: 'explore', label: 'Explore', icon: svg('<circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/>') },
   { id: 'looks', label: 'Looks', icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 5"/><circle cx="16" cy="8" r="1"/>') },
-  { id: 'camera', label: 'Camera', icon: svg('<path d="M3 8h4l2-3h6l2 3h4v12H3Z"/><circle cx="12" cy="13.5" r="3.5"/>') },
   { id: 'settings', label: 'Controls', icon: svg('<path d="M5 3v7m0 4v7M12 3v11m0 4v3M19 3v3m0 4v11M2 10h6m1 8h6m1-12h6"/>') },
 ]
 const CLOSE = svg('<path d="m6 6 12 12M18 6 6 18"/>')
@@ -22,6 +24,7 @@ interface MobileHost {
   looks: HTMLElement
   camera: CameraPanel
   settings: Controls
+  map: FieldMap
   moon: HTMLElement
   footer: HTMLElement
 }
@@ -32,7 +35,7 @@ export class MobileControls {
   private readonly gesture = document.createElement('div')
   private readonly help = document.createElement('p')
   private readonly fine = matchMedia('(hover: hover) and (pointer: fine)')
-  private readonly panels: Record<MobilePanel, HTMLElement>
+  private readonly panels: Record<Exclude<MobilePanel, 'map'>, HTMLElement>
   private active: MobilePanel | null = null
   private touch = false
   private hint = ''
@@ -43,11 +46,13 @@ export class MobileControls {
     this.el.setAttribute('aria-label', 'Scene controls')
     this.el.innerHTML = ITEMS.map(({ id, label, icon }) =>
       `<button type="button" data-panel="${id}" aria-expanded="false" aria-controls="mobile-${id}">${icon}<span>${label}</span></button>`).join('')
-    for (const { id, label } of ITEMS) {
+    this.el.querySelector('[data-panel="map"]')!.setAttribute('aria-controls', host.map.el.id)
+    for (const id of PANEL_IDS) {
+      const label = id === 'looks' ? 'Looks' : 'Explore'
       const panel = this.panels[id]
       panel.classList.add('mobile-panel')
       if (!panel.id) panel.id = `mobile-${id}`
-      this.el.querySelector(`[data-panel="${id}"]`)!.setAttribute('aria-controls', panel.id)
+      this.el.querySelector(`[data-panel="${id}"]`)?.setAttribute('aria-controls', panel.id)
       if (id !== 'explore' && id !== 'looks') continue
       const close = document.createElement('button')
       close.className = 'mobile-close'
@@ -100,7 +105,7 @@ export class MobileControls {
       moonSlot.hidden = !compact
       if (compact) { moonSlot.append(host.moon); host.explore.append(host.footer) }
       else { moonHome.after(host.moon); footerHome.after(host.footer) }
-      this.active = compact ? host.camera.isOpen ? 'camera' : host.settings.opened ? 'settings' : null : null
+      this.active = compact ? host.map.isOpen ? 'map' : host.camera.isOpen ? 'camera' : host.settings.opened ? 'settings' : null : null
       this.sync()
       if (wasCompact && !compact) {
         // Restoring desktop chrome must not replay its delayed boot fades.
@@ -138,21 +143,23 @@ export class MobileControls {
   }
 
   set(panel: MobilePanel | null): ReturnType<MobileControls['state']> {
-    if (panel !== null && !ITEMS.some((item) => item.id === panel)) throw new Error('Unknown mobile panel: use explore, looks, camera, settings, or null')
+    if (panel !== null && panel !== 'map' && !(PANEL_IDS as readonly string[]).includes(panel)) throw new Error('Unknown mobile panel: use map, explore, looks, camera, settings, or null')
     if (!this.media.matches) return this.state()
-    if (document.documentElement.dataset.view === '2d' && (panel === 'camera' || panel === 'explore')) return this.state()
+    if (document.documentElement.dataset.view === '2d' && (panel === 'map' || panel === 'camera' || panel === 'explore')) return this.state()
     if (panel === this.active) return this.state()
     const previous = this.active
-    const refocus = previous && this.panels[previous].contains(document.activeElement)
+    const refocus = previous && (previous === 'map' ? this.host.map.el : this.panels[previous]).contains(document.activeElement)
     this.active = panel
     this.host.camera.toggle(panel === 'camera')
     if (this.host.settings.opened !== (panel === 'settings')) this.host.settings.toggle()
+    this.host.map.toggle(panel === 'map')
     this.sync()
-    if (refocus) this.el.querySelector<HTMLButtonElement>(`[data-panel="${panel ?? previous}"]`)?.focus({ preventScroll: true })
+    const focus = panel ?? previous
+    if (refocus && panel !== 'map') this.el.querySelector<HTMLButtonElement>(`[data-panel="${focus === 'camera' ? 'explore' : focus}"]`)?.focus({ preventScroll: true })
     return this.state()
   }
 
-  reflect(panel: 'camera' | 'settings', open: boolean): void {
+  reflect(panel: 'map' | 'camera' | 'settings', open: boolean): void {
     if (open) this.set(panel)
     else if (this.active === panel) this.set(null)
   }
@@ -187,13 +194,16 @@ export class MobileControls {
     const compact = this.media.matches
     const is2d = document.documentElement.dataset.view === '2d'
     document.documentElement.dataset.mobilePanel = this.active ?? 'none'
-    for (const { id } of ITEMS) {
+    for (const id of PANEL_IDS) {
       const open = compact && this.active === id
       this.panels[id].classList.toggle('is-mobile-open', open)
       this.panels[id].inert = compact ? !open : id === 'camera' ? !this.host.camera.isOpen : id === 'settings' ? !this.host.settings.opened : false
+    }
+    for (const { id } of ITEMS) {
+      const open = compact && this.active === id
       const button = this.el.querySelector<HTMLButtonElement>(`[data-panel="${id}"]`)!
       button.setAttribute('aria-expanded', String(open))
-      button.disabled = is2d && (id === 'camera' || id === 'explore')
+      button.disabled = is2d && (id === 'map' || id === 'explore')
     }
     this.update()
   }

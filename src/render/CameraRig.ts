@@ -257,6 +257,8 @@ export class CameraRig {
   private obstacles: Map<number, number[]> | null = null
 
   private clock = 0
+  private navigationHeld = false
+  private navigationTick = 0
   private filmT = 0
   private goal: Orbit = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 0.2, dist: 600 }
   private shown: Orbit = { ...this.goal }
@@ -548,7 +550,7 @@ export class CameraRig {
   }
 
   /** fly to an authored view: an eased arc over whatever stands between, never a cut */
-  goToView(id: ViewId, opts: { instant?: boolean; fromTour?: boolean } = {}): void {
+  goToView(id: ViewId, opts: { instant?: boolean; fromTour?: boolean; glide?: boolean } = {}): void {
     const v = resolveView(id, this.landmarks())
     this.flyTo(v.eye, v.target, opts)
     this.view = id
@@ -560,7 +562,7 @@ export class CameraRig {
    * fly to any pose (a saved view, a shared link): the same eased arc as the views. `saved` names the
    * saved view it is, so the rail can light it.
    */
-  flyToPose(eye: THREE.Vector3, target: THREE.Vector3, opts: { instant?: boolean; saved?: string | null } = {}): void {
+  flyToPose(eye: THREE.Vector3, target: THREE.Vector3, opts: { instant?: boolean; saved?: string | null; glide?: boolean } = {}): void {
     this.flyTo(eye.clone(), target.clone(), opts)
     this.view = null
     this.saved = opts.saved ?? null
@@ -568,7 +570,7 @@ export class CameraRig {
     this.emit()
   }
 
-  private flyTo(eye: THREE.Vector3, target: THREE.Vector3, opts: { instant?: boolean; fromTour?: boolean }): void {
+  private flyTo(eye: THREE.Vector3, target: THREE.Vector3, opts: { instant?: boolean; fromTour?: boolean; glide?: boolean }): void {
     if (!opts.fromTour) this.stopTour()
     if (this.mode === 'director') { this.mode = 'free'; this.blend = null; try { localStorage.setItem(MODE_KEY, 'free') } catch { /* */ } }
     if (isNavMode(this.mode)) this.leaveNav()
@@ -577,7 +579,7 @@ export class CameraRig {
     this.handFlown = false
     const e0 = this.camera.position.clone().sub(this.breathE), l0 = this.lookPt.clone().sub(this.breathL)
     const d = e0.distanceTo(eye) + 0.35 * l0.distanceTo(target)
-    const reason = opts.instant ? 'instant' : this.reduced.matches ? 'reduced motion' : !this.placed || d < 0.05 ? 'still' : this.moves === 'cut' ? 'cut' : null
+    const reason = opts.instant ? 'instant' : this.reduced.matches ? 'reduced motion' : !this.placed || d < 0.05 ? 'still' : this.moves === 'cut' && !opts.glide ? 'cut' : null
     if (!reason) {
       const plan = this.planRoute(e0, l0, eye, target)
       const a = l0.clone().sub(e0).normalize(), b = target.clone().sub(eye).normalize()
@@ -931,6 +933,27 @@ export class CameraRig {
   }
 
   get travelling(): boolean { return this.travel !== null || this.blend !== null || this.navBlend !== null }
+  get navigationFrame(): number { return this.navigationTick }
+
+  /** Reading the field map holds the journey's clock, not the world's clock. */
+  holdNavigation(on: boolean): void {
+    this.navigationHeld = on
+    if (!on) return
+    const pointers = [...this.pointers.keys()]
+    this.pointers.clear()
+    this.drag = null
+    this.pinch = null
+    this.space = null
+    clearTimeout(this.pressTimer)
+    this.onPress?.(null)
+    this.zeroFling()
+    this.nav.v.set(0, 0, 0)
+    for (const key of Object.keys(this.held) as (keyof HeldKeys)[]) this.held[key] = 0
+    for (const id of pointers) if (this.dom.hasPointerCapture(id)) this.dom.releasePointerCapture(id)
+    this.hand()
+  }
+
+  cancelGlide(): void { if (this.mode === 'free' && this.travel) this.handTook() }
 
   state(): {
     mode: CameraMode; view: ViewId | null; saved: string | null; touring: boolean; travelling: boolean; tool: HandTool; zoom: number
@@ -1002,6 +1025,8 @@ export class CameraRig {
       if (cam.view?.enabled) cam.clearViewOffset()
       else cam.updateProjectionMatrix()
     }
+    if (this.navigationHeld) return
+    this.navigationTick++
     this.clock += dtS
     // the rule set eases between glide (auto) and hand (loose) rather than switching
     const d = Math.min(dtS, 0.1)
@@ -1285,6 +1310,28 @@ export class CameraRig {
 
   /** the trail being followed, if any */
   get following(): string | null { return this.auto?.kind === 'trail' ? this.auto.trail.name : null }
+
+  walkProgress(): { name: string; distance: number; length: number } | null {
+    const a = this.auto
+    return a?.kind === 'trail' ? { name: a.trail.name, distance: clamp(a.s, 0, a.trail.length), length: a.trail.length } : null
+  }
+
+  /** A field-map route uses the same walking, collision and interruption rules as a baked trail. */
+  followRoute(name: string, points: Float32Array): void {
+    if (points.length < 6 || points.length % 3 || !points.every(Number.isFinite)) throw new Error('A walking route needs finite x, y, z points')
+    for (let i = 0; i < points.length; i += 3) {
+      if (Math.abs(points[i]) > HALF - 20 || Math.abs(points[i + 2]) > HALF - 20) throw new Error('Walking route leaves the valley')
+    }
+    const cum = new Float32Array(points.length / 3)
+    for (let i = 1; i < cum.length; i++) cum[i] = cum[i - 1] + Math.hypot(points[i * 3] - points[i * 3 - 3], points[i * 3 + 2] - points[i * 3 - 1])
+    const trail: TrailPath = { name, to: name, points: points.slice(), cum, length: cum[cum.length - 1] }
+    const p = this.camera.position
+    if (this.mode !== 'walk' || Math.hypot(points[0] - p.x, points[2] - p.z) > 4) {
+      this.enterNav('walk', { at: { x: points[0], z: points[2] }, keepAuto: true })
+    }
+    this.auto = { kind: 'trail', trail, s: 0, dir: 1 }
+    this.emit()
+  }
 
   /**
    * walk to (x, z): from Free, Director or Fly the eye lands there; already walking, it walks there on
@@ -1863,6 +1910,7 @@ export class CameraRig {
     }, sig)
     el.addEventListener('contextmenu', (e) => e.preventDefault(), sig)
     el.addEventListener('pointerdown', (e) => {
+      if (this.navigationHeld) return
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
       try { el.setPointerCapture(e.pointerId) } catch { /* synthetic */ }
       if (this.pointers.size === 2 && this.mode === 'free') {

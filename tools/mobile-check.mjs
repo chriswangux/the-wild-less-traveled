@@ -1,12 +1,16 @@
 // Touch, responsive chrome and gallery rotation regressions. Uses one cleanup-safe Chrome.
-// BASE=http://127.0.0.1:5242/ node tools/mobile-check.mjs [--only landing,touch,affordances,gallery,desktop]
+// BASE=http://127.0.0.1:5242/ node tools/mobile-check.mjs [--built] [--only map,map-hints,landing,touch,affordances,gallery,desktop]
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { launch, BASE, site, opt, attachErrorLog } from './lib.mjs'
+import { launch, BASE as DEV_BASE, site, opt, attachErrorLog } from './lib.mjs'
 
 const out = join(site, '.scratch/mobile-check')
 mkdirSync(out, { recursive: true })
+// A bounded preview on an OS-assigned port, without disturbing the registered development server.
+const preview = opt('built', false) ? await (await import('vite')).preview({ logLevel: 'error', preview: { host: '127.0.0.1', port: 0, strictPort: true } }) : null
+const BASE = preview ? `http://127.0.0.1:${preview.httpServer.address().port}/` : DEV_BASE
+if (preview) assert.equal((await fetch(BASE)).status, 200, 'built artifact is serving')
 const only = String(opt('only', '')).split(',').filter(Boolean)
 const results = []
 const errors = []
@@ -54,7 +58,13 @@ async function run(name, action) {
 }
 
 async function panel(page, id) {
-  await page.locator(`.mobile-dock [data-panel="${id}"]`).tap()
+  if (id === 'camera') {
+    if (await page.evaluate(() => window.__twlt.mobile.state().panel !== 'explore')) {
+      await page.locator('.mobile-dock [data-panel="explore"]').tap()
+      await pause(page)
+    }
+    await page.locator('.cam-panel').tap()
+  } else await page.locator(`.mobile-dock [data-panel="${id}"]`).tap()
   await pause(page)
   const state = await page.evaluate(() => ({
     panel: window.__twlt.mobile.state().panel,
@@ -62,7 +72,7 @@ async function panel(page, id) {
     interactive: [...document.querySelectorAll('.mobile-panel')].filter((e) => !e.inert).length,
     expanded: document.querySelectorAll('.mobile-dock [aria-expanded="true"]').length,
   }))
-  assert.deepEqual(state, { panel: id, open: 1, interactive: 1, expanded: 1 }, 'panels must be mutually exclusive')
+  assert.deepEqual(state, { panel: id, open: 1, interactive: 1, expanded: id === 'camera' ? 0 : 1 }, 'panels must be mutually exclusive')
 }
 
 async function dimensions(page) {
@@ -116,6 +126,235 @@ async function contrast(page, selector) {
 }
 
 try {
+  await run('map', async () => {
+    for (const theme of ['light', 'dark']) {
+      const { ctx, page } = await context({ theme, width: 390, height: 844 })
+      try {
+        await page.locator('.mobile-dock [data-panel="map"]').tap()
+        await pause(page, 500)
+        assert(await page.evaluate(() => __twlt.map.state().open && __twlt.mobile.state().panel === 'map'))
+        assert.equal(await page.locator('.mobile-panel.is-mobile-open').count(), 0, 'map replaces rather than overlaps another panel')
+        await shot(page, `map-${theme}-empty`)
+        const places = await page.evaluate(() => __twlt.map.places())
+        assert(places.length >= 5, 'real baked destinations are present')
+        for (const p of places) {
+          const pin = page.locator(`.fm-pin[data-place="${p.id}"]`)
+          const r = await pin.boundingBox()
+          assert(r.width >= 44 && r.height >= 44, `${p.id} has a finger-sized hit area`)
+          await pin.tap()
+          assert.equal(await page.evaluate(() => __twlt.map.state().selected), p.id)
+          assert.equal(await page.locator('.fm-destination h3').innerText(), p.name, 'every tap names its place without hover')
+        }
+        await page.locator('.fm-pin[data-place="lakeshore"]').tap()
+        for (const selector of ['.fm-destination h3', '.fm-distance', '.fm-mode-hint', '.fm-pin[aria-pressed="true"] span', '.fm-modes button', '.fm-go']) {
+          assert(await contrast(page, selector) >= 4.5, `${theme} field-map text contrast: ${selector}`)
+        }
+        for (const [width, height] of [[390, 844], [320, 568], [568, 320], [844, 390], [1024, 768]]) {
+          await page.setViewportSize({ width, height })
+          await pause(page)
+          await dimensions(page)
+          assert(inside(await rect(page, '.field-map'), width, height), `map fits ${width} × ${height}`)
+          assert(await page.locator('.fm-body').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'map never clips horizontally')
+          assert(await page.locator('.fm-body').evaluate(e => e.scrollHeight <= e.clientHeight + 1), `map and travel controls fit without scrolling at ${width} × ${height}`)
+          for (const selector of ['.fm-chart', '.fm-modes', '.fm-go', '.fm-close']) {
+            assert(inside(await rect(page, selector), width, height), `${selector} stays visible at ${width} × ${height}`)
+          }
+          for (const mode of ['guided', 'wayfinding', 'glide']) {
+            const target = await rect(page, `[data-travel="${mode}"]`)
+            assert(target.width >= 44 && target.height >= 44, 'compact travel options keep finger-sized targets')
+            await page.locator(`[data-travel="${mode}"]`).tap()
+            assert(await page.locator('.fm-body').evaluate(e => e.scrollHeight <= e.clientHeight + 1), `${mode} fits without scrolling`)
+          }
+          await page.getByRole('button', { name: 'Guided Tour', exact: true }).tap()
+          for (const p of places) {
+            await page.locator(`.fm-pin[data-place="${p.id}"]`).tap()
+            assert.equal(await page.evaluate(() => __twlt.map.state().selected), p.id, 'labels remain tappable after rotation')
+          }
+          await pause(page, 200)
+          const position = await rect(page, '.fm-here')
+          for (const p of places) {
+            assert(!overlaps(position, await rect(page, `.fm-pin[data-place="${p.id}"] span`)), 'your position never obscures a place name')
+          }
+          await page.locator('.fm-go').scrollIntoViewIfNeeded()
+          assert(inside(await rect(page, '.fm-go'), width, height), 'journey action stays reachable on short screens')
+          if (width === 390 || width === 320 || width === 568 || width === 844) await shot(page, `map-${theme}-${width}`)
+        }
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.evaluate(() => __twlt.map.select('lakeshore'))
+        const before = await page.evaluate(() => ({ camera: __twlt.camera.state(), look: __twlt.look(), moon: __twlt.moon(), paused: __twlt.paused() }))
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('m')
+        await page.keyboard.press('2')
+        await pause(page)
+        const after = await page.evaluate(() => ({ camera: __twlt.camera.state(), look: __twlt.look(), moon: __twlt.moon(), paused: __twlt.paused() }))
+        assert.deepEqual(after, before, 'map keys cannot change the camera, look, moon or time')
+        for (let i = 0; i < 24; i++) {
+          await page.keyboard.press('Tab')
+          assert(await page.evaluate(() => document.querySelector('#field-map').contains(document.activeElement)), 'focus stays inside the map')
+        }
+        await page.getByRole('button', { name: 'Guided Tour', exact: true }).tap()
+        await page.locator('.fm-go').tap()
+        await page.waitForFunction(() => __twlt.map.state().journey?.status === 'walking' && !__twlt.camera.state().travelling)
+        await pause(page, 500)
+        assert(!await page.evaluate(() => __twlt.map.state().open))
+        assert.equal(await page.evaluate(() => __twlt.camera.mode()), 'walk')
+        const progress = await page.evaluate(() => __twlt.map.state().journey.remaining)
+        await pause(page, 1200)
+        assert(await page.evaluate(() => __twlt.map.state().journey.remaining) < progress, 'guided walking makes progress along the path')
+        await page.locator('.fm-bearing').tap()
+        await pause(page, 500)
+        const reading = await page.evaluate(() => __twlt.camera.state().eye)
+        await pause(page, 800)
+        assert.deepEqual(await page.evaluate(() => __twlt.camera.state().eye), reading, 'the walk waits while the map is open')
+        await page.keyboard.press('Escape')
+        await pause(page, 500)
+        await page.locator('.fm-pause').tap()
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey.status), 'paused')
+        await page.locator('.fm-pause').tap()
+        await page.waitForFunction(() => __twlt.map.state().journey.status === 'walking')
+        await page.evaluate(() => __twlt.setLook('twoforks'))
+        await pause(page, 500)
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey.status), 'walking', 'changing the look does not cancel navigation')
+        const pad = await rect(page, '.nav-pad [data-code="KeyW"]')
+        const cdp = await ctx.newCDPSession(page)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 }] })
+        await pause(page, 300)
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+        await cdp.detach()
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey.status), 'interrupted', 'real movement-pad input takes over from the guide')
+        await page.locator('.fm-bearing').tap()
+        await page.locator('[data-travel="wayfinding"]').tap()
+        await page.locator('.fm-go').tap()
+        await pause(page, 500)
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey.mode), 'wayfinding')
+        assert.equal(await page.evaluate(() => __twlt.camera.state().nav.following), null, 'wayfinding never walks for the visitor')
+        const hud = await rect(page, '.fm-hud')
+        assert(inside(hud, 390, 844) && !overlaps(hud, await rect(page, '.nav-pad')) && !overlaps(hud, await rect(page, '.mobile-dock')), 'compass leaves movement controls clear')
+        await shot(page, `map-${theme}-compass`)
+        await page.locator('.fm-bearing').tap()
+        await page.locator('[data-travel="glide"]').tap()
+        await page.locator('.fm-pin[data-place="ridgeline"]').tap()
+        await page.locator('.fm-go').tap()
+        await page.waitForFunction(() => __twlt.map.state().journey?.status === 'arrived', null, { timeout: 20000 })
+        const landed = await page.evaluate(() => ({ p: __twlt.map.places().find(p => p.id === 'ridgeline'), eye: __twlt.camera.state().eye }))
+        assert(Math.hypot(landed.eye[0] - landed.p.x, landed.eye[2] - landed.p.z) < 140, 'glide goes to the mapped lookout, not a different scenic pin')
+        await page.locator('.fm-cancel').tap()
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey), null)
+        await page.evaluate(() => { __twlt.map.open(); __twlt.map.close(); __twlt.map.open(); __twlt.map.close(); __twlt.map.open() })
+        await pause(page, 600)
+        assert(await page.evaluate(() => __twlt.map.state().open && document.querySelector('#field-map').open), 'rapid reversals do not leave a stale close timer')
+        await page.keyboard.press('Escape')
+        await pause(page)
+        await page.evaluate(() => __twlt.setView('2d'))
+        assert(await page.locator('.mobile-dock [data-panel="map"]').isDisabled(), 'illustrated view does not offer a false 3D map')
+        await page.evaluate(() => __twlt.setView('3d'))
+        await page.reload()
+        await page.waitForFunction(() => __twlt?.ready())
+        assert.equal(await page.evaluate(() => __twlt.map.state().mode), 'glide', 'travel-style preference survives a reload')
+        assert.equal(await page.evaluate(() => __twlt.map.state().journey), null, 'reload never resumes an unsolicited journey')
+      } finally { await ctx.close() }
+    }
+    const { ctx, page } = await context({ theme: 'light', mobile: false, reduced: true, width: 1440, height: 900 })
+    try {
+      await page.keyboard.press('u')
+      await pause(page, 200)
+      assert(await page.evaluate(() => __twlt.map.state().open))
+      assert.equal(await page.locator('.field-map').evaluate(e => getComputedStyle(e).transform), 'none', 'reduced motion removes the unfolding movement')
+      await page.locator('.fm-pin[data-place="meadow"]').click()
+      await page.locator('[data-travel="glide"]').click()
+      await page.locator('.fm-go').click()
+      await page.waitForFunction(() => __twlt.map.state().journey?.status === 'arrived')
+      assert.equal(await page.evaluate(() => __twlt.camera.route().reason), 'reduced motion')
+      await page.keyboard.press('u')
+      await pause(page, 200)
+      assert(await page.evaluate(() => __twlt.map.state().open && document.querySelector('#field-map').open), 'U can reopen during the putting-away transition')
+      await page.setViewportSize({ width: 568, height: 320 })
+      await pause(page)
+      const position = await rect(page, '.fm-here')
+      const labels = await page.locator('.fm-pin span').all()
+      for (const label of labels) {
+        assert(!overlaps(position, await label.boundingBox()), 'compact labels stay clear after travelling and reopening the map')
+      }
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await pause(page)
+      await shot(page, 'map-desktop-light')
+      assert.equal(await page.evaluate(() => __twlt.map.params().fold), 420, 'production CSS time units match the map motion parameters')
+      await page.evaluate(() => __twlt.map.setParams({ relief: 0.8, fold: 180 }))
+      assert.equal(await page.evaluate(() => __twlt.map.params().relief), 0.8)
+      await page.evaluate(() => __twlt.map.resetParams())
+      await page.keyboard.press('Escape')
+      await pause(page)
+      await page.evaluate(() => __twlt.map.travel('forest', 'guided'))
+      await page.waitForFunction(() => __twlt.camera.state().nav?.following)
+      const walked = await page.evaluate(() => {
+        const rig = __twlt.engine.cam
+        const initial = __twlt.map.route('forest').length
+        const steps = Math.ceil((initial / 2.5 + 120) * 10)
+        for (let i = 0; i < steps && rig.following; i++) rig.update(0.1, innerWidth / innerHeight)
+        return { following: rig.following, eye: rig.camera.position.toArray(), goal: __twlt.map.places().find(p => p.id === 'forest').walk }
+      })
+      assert.equal(walked.following, null, 'the guide completes a route across trail junctions')
+      assert(Math.hypot(walked.eye[0] - walked.goal.x, walked.eye[2] - walked.goal.z) < 16, 'the guide arrives at the actual destination')
+      await page.waitForFunction(() => __twlt.map.state().journey?.status === 'arrived')
+      await page.evaluate(() => __twlt.regenerate(1441))
+      await page.waitForFunction(() => __twlt.ready())
+      assert.equal(await page.evaluate(() => __twlt.map.state().journey), null, 'a new valley invalidates the old route')
+      for (const method of [() => __twlt.map.select('missing'), () => __twlt.map.setMode('teleport'), () => __twlt.map.setParams({ fold: NaN })]) {
+        await assert.rejects(() => page.evaluate(method))
+      }
+    } finally { await ctx.close() }
+  })
+
+  await run('map-hints', async () => {
+    for (const theme of ['light', 'dark']) {
+      const { ctx, page } = await context({ theme, mobile: false, width: 1440, height: 900 })
+      try {
+        await page.evaluate(() => { __twlt.camera.resetHints(); __twlt.camera.setMode('walk') })
+        await page.waitForFunction(() => __twlt.camera.hints().launch.visible)
+        for (const mode of ['walk', 'fly']) {
+          if (mode === 'fly') {
+            await page.evaluate(() => __twlt.camera.setMode('fly'))
+            await page.waitForFunction(() => !__twlt.camera.state().nav.transitioning)
+            await page.keyboard.down('q')
+            try { await page.waitForFunction(() => __twlt.camera.hints().land.visible, null, { timeout: 12000 }) }
+            finally { await page.keyboard.up('q') }
+          }
+          await pause(page)
+          const hint = mode === 'walk' ? '.nav-hint--launch' : '.nav-hint--land'
+          for (const [width, height] of [[1440, 900], [1024, 768]]) {
+            await page.setViewportSize({ width, height })
+            await pause(page)
+            const map = await rect(page, '.field-map-button'), chip = await rect(page, hint)
+            await shot(page, `map-hints-${theme}-${mode}-${width}`)
+            assert(inside(map, width, height) && inside(chip, width, height), 'map and navigation hint remain inside the picture')
+            assert(!overlaps(map, chip), `${mode} hint and map shortcut must not overlap`)
+          }
+          await page.locator('.field-map-button').click()
+          assert(await page.evaluate(() => __twlt.map.state().open))
+          assert.equal(await page.locator('.nav-hints').evaluate(e => getComputedStyle(e).visibility), 'hidden', 'reading the map hides the navigation hint')
+          await page.keyboard.press('Escape')
+          await pause(page)
+        }
+      } finally { await ctx.close() }
+
+      const phone = await context({ theme, width: 390, height: 844 })
+      try {
+        await phone.page.evaluate(() => { __twlt.camera.resetHints(); __twlt.camera.setMode('walk') })
+        await phone.page.waitForFunction(() => __twlt.camera.hints().launch.visible)
+        for (const [width, height] of [[390, 844], [844, 390], [320, 568]]) {
+          await phone.page.setViewportSize({ width, height })
+          await pause(phone.page)
+          assert(await phone.page.locator('.field-map-button').isHidden(), 'mobile keeps Map in its dock, not a second floating button')
+          const hint = await rect(phone.page, '.nav-hint--launch')
+          assert(inside(hint, width, height), 'touch lift-off hint remains on screen')
+          for (const selector of ['.mobile-dock', '.nav-pad']) {
+            assert(!overlaps(hint, await rect(phone.page, selector)), 'touch lift-off hint leaves map and movement controls clear')
+          }
+        }
+      } finally { await phone.ctx.close() }
+    }
+  })
+
   await run('landing', async () => {
     for (const theme of ['light', 'dark']) {
       const { ctx, page } = await context({ theme })
@@ -130,14 +369,14 @@ try {
           const dock = await rect(page, '.mobile-dock')
           assert(inside(dock, width, height), 'dock stays inside viewport')
           for (const id of ['explore', 'looks', 'camera', 'settings']) {
-            const button = await rect(page, `.mobile-dock [data-panel="${id}"]`)
+            const button = await rect(page, `.mobile-dock [data-panel="${id === 'camera' ? 'explore' : id}"]`)
             assert(button.width >= 44 && button.height >= 44, `${id} touch target`)
             await panel(page, id)
             const r = await rect(page, '.mobile-panel.is-mobile-open')
             assert(inside(r, width, height) && !overlaps(r, dock) && !overlaps(r, chrome), `${id} fits ${width} ${theme}`)
             assert(await page.locator('.mobile-panel.is-mobile-open').evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${id} no content clipping`)
             if (width === 320) {
-              for (const selector of [`.mobile-dock [data-panel="${id}"] span`, {
+              for (const selector of [`.mobile-dock [data-panel="${id === 'camera' ? 'explore' : id}"] span`, {
                 explore: '.cam-btn:not(:disabled) .cam-label', looks: '.look-picker__caption',
                 camera: '.cmp-sub', settings: '#cp-clock-phase',
               }[id]]) {
@@ -161,11 +400,11 @@ try {
         assert.equal(await page.evaluate(() => window.__twlt.shader()), 'cel')
         await page.evaluate(() => { window.__twlt.setShader('original'); window.__twlt.mobile.open(null); window.__twlt.setView('2d') })
         await pause(page)
-        assert(await page.locator('.mobile-dock [data-panel="camera"]').isDisabled())
+        assert(await page.locator('.mobile-dock [data-panel="map"]').isDisabled())
         await panel(page, 'settings')
         await page.evaluate(() => window.__twlt.setView('3d'))
         assert.equal(await page.evaluate(() => window.__twlt.mobile.state().panel), null)
-        assert(!await page.locator('.mobile-dock [data-panel="camera"]').isDisabled())
+        assert(!await page.locator('.mobile-dock [data-panel="map"]').isDisabled())
         await page.evaluate(() => window.__twlt.camera.panel(true))
         assert.equal(await page.evaluate(() => window.__twlt.mobile.state().panel), 'camera')
         await page.locator('.cmp-close').tap()
@@ -463,6 +702,7 @@ try {
   })
 } finally {
   await b.close()
+  if (preview) await new Promise((resolve, reject) => preview.httpServer.close(error => error ? reject(error) : resolve()))
   writeFileSync(join(out, 'results.json'), JSON.stringify({ results, errors }, null, 2))
 }
 if (errors.length) console.error(errors.join('\n'))
