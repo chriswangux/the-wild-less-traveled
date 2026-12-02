@@ -17,6 +17,7 @@ import { Ground } from '../world/Ground'
 import { Life } from '../world/Life'
 import { Campfire } from '../world/Campfire'
 import { Canoe } from '../world/Canoe'
+import { Fireside } from '../world/Fireside'
 import { TerrainShadow } from './TerrainShadow'
 import { FarRanges } from '../world/FarRanges'
 import { buildSpecies } from '../world/TreeGen'
@@ -48,6 +49,7 @@ export class World {
   readonly campfire: Campfire
   /** the canoe pulled up on the shore below the camp (its site is null on a seed with no beach) */
   readonly canoe: Canoe
+  readonly fireside: Fireside
   readonly landShadow: TerrainShadow
   readonly far: FarRanges
   readonly fire: THREE.Vector3
@@ -90,11 +92,13 @@ export class World {
     this.campfire = new Campfire(b.fire, seed)
     this.canoe = new Canoe((x, z) => this.hf.heightAt(x, z), b.fire, b.trails, b.trees, b.rocks, seed)
     this.fire = new THREE.Vector3(...b.fire)
+    this.fireside = new Fireside(this.fire, (x, z) => this.hf.heightAt(x, z))
     this.meadow = b.meadow
     G.uFirePos.value.copy(this.fire)
 
     this.scene.add(this.terrain.mesh, this.forest.group, this.forest.reflectGroup, this.ground.group, this.ground.reflectGroup, this.life.group, this.campfire.group, this.canoe.group, this.far.mesh)
-    this.shadowScene.add(this.forest.shadowGroup, this.ground.shadowGroup, this.canoe.shadowGroup)
+    this.scene.add(this.fireside.group)
+    this.shadowScene.add(this.forest.shadowGroup, this.ground.shadowGroup, this.canoe.shadowGroup, this.fireside.shadowGroup)
     this.scene.matrixWorldAutoUpdate = true
     this.setPass('main')
   }
@@ -127,6 +131,7 @@ export class World {
     this.life.update(timeOfDay, camera, pxHeight)
     this.campfire.update(camera, pxHeight, exposure)
     this.canoe.update(camera)
+    this.fireside.update(camera)
   }
 
   /** a level of detail (Lod.ts): terrain reach, real-tree radius, grass patch and prop reach */
@@ -143,6 +148,7 @@ export class World {
     this.life.dispose()
     this.campfire.dispose()
     this.canoe.dispose()
+    this.fireside.dispose()
     this.landShadow.dispose()
     this.far.dispose()
     this.hf.dispose()

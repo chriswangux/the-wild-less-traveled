@@ -22,6 +22,9 @@ import { MobileControls, type MobilePanel } from './ui/MobileControls'
 import { FieldMap } from './ui/FieldMap'
 import { FieldNavigation, TRAVEL_MODES, type TravelMode } from './render/FieldNavigation'
 import { MAP_DEFS, MAP_DEFAULTS, mapParams, setMapParams, type MapParams } from './ui/fieldMapParams'
+import { FiresideUI } from './ui/Fireside'
+import { FIRESIDE_DEFS, FIRESIDE_DEFAULTS, firesideParams, setFiresideParams, type FiresideParams } from './ui/firesideParams'
+import { WORKS } from './wood/data'
 import { NavHints } from './ui/NavHints'
 import { ViewMarkers } from './ui/ViewMarkers'
 import { ShortcutSheet } from './ui/ShortcutSheet'
@@ -72,6 +75,7 @@ function boot(): void {
   let activeView: '2d' | '3d' = '3d'
   let mobile: MobileControls | null = null
   let fieldMap: FieldMap | null = null
+  let fireside: FiresideUI | null = null
   let raf2d = 0
   let last2d = performance.now()
   const loop2d = (): void => {
@@ -93,7 +97,7 @@ function boot(): void {
     document.querySelectorAll<HTMLElement>('.view-toggle__btn').forEach((b) =>
       b.classList.toggle('view-toggle__btn--active', b.dataset.view === view))
     document.documentElement.dataset.view = view
-    if (view === '2d') fieldMap?.close()
+    if (view === '2d') { fieldMap?.close(); fireside?.close(true) }
     mobile?.viewChanged()
     if (view === '2d') { engine.stop(); last2d = performance.now(); loop2d() }
     else { cancelAnimationFrame(raf2d); if (engine.info().ready) engine.start() }
@@ -155,6 +159,7 @@ function boot(): void {
   let regenerating = false
   async function regenerate(seed?: number): Promise<void> {
     if (regenerating) return
+    fireside?.close(true)
     regenerating = true
     document.documentElement.classList.add('is-regenerating')
     try {
@@ -185,7 +190,7 @@ function boot(): void {
     return t * t * (3 - 2 * t) * 26
   }
   let saved: SavedViews | null = null
-  const live3d = (): boolean => activeView === '3d' && !fieldMap?.isOpen && !document.documentElement.classList.contains('is-booting')
+  const live3d = (): boolean => activeView === '3d' && !fieldMap?.isOpen && !fireside?.isOpen && !document.documentElement.classList.contains('is-booting')
   const markers = new ViewMarkers({
     rig: engine.cam,
     camera: engine.cam.camera,
@@ -202,11 +207,11 @@ function boot(): void {
     world: () => engine.world,
     timeOfDay: () => engine.dayNight.timeOfDay,
     saved: () => saved,
-    closeOther: () => { controls.close(); fieldMap?.close() },
+    closeOther: () => { controls.close(); fieldMap?.close(); fireside?.close(true) },
     say: (m) => rail.say(m),
     tier: () => engine.tierKey,
   })
-  controls.onToggle = (open) => { if (open) { cameraPanel.close(); fieldMap?.close() } mobile?.reflect('settings', open) }
+  controls.onToggle = (open) => { if (open) { cameraPanel.close(); fieldMap?.close(); fireside?.close(true) } mobile?.reflect('settings', open) }
   cameraPanel.onToggle = (open) => mobile?.reflect('camera', open)
   const rail = new CameraRail({
     rig: engine.cam,
@@ -227,6 +232,7 @@ function boot(): void {
     navigation,
     world: () => engine.world,
     closeOther: () => {
+      fireside?.close(true)
       if (mobile?.state().panel !== 'map') mobile?.set(null)
       cameraPanel.close()
       controls.close()
@@ -262,9 +268,27 @@ function boot(): void {
   engine.cam.onFocusPick = (x, y) => cameraPanel.focusAt(engine.cam.pick(x, y))
   // walk ⇄ fly: "X Land" near the ground in Fly, "Hold Space Fly" once walking (the chip lands on touch)
   const navHints = new NavHints(engine.cam, () => { engine.cam.noteGesture('land'); engine.cam.setMode('walk') })
+  fireside = new FiresideUI({
+    rig: engine.cam,
+    world: () => engine.world,
+    live: () => live3d() && !cameraPanel.isOpen && !controls.opened && !sheet.isOpen
+      && (!mobile?.state().compact || mobile.state().panel === null),
+    closeOther: () => {
+      mobile?.set(null)
+      fieldMap?.close()
+      cameraPanel.close()
+      controls.close()
+      sheet.close()
+      rail.dismissTransient()
+    },
+  })
+  const art = fireside
   const fieldActions = document.createElement('div')
   fieldActions.className = 'field-actions'
-  fieldActions.append(navHints.el, map.button)
+  const fieldContext = document.createElement('div')
+  fieldContext.className = 'field-context'
+  fieldContext.append(navHints.el, art.invitation)
+  fieldActions.append(fieldContext, map.button)
   document.body.append(fieldActions)
   // trunks and boulders hold the camera out (every obstacle mode); rebuilt for each new valley
   let obstaclesFor: unknown = null
@@ -277,7 +301,15 @@ function boot(): void {
     requestAnimationFrame(chrome)
     overlay.update(engine.dayNight)
     controls.update()
-    if (engine.world && engine.world !== obstaclesFor) { obstaclesFor = engine.world; engine.cam.setObstacles(engine.world.trees, engine.world.rocks, engine.world.canoe.circles); engine.cam.setTrails(engine.world.trails) }
+    if (engine.world && engine.world !== obstaclesFor) {
+      obstaclesFor = engine.world
+      const { canoe, fireside } = engine.world
+      const props = new Float32Array(canoe.circles.length + fireside.circles.length)
+      props.set(canoe.circles)
+      props.set(fireside.circles, canoe.circles.length)
+      engine.cam.setObstacles(engine.world.trees, engine.world.rocks, props)
+      engine.cam.setTrails(engine.world.trails)
+    }
     rail.update()
     markers.update()
     savedViews.update()
@@ -285,6 +317,7 @@ function boot(): void {
     map.update()
     mobile?.update()
     navHints.update()
+    art.update()
     if (host.quality !== lastQuality) { lastQuality = host.quality; controls.syncQuality(lastQuality) }
   }
   chrome()
@@ -298,13 +331,34 @@ function boot(): void {
     e.preventDefault()
     engine.stop()
     map.close()
+    art.close(true)
     fallback('The graphics context was lost. Restoring…', true)
   })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
 
   // ── agent / QA surface ──
   w.__twlt = {
-    mobile: { state: () => mobile!.state(), open: (panel: MobilePanel | null) => mobile!.set(panel) },
+    mobile: { state: () => mobile!.state(), open: (panel: MobilePanel | null) => { if (panel) art.close(true); return mobile!.set(panel) } },
+    fireside: {
+      pieces: () => WORKS.map(w => {
+        const placed = engine.world?.fireside.pieces.find(p => p.work.slug === w.slug)
+        return { slug: w.slug, title: w.title, medium: w.medium, dimensions: w.dimensions,
+          link: `/wood/#${w.slug}`, at: placed?.center.toArray() ?? null, ready: placed?.ready ?? false, failed: placed?.failed ?? false }
+      }),
+      open: (slug: string) => { art.open(slug); return art.state() },
+      close: () => { art.close(); return art.state() },
+      next: () => { art.step(1); return art.state() },
+      prev: () => { art.step(-1); return art.state() },
+      zoom: (value: number) => { art.zoom(value); return art.state() },
+      turn: (yaw: number, pitch = 0) => { art.turn(yaw, pitch); return art.state() },
+      fit: () => { art.reset(); return art.state() },
+      setMode: (mode: 'board' | 'photo') => { art.setMode(mode); return art.state() },
+      state: () => art.state(),
+      params: firesideParams,
+      setParams: (p: Partial<FiresideParams>) => setFiresideParams(p),
+      resetParams: () => setFiresideParams(FIRESIDE_DEFAULTS),
+      defs: () => FIRESIDE_DEFS.map(d => ({ ...d })),
+    },
     map: {
       open: (on = true) => { map.toggle(on); return map.state() },
       close: () => { map.close(); return map.state() },

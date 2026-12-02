@@ -165,7 +165,7 @@ export class FieldMap {
         e.stopImmediatePropagation()
       } else if (shortcut && !e.repeat && !e.defaultPrevented
         && !(e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable="true"]'))
-        && !document.querySelector('.key-sheet.is-open, .vm-menu[aria-hidden="false"]')
+        && !document.querySelector('.key-sheet.is-open, .vm-menu[aria-hidden="false"], dialog[open]')
         && document.documentElement.dataset.view !== '2d') {
         e.preventDefault()
         this.toggle()

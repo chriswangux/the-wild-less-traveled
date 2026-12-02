@@ -9,7 +9,6 @@
 // the page; without WebGL2 the flat boards in the DOM are the whole experience.
 import {
   Color,
-  ExtrudeGeometry,
   Group,
   LinearFilter,
   LinearMipmapLinearFilter,
@@ -19,7 +18,6 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
-  Shape,
   ShaderMaterial,
   SRGBColorSpace,
   Texture,
@@ -27,8 +25,10 @@ import {
   Vector3,
   Vector4,
   WebGLRenderer,
+  type ExtrudeGeometry,
 } from 'three'
 import { WORKS, type Work } from './data'
+import { panelGeometry as geometryOf } from './panelGeometry'
 import { params, onParam } from './config'
 import { onTheme, resolveTheme } from './theme'
 import { onTick } from './loop'
@@ -231,29 +231,6 @@ interface Slab {
   burn: Tween
   burning: boolean
   done: (() => void) | null
-}
-
-function shapeOf(w: Work) {
-  const a = w.panel.w / w.panel.h
-  const s = new Shape()
-  w.panel.outline.forEach(([u, v], i) => (i ? s.lineTo(u - 0.5, (0.5 - v) / a) : s.moveTo(u - 0.5, (0.5 - v) / a)))
-  s.closePath()
-  return s
-}
-function geometryOf(w: Work, thk: number) {
-  const bev = Math.min(0.006, thk * 0.2)
-  const g = new ExtrudeGeometry(shapeOf(w), {
-    depth: Math.max(0.001, thk - bev * 2),
-    bevelEnabled: true,
-    bevelThickness: bev,
-    bevelSize: bev,
-    bevelOffset: -bev,
-    bevelSegments: 2,
-    curveSegments: 1,
-  })
-  g.computeBoundingBox()
-  g.translate(0, 0, -g.boundingBox!.max.z)
-  return g
 }
 
 function loadImage(url: string) {

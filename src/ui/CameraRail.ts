@@ -247,7 +247,7 @@ export class CameraRail {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return
     const t = e.target as HTMLElement | null
     if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || t?.isContentEditable) return
-    if (document.querySelector('[aria-expanded="true"], #field-map[open]') || this.host.sheet.isOpen) return
+    if (document.querySelector('[aria-expanded="true"], dialog[open]') || this.host.sheet.isOpen) return
     if (document.documentElement.dataset.view === '2d') return
     e.preventDefault()
     this.pressed.add(e.code)
@@ -415,7 +415,7 @@ export class CameraRail {
     if (z !== this.zoomShown) { this.zoomShown = z; this.zoomOut.textContent = z }
     this.pad.progress(rig.launchProgress())
     const html = document.documentElement
-    const panelOpen = html.classList.contains('field-map-open') || (html.classList.contains('is-mobile') && html.dataset.mobilePanel !== 'none')
+    const panelOpen = html.classList.contains('field-map-open') || html.classList.contains('fireside-open') || (html.classList.contains('is-mobile') && html.dataset.mobilePanel !== 'none')
     this.pad.show(isNavMode(rig.mode) && this.touch.matches && !panelOpen && html.dataset.view !== '2d', rig.mode === 'fly')
     if (k === this.key) return
     const modeChanged = this.key.split('|')[0] !== rig.mode || this.key.split('|')[1] !== String(rig.view)

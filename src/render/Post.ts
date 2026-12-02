@@ -15,6 +15,7 @@ import { slHash } from '../vendor/shader-library/noise/hash'
 import { slValue } from '../vendor/shader-library/noise/value'
 import { G, twUniforms } from './globals'
 import type { Look } from '../look/looks'
+import { FIRESIDE_U } from '../world/Fireside'
 
 function rt(w: number, h: number, type: THREE.TextureDataType = THREE.HalfFloatType): THREE.WebGLRenderTarget {
   return new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
@@ -62,6 +63,8 @@ uniform vec2 uOut, uIn;
 uniform vec3 uSunUv, uSplitSh, uSplitHi;
 uniform vec4 uMoonUv;
 uniform float uTemp, uTintG, uContrast, uSat, uPunch, uSplitAmt, uVig;
+uniform float uArtOn;
+uniform vec4 uArtCenters[5], uArtFacing[5];
 vec2 TX;   // one internal texel
 /** the shared grade: white balance → AgX → contrast → saturation → split tone (display-referred) */
 vec3 display(vec3 c) {
@@ -120,6 +123,21 @@ float lumaEdge(vec2 uv, float w) {
 `
 
 const FINAL_MAIN = /* glsl */ `
+// These are photographs of real works, not terrain: depth-redrawing looks must retain their marks.
+bool artworkAt(vec3 p) {
+  if (length(p - uFirePos) > 16.) return false;
+  for (int i = 0; i < 5; i++) {
+    vec3 d = p - uArtCenters[i].xyz;
+    vec4 f = uArtFacing[i];
+    float side = dot(d.xz, vec2(f.z, -f.x)), depth = dot(d.xz, f.xz), halfW = uArtCenters[i].w;
+    bool board = abs(d.y) < f.y + .008 && abs(side) < halfW + .008 && abs(depth) < f.w + .008;
+    bool feet = d.y < f.y * .44 && d.y > -f.y - .85
+      && abs(abs(side) - halfW * .56) < .029 && abs(depth + .07) < .039;
+    bool rest = abs(d.y + f.y + .025) < .029 && abs(side) < halfW + .061 && abs(depth + .07) < .081;
+    if (board || feet || rest) return true;
+  }
+  return false;
+}
 // a look owns the world, a shader owns the drawing: under a shader style the look hands over its
 // graded world (lookWorld, or the plain grade) and its own drawing only as far as uLookStyle asks
 vec3 lookFrame(vec2 uv) {
@@ -134,6 +152,10 @@ vec3 lookFrame(vec2 uv) {
 void main() {
   TX = 1.0 / uIn;
   vec3 c = lookFrame(vUv);
+  if (uArtOn > .5 && !isSky(vUv) && artworkAt(worldAt(vUv))) {
+    c = display(sceneAt(vUv)) * vignette(vUv);
+    lookMark = 0.;
+  }
   float veil = veilAt(vUv);
   if (veil > 0.002) { twSky = true; c = mix(c, lookFrame(vUv), veil); twSky = false; }
   c = slGrain(c, gl_FragCoord.xy, uFrame, 0.018 * uGrainK * LOOK_GRAIN);
@@ -158,7 +180,7 @@ export function buildFinalPass(look: Look): FullscreenPass {
     header: look.params.map((p) => `uniform float ${p.uniform};`).join('\n'),
     fragment: FINAL_HEAD + look.glsl + FINAL_MAIN,
     defines: Object.assign({ LOOK_GRAIN: look.grain.toFixed(3) } as Record<string, string | number>, look.glsl.includes('lookWorld(') ? { LOOK_WORLD: 1 } : {}),
-    uniforms: Object.assign({}, G, PU, look.uniforms ?? {}, own),
+    uniforms: Object.assign({}, G, PU, FIRESIDE_U, look.uniforms ?? {}, own),
   })
 }
 

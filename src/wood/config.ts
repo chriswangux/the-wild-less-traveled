@@ -66,6 +66,10 @@ export const DEFAULTS = {
   dprCap: 2,
   // Logo
   logo: 'burnt-summit',
+  // Valley invitation
+  portalMotion: 0.65,
+  portalParallax: 0.8,
+  portalDpr: 1.5,
 }
 export type Params = typeof DEFAULTS
 type Key = keyof Params
@@ -137,6 +141,14 @@ const SECTIONS = [
       sl('fov', 'Lens (fov)', 12, 60, 1, '°'),
       sl('liftDepth', 'Lift depth', 0, 400, 5, 'px'),
       sl('dprCap', 'Pixel ratio cap', 1, 3, 0.25),
+    ],
+  },
+  {
+    title: 'Valley portal',
+    controls: [
+      sl('portalMotion', 'Living motion', 0, 1.5, 0.05),
+      sl('portalParallax', 'Pointer parallax', 0, 1.5, 0.05),
+      sl('portalDpr', 'Pixel ratio cap', 1, 2, 0.25),
     ],
   },
   {

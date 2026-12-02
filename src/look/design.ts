@@ -12,6 +12,7 @@ import { WATER_DEFS, WATER_EVENT, type WaterParams } from '../render/water/param
 import { LOGO_MOTION, setLogoMotion, type LogoMotion } from '../brand/choreo'
 import { getLevels, LEVEL_DEFS, LEVEL_EVENT, setLevel as setSoundLevel } from '../audio/levels'
 import { MAP_DEFS } from '../ui/fieldMapParams'
+import { FIRESIDE_DEFS } from '../ui/firesideParams'
 
 /** the wordmark's arrival (brand/choreo.ts); replay it with __twlt.replayEntrance() */
 const LOGO: { k: keyof LogoMotion; label: string; min: number; max: number; step: number; unit?: string }[] = [
@@ -117,6 +118,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
       defaults[`map_${d.key}`] = d.value
       return { key: `map_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-map-${d.key}`, min: d.min, max: d.max, step: d.step, unit: 'unit' in d ? d.unit : undefined }
     }) })
+    sections.push({ title: 'Fireside Stories', controls: FIRESIDE_DEFS.map((d) => {
+      defaults[`fireside_${d.key}`] = d.value
+      return { key: `fireside_${d.key}`, label: d.label, type: 'slider', cssVar: `--twlt-fireside-${d.key}`, min: d.min, max: d.max, step: d.step, unit: 'unit' in d ? d.unit : undefined }
+    }) })
     sections.push({ title: `${look.name} — grade`, controls: grade }, camera(), ...BASE)
     return { sections, defaults }
   }
@@ -153,6 +158,10 @@ export function wireDesignController(engine: Engine): { show(look: Look): void }
     }
     if (key.startsWith('map_')) {
       dispatchEvent(new Event('twlt:map-params'))
+      return
+    }
+    if (key.startsWith('fireside_')) {
+      dispatchEvent(new Event('twlt:fireside-params'))
       return
     }
     if (key === 'camDrift' && Number.isFinite(v)) engine.cam.orbitSpeed = v

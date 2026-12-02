@@ -272,6 +272,54 @@ load as a non-blocking preload and `design-controller.js` is `defer` (it still r
     interior. The propped paddle falls outside that footprint and reads as land.
   - **Agent path:** `__twlt.canoe()` returns `{ center, dir, side, stern, bow, circles }`, or null.
 
+**Fireside Stories** (2026-12-01).
+- `src/world/Fireside.ts` places the five published `/wood/` pieces in an open arc behind the fire,
+  on timber supports following the terrain. The existing **Campfire** map destination and Guided
+  Tour bring visitors here; there is no extra map pin and no invented narration.
+- Images, titles, materials and dimensions come unchanged from `src/wood/data.ts`. Shared
+  `src/wood/panelGeometry.ts` cuts the same silhouette for the gallery, scene and inspector.
+  Scene textures load at 512 px only when approaching; the inspector requests 1024 px.
+- Boards receive the scene's sun, moon, firelight, shadows and boot veil. `FIRESIDE_U` gives `Post`
+  their bounds and support geometry, so depth-redrawing looks retain the real artwork rather
+  than painting it as terrain. Board circles join the canoe's camera/Walk obstacles.
+- `src/ui/Fireside.ts` provides projected 44 px tap targets and the nearby **Fireside Stories**
+  invitation. It shares the navigation-hint lane: the invitation replaces the hint, never overlaps
+  the map. A native modal holds camera navigation without changing the visitor's pose.
+- `FiresideBoard.ts` lazy-loads the inspection renderer: drag to turn, pinch/wheel or +/- to zoom,
+  drag to pan when enlarged, Fit/0 to reset. Arrow keys turn or pan; Tab stays inside; Escape or
+  the close button puts the work back. The studio-photo toggle and `/wood/#<slug>` link preserve
+  access to the original photograph. Failed textures or a lost inspector context fall back to
+  the photograph with a retry. Closing disposes its context and assets; stale loads cannot win.
+- **Pickup and return (2026-12-02):** a full-viewport canvas starts at the real board's world-camera
+  projection, then carries it into your hands on a banked arc. Inverse-depth interpolation
+  keeps its apparent size continuous. The already-loaded scene textures are borrowed while detail
+  textures arrive; the inspector never disposes borrowed textures. `world.fireside.lift(slug)`
+  hides the original board and shadow until they can be returned without a duplicate.
+  The gallery's retargetable `Tween` makes pickup/return reversible and immediately interruptible.
+  Zoom and pan fit back into the inspection viewport before the return flight is unclipped. Projection changes
+  invalidate the render cache, so phone rotation cannot stretch a resting board.
+- **Still beside the fire:** the live 3D valley remains visible throughout inspection, without a
+  full-screen material backdrop, blur or captured background. A light edge vignette keeps the
+  board prominent; basswood/char tones and grain belong only to the compact details placard and
+  sign. Their near-opaque surfaces keep text legible over bright and dark scenery. The artwork
+  leads, then its title and controls arrive; changing pieces crossfades the board and placard.
+  Inactive world controls recede until the piece is put back. The smallest phones use a denser
+  placard to leave more room for the artwork. Reduced motion uses a short crossfade without the flight.
+- Portrait, short landscape, both themes and reduced motion are supported. The design controller's
+  **Fireside Stories** section tunes pickup (780 ms), return (520 ms), lift arc, hand-turned bank,
+  fireside glow, scene shade (`shade`, 0–0.5; default 0.18), burn relief and raking light through `firesideParams.ts`, persisted with
+  `twlt-design-params`.
+- Agent path: `__twlt.fireside.{pieces(), open(slug), close(), next(), prev(), zoom(1..4),
+  turn(yaw, pitch?), fit(), setMode('board'|'photo'), state(), params(), setParams({...}),
+  resetParams(), defs()}`. Piece state includes its position, ready/failed status and gallery link.
+  Inspector state includes `phase`, `progress` and projected `frame` corners for motion QA.
+- QA: `node tools/fireside-check.mjs --built [--only world,immersive,inspector,motion,mobile,fallback,lifecycle,gallery]`
+  captures real artifacts in `.scratch/fireside/`; includes touch pinch handoff, keyboard isolation,
+  focus restoration, source-matched pickup, delayed assets, reversible/zoomed return, phone-rotation
+  proportions, rapid switching, context-loss recovery, regeneration and the shared gallery.
+  `immersive` compares rendered day/night scenery through the open inspector on desktop and phone,
+  and checks placard contrast against both bright and dark surroundings.
+
 **Camera** (`src/render/CameraRig.ts`, `views.ts`; rail `src/ui/CameraRail.ts`; ported from
 chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camera is archived in
 `_iterations/2026-10-27-camera-v1/`).
@@ -337,7 +385,7 @@ chriswang.design's `motion.js`/`camera-ui.js`, not imported; the old drift camer
   tooltips with shortcut hints, and no `backdrop-filter`. `?` opens `ShortcutSheet.ts`, a modal that
   swallows page keys while open.
 - **Axe & Kiln's camera, ported (2026-10-28)** — design source: the Opus 5.5 Look Dev "Maker's Bench"
-  (`copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/`:
+  (`kw-loop/films/knowledge-work-loop/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/`:
   `scene/Director.tsx`, `track.ts`, `ui/CameraPanel.tsx`, `DofSection.tsx`, `scrollFade.ts`, `scene/dof-pass.ts`).
   Re-implemented in vanilla three.js at landscape scale, **not imported**. Review page
   `_design-reviews/2026-10-28-twlt-camera-axe-kiln.html`.
@@ -696,6 +744,30 @@ mark rather than a font. The review is `_design-reviews/2026-10-29-wood-3d-logo.
 - ⌘⇧D gained **Boards (3D)** (real boards on/off, tilt, swing, tilt spring and damping, burn relief, raking light, sheen, thickness, lens, lift depth, pixel-ratio cap) and **Logo** (mark). **Grain** is under Light & atmosphere.
 - Playfair Display is no longer loaded on `/wood/`.
 
+#### Valley portal (2026-12-02)
+
+The gallery ends with a small living valley on a turned-wood plinth, before the footer.
+**Step into the wild** and the miniature share one native link to `/`: one tap or Enter
+enters the main scene, without a hover step, drag mode or delayed navigation. Swiping on
+the miniature still scrolls the page.
+
+- `portal.ts` owns the invitation, lazy loading, pointer response and lifecycle; `portal.css`
+  uses the room's existing light/dark tokens. Existing artwork and gallery copy are unchanged.
+- `portalGeometry.ts` adapts the portfolio's `ChrisWangDesign/js/portal/world.js` terrain and
+  plinth by value. `portalScene.ts` draws the horn, forest, lake, canoe and fire in a small,
+  independent three.js scene. It never imports the landing engine or runs its terrain bake.
+- The renderer loads within 480 px of the finale, caps DPR at 1.5 by default and draws at
+  30 fps on fine pointers / 24 fps on touch. It stops drawing offscreen, while hidden and
+  during artwork inspection. Reduced motion is a still; a lost/unavailable WebGL context
+  keeps the engraved SVG fallback and the working link.
+- **Valley portal** in the design controller tunes `portalMotion`, `portalParallax` and
+  `portalDpr`, stored with the existing gallery config. `__wood.portal.state()` reports
+  loading, visibility, frame count and render cost; `.enter()` follows the link;
+  `.freeze(seconds|null)` gives deterministic stills or resumes the living scene.
+- QA: `node tools/wood-portal-check.mjs --built` covers lazy loading, real rendered content,
+  both themes, phone rotation, touch scroll/entry, keyboard/Back, reduced motion, paused
+  rendering, design controls, no WebGL and context loss. Captures: `.scratch/wood-portal/`.
+
 ### Gallery Layout Modes
 - **Staggered**: one piece per row, alternating left/right, with a placard beside it
 - **Grid**: a salon hang of two columns, with placards below
@@ -752,6 +824,7 @@ The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
 - `boards()` → `{ ok, enabled, ready[], fps, dpr, drawn }`, `setBoards(on)` (the 3D slabs or the CSS hang)
 - `viewMode()`, `setViewMode('panel' | 'studio')` (in the viewer: the rectified board or the studio photograph), `tilt()` (device-tilt state)
 - `logo()`, `logos()`, `setLogo(id)`, `replayLogo()`; `set('grain', n)` for the wall grain
+- `portal.state()`, `portal.enter()`, `portal.freeze(seconds|null)`; `set('portalMotion'|'portalParallax'|'portalDpr', n)` for the gallery's miniature valley invitation
 - `state()` → `{ viewer: { open, slug, zoom, loupe, progress }, layout, theme, resolvedTheme, entranceDone, webgl, reducedMotion, scrollY, burnt[] }`
 
 ## Cross-Project References
@@ -762,8 +835,9 @@ The gallery exposes **`window.__wood`** (`src/wood/main.ts`):
 | deployed-through | Vercel project `the-wild-less-traveled` | Standalone Vercel project — NOT routed through `_deploy/chrisos` | Domain `thewildlesstraveled.com` |
 | depends-on | `_OS/lib/shader-library/` | Shared GLSL library, **vendored** | Copied into `src/vendor/shader-library/` by `npm run sync:shaders` (standalone Vercel builds cannot reach `../_OS`). TWLT is its first consumer. |
 | depends-on | `_OS/lib/headless-chrome/` | QA screenshots | `tools/lib.mjs` launches the one browser `verify`/`posters`/`closeups`/`shot` use. |
+| depends-on | `kw-loop/films/knowledge-work-loop/standalone-video-GPT6Astra/node_modules` | QA tooling | Existing borrowed Playwright installation; path follows the KW Loop collection restructure. |
 | depends-on | `ChrisWangDesign/_iterations/briefs/2026-10-26-twlt-opus-brief.md` | The rebuild brief | Requirements for the procedural world, looks, quality tiers and QA. |
-| depends-on | `copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/Look Dev by Opus 5.5/from-scratch/` (Axe & Kiln / Maker's Bench) | Camera design source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`; `ShotBar.ts` retired 2026-10-29); no live dependency. |
+| depends-on | `Axe & Kiln/` (`_OS/lib/axe-kiln-3d/`) | Camera design & pipeline source | Shot bar, ↺ return, Glide/Cut + speed, the Bézier route planner, lenses, docked Camera panel + plan, thin-lens DOF, operator breath, `scrollFade`. **Ported, not imported** — re-implemented in vanilla three.js (`CameraPanel.ts`, `Dof.ts`, `CameraRig.ts`; `ShotBar.ts` retired 2026-10-29); no live dependency. Can also be synced via `Axe & Kiln/tools/sync-pipeline.mjs`. |
 | linked-from | `ChrisWangDesign/` (`#wilderness`, `js/portal/`) | Portfolio finale invites visitors here | chriswang.design ends with a 3D miniature of this world and a teleport link to `https://thewildlesstraveled.com`. Its Two Forks colours are a by-value copy of `src/look/looks.ts`. Idea, not built: a reciprocal "back to the studio" link from here. |
 
 ## Design Language

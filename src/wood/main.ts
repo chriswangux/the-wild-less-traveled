@@ -17,6 +17,7 @@ import { onTick } from './loop'
 import { clamp, prefersReducedMotion } from './ease'
 import type { Slabs } from './slabs3d'
 import { mountLogo, isLogo, LOGOS, DEFAULT_LOGO, type LogoId, type MountedLogo } from './logo'
+import { portalHTML, initPortal } from './portal'
 
 // Checked here, inline, so three.js stays out of the first chunk: the boards are a lazy upgrade.
 function canBoard() {
@@ -92,6 +93,7 @@ function render(app: HTMLElement) {
         ${COPY.aboutBody.map((p, i) => `<p class="rv" style="--i:${i}">${esc(p)}</p>`).join('')}
       </div>
     </section>
+    ${portalHTML()}
   </main>
   <footer class="foot">
     <p class="foot__title" role="img" aria-label="${esc(COPY.footerTitle)}"></p>
@@ -262,9 +264,11 @@ function main() {
   })
 
   initScroll({ root: app, atmosphere, rings, entranceDone: () => done })
+  const portal = initPortal(app.querySelector<HTMLElement>('#wild-portal')!, gl2, () => viewer.state().open)
 
   // ---- agent parity: everything a visitor can do ----
   const api = {
+    portal: { state: portal.state, enter: portal.enter, freeze: portal.freeze },
     pieces: () =>
       WORKS.map((w, i) => ({
         n: i + 1,
