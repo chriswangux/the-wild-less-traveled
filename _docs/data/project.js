@@ -8,5 +8,5 @@ window.PROJECT_META = {
   urls: { live: "https://thewildlesstraveled.com", repo: null },
   directory: "TheWildLessTraveled",
   created: "2026-03-02",
-  lastUpdated: "2026-03-24"
+  lastUpdated: "2026-12-03"
 }

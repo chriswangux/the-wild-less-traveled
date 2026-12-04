@@ -1,6 +1,7 @@
 window.CHANGELOG = {
   milestones: [],
   ungrouped: [
+    { type: "chore", summary: "Updated QA tooling for the relocated Playwright dependency, refreshed verification captures and preserved the mobile-affordances review.", date: "2026-12-03", commits: ["cf61ef19"] },
     { type: "feat", summary: "feat(twlt): HDR post-processing pipeline with ACES filmic tone mapping", date: "2026-03-23", commits: ["4e3d5a1"] },
     { type: "feat", summary: "update: design library, Meridian, Swarm-Nodes templates, Wild Less Traveled marketing, Overline v2, researcher, design sprints, claude-makes gallery", date: "2026-03-18", commits: ["e947f62"] },
     { type: "feat", summary: "feat(wood): add pyrography art showcase at /wood", date: "2026-03-16", commits: ["0aef3a4"] },
