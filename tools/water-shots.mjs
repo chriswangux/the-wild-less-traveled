@@ -35,7 +35,7 @@ const SHOTS = [
 ].filter((s) => !only || only.includes(s.id))
 
 const { launchHeadlessChrome } = await import(join(ws, '_OS/lib/headless-chrome/index.mjs'))
-const require = createRequire(join(ws, 'copilot-chief-of-staff/product-film/standalone-video-GPT6Astra/package.json'))
+const require = createRequire(join(ws, 'kw-loop/films/knowledge-work-loop/standalone-video-GPT6Astra/package.json'))
 const { chromium } = require('playwright')
 const args = ['--window-size=1440,900', '--use-angle=metal', '--enable-gpu', '--enable-gpu-rasterization', '--ignore-gpu-blocklist', '--hide-scrollbars']
 if (uncapped) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit')

@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <title>A place, not a control panel — The Wild Less Traveled</title>
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <script defer src="../src/wood/vendor/design-controller.js"></script>
+  <style>
+    @layer base {
+      :root {
+        --bg: #171d1c; --surface: #202825; --raised: #2b3530; --border: #424d45;
+        --text: #f0e9d9; --secondary: #c5c4b7; --muted: #b3b6a9;
+        --accent-dark: #e8bd7b; --accent-light: #78541e; --accent: var(--accent-dark);
+        --panel: #1d2724;
+        --panel-ink: #f4ead8; --panel-secondary: #c9cbbd;
+        --panel-border: #899185; --shadow: #101715;
+        --font-size: 14px; --cue-size: 64px; --journey-ms: 2200ms; --pulse-ms: 3600ms;
+        --ease: cubic-bezier(.16, 1, .3, 1);
+        color-scheme: dark;
+      }
+      [data-mode="light"] {
+        --bg: #f2efe6; --surface: #e8e5d9; --raised: #dcded0; --border: #b4b7a6;
+        --text: #252c25; --secondary: #404b3d; --muted: #515e4b;
+        --accent: var(--accent-light);
+        --panel: #f2ecdc;
+        --panel-ink: #293128; --panel-secondary: #49543f;
+        --panel-border: #68705d; --shadow: #253328;
+        color-scheme: light;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); font: var(--font-size)/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; transition: background 240ms ease, color 240ms ease; }
+      button, a { -webkit-tap-highlight-color: transparent; }
+      button { font: inherit; cursor: pointer; }
+      button, a { touch-action: manipulation; }
+      button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+      button { transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms var(--ease); }
+      button:active:not(:disabled) { transform: scale(.96); }
+      button:disabled { cursor: default; }
+      a { color: var(--accent); text-underline-offset: 4px; }
+      a:hover { text-decoration-thickness: 2px; }
+      h1, h2, p { margin: 0; }
+      h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; text-wrap: balance; }
+      svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+      html { scrollbar-color: var(--border) var(--bg); scrollbar-width: thin; }
+      ::-webkit-scrollbar { width: 6px; height: 6px; }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 6px; }
+    }
+    @layer utilities {
+      .wrap { width: min(1200px, 100%); margin: auto; padding: 32px 32px 48px; }
+      .topline { display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+      .eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+      .topline .eyebrow { max-width: 360px; }
+      .theme { display: flex; align-items: center; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+      .theme button { min-height: 44px; padding: 8px 16px; border: 0; border-radius: 6px; background: transparent; color: var(--secondary); }
+      .theme button[aria-pressed="true"], .theme button:hover { background: var(--raised); color: var(--text); }
+      .intro { margin: 24px 0 32px; max-width: 800px; }
+      h1 { font-size: clamp(32px, 4vw, 48px); line-height: 1.16; letter-spacing: -.03em; margin-bottom: 16px; }
+      .intro p { color: var(--secondary); max-width: 680px; }
+      .intro strong { color: var(--text); font-weight: 500; }
+      .compare-nav { display: none; }
+      .directions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+      .direction { min-width: 0; scroll-margin-top: 80px; }
+      .direction-heading { min-height: 92px; }
+      .direction-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+      .number { color: var(--accent); font-size: 11px; letter-spacing: .1em; }
+      .verdict { font-size: 11px; color: var(--secondary); }
+      h2 { font-size: 24px; line-height: 1.2; }
+      .scene { position: relative; isolation: isolate; aspect-ratio: 9 / 16; width: 100%; overflow: hidden; border-radius: 16px; background: var(--shadow); border: 1px solid var(--border); --p: 0; }
+      .world { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+      .world img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 54% 57%; }
+      .approach { transform: scale(calc(1 + var(--p) * .22)); }
+      .arrival { opacity: var(--p); }
+      .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #111d26a6, transparent 30%, transparent 69%, #101d20c4); }
+      .scene-top { position: absolute; inset: 20px 16px auto; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+      .place { color: #f4ead8; text-shadow: 0 1px 12px #152127; font-size: 12px; letter-spacing: .04em; }
+      .return { display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--panel-border); background: var(--panel); color: var(--panel-ink); font-size: 12px; transition: opacity 200ms ease, visibility 0ms, border-color 160ms ease; }
+      .return:disabled { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 200ms ease, visibility 0ms 200ms; }
+      .return:not(:disabled):hover, .route-button:hover { border-color: var(--accent); }
+      .invitation { position: absolute; left: 54%; top: 57%; width: var(--cue-size); height: var(--cue-size); translate: -50% -50%; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; color: #ffe0a8; background: transparent; transition: opacity 200ms ease, transform 160ms var(--ease); }
+      .invitation::before, .invitation::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1px solid #ffe0a8; box-shadow: 0 0 20px #ffc36c40; pointer-events: none; }
+      .invitation::before { animation: breathe var(--pulse-ms) ease-in-out infinite; }
+      .invitation::after { inset: 12px; border-style: dashed; opacity: .7; }
+      .invitation:hover::after, .invitation:focus-visible::after { opacity: 1; }
+      .invitation-label { position: absolute; top: calc(100% + 12px); left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; min-height: 44px; padding: 8px 16px; color: var(--panel-ink); background: var(--panel); border: 1px solid var(--panel-border); border-radius: 10px; font-size: 13px; box-shadow: 0 4px 16px #101d204d; }
+      .invitation:hover .invitation-label { border-color: var(--accent); }
+      .scene[data-invitation-blocked="true"] .invitation { opacity: 0; pointer-events: none; }
+      .scene-bottom { position: absolute; bottom: 24px; left: 20px; right: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+      .status { min-height: 40px; display: flex; align-items: center; justify-content: center; text-align: center; color: #f4ead8; text-shadow: 0 1px 12px #152127; font: italic 18px/1.4 Georgia, serif; }
+      .route-button { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--panel-border); background: var(--panel); color: var(--panel-ink); font-size: 13px; }
+      .path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: #f5d49c; stroke-width: 2; }
+      .path-line { stroke-dasharray: 2 12; opacity: .8; }
+      .path-fill { stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--p)); opacity: .9; }
+      .scene[data-arrived="true"] .path { opacity: 0; transition: opacity 240ms ease; }
+      .thumb-row { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+      .thumb { position: relative; width: 104px; height: 104px; flex: none; border-radius: 50%; border: 1px solid var(--panel-border); background: var(--panel); color: var(--panel-ink); touch-action: none; user-select: none; -webkit-user-select: none; }
+      .thumb:active:not(:disabled) { transform: none; }
+      .thumb:hover { border-color: var(--accent); }
+      .thumb > svg { position: absolute; top: 4px; left: 40px; }
+      .thumb-dot { position: absolute; top: 32px; left: 32px; width: 40px; height: 40px; border-radius: 50%; background: var(--panel-ink); box-shadow: 0 2px 12px #14201d40; transform: translate(var(--tx, 0px), var(--ty, 0px)); transition: transform 160ms var(--ease); }
+      .thumb[data-held="true"] .thumb-dot { transition-duration: 32ms; }
+      .thumb-caption { font-size: 12px; display: block; margin-top: 8px; color: #f4ead8; text-shadow: 0 1px 12px #152127; text-align: center; }
+      .nearby { color: #f4ead8; text-shadow: 0 1px 12px #152127; text-align: right; }
+      .nearby span { display: block; font-size: 11px; margin-bottom: 4px; }
+      .nearby strong { font: 20px Georgia, serif; }
+      .progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: #f3cd91; transform: scaleX(var(--p)); transform-origin: left; pointer-events: none; }
+      .loader { position: absolute; inset: 0; z-index: 4; display: grid; align-content: center; gap: 16px; text-align: center; padding: 32px; background: var(--surface); color: var(--text); opacity: 1; transition: opacity 240ms ease; }
+      .scene[data-ready="true"] .loader { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 240ms ease, visibility 0ms 240ms; }
+      .loader a { display: none; }
+      .scene[data-ready="failed"] .loader a { display: block; }
+      .reason { margin-top: 16px; color: var(--secondary); font-size: 13px; }
+      .tradeoff { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; }
+      .recommendation { display: grid; grid-template-columns: 1fr 2fr; gap: 32px; margin-top: 40px; padding: 24px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+      .recommendation h2 { margin-top: 8px; max-width: 300px; }
+      .recommendation p { color: var(--secondary); }
+      .recommendation strong { color: var(--text); font-weight: 600; }
+      footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; margin-top: 20px; font-size: 12px; color: var(--muted); }
+      .tune { min-height: 44px; padding: 8px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px; }
+      .tune:hover { background: var(--raised); }
+      @media (max-width: 900px) {
+        .wrap { padding: 24px 20px 40px; }
+        .directions { gap: 16px; }
+        h2 { font-size: 20px; }
+        .scene-top { top: 12px; left: 12px; right: 12px; }
+        .scene-bottom { bottom: 16px; left: 12px; right: 12px; }
+      }
+      @media (max-width: 720px) {
+        .topline { align-items: flex-start; flex-direction: column; gap: 16px; }
+        .intro { margin: 24px 0; }
+        .compare-nav { display: flex; position: sticky; top: 0; z-index: 5; background: var(--bg); gap: 8px; padding: 12px 0; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+        .compare-nav a { flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 6px; background: var(--surface); color: var(--text); text-decoration: none; font-size: 12px; }
+        .compare-nav a:hover { background: var(--raised); }
+        .directions { grid-template-columns: 1fr; gap: 40px; }
+        .direction { max-width: 400px; width: 100%; margin: auto; }
+        .direction-heading { min-height: 0; margin-bottom: 20px; }
+        h2 { font-size: 24px; }
+        .scene-top { top: 20px; left: 16px; right: 16px; }
+        .scene-bottom { bottom: 24px; left: 20px; right: 20px; }
+        .recommendation { grid-template-columns: 1fr; gap: 16px; margin-top: 32px; }
+        footer { align-items: flex-start; flex-direction: column; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; }
+        .approach { transform: none; }
+        .arrival { transition: opacity 180ms ease; }
+      }
+      @keyframes breathe { 0%, 100% { transform: scale(.92); opacity: .55; } 50% { transform: scale(1.14); opacity: 1; } }
+    }
+  </style>
+  <script>
+    try {
+      const saved = localStorage.getItem('twlt-invitations-review-theme') || 'dark'
+      const mode = ['light', 'dark', 'system'].includes(saved) ? saved : 'dark'
+      document.documentElement.dataset.mode = mode === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : mode
+      document.documentElement.dataset.preference = mode
+    } catch {}
+  </script>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="topline">
+        <p class="eyebrow">The Wild Less Traveled<br>Touch interaction study · 26 November 2026</p>
+        <div class="theme" role="group" aria-label="Review theme">
+          <button type="button" data-theme="light">Light</button>
+          <button type="button" data-theme="dark">Dark</button>
+          <button type="button" data-theme="system">System</button>
+        </div>
+      </div>
+      <div class="intro">
+        <h1>A place, not a control panel.</h1>
+        <p>The fire catches your eye. You touch it. You find yourself a little closer to the world.
+          <strong>Three ways to make that first moment feel natural.</strong> These are interactive sketches over real scene stills, not changes to the app.</p>
+      </div>
+    </header>
+    <nav class="compare-nav" aria-label="Compare directions">
+      <a href="#landmark">A · Landmark</a><a href="#trail">B · Trail</a><a href="#ramble">C · Ramble</a>
+    </nav>
+    <section class="directions" aria-label="Three touch interaction directions">
+      <article class="direction" id="landmark">
+        <div class="direction-heading">
+          <div class="direction-meta"><span class="number">A / TOUCH A PLACE</span><span class="verdict">Recommended starting point</span></div>
+          <h2>The world invites you.</h2>
+        </div>
+        <div class="scene" data-id="landmark" data-ready="false" aria-label="Landmark invitation sketch">
+          <div class="world" aria-hidden="true"><img class="approach" src="2026-11-26-mobile-game-affordances/approach.webp" alt=""><img class="arrival" src="2026-11-26-mobile-game-affordances/campfire.webp" alt=""></div>
+          <div class="shade"></div>
+          <div class="scene-top"><span class="place">South shore</span><button class="return" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-7 7 7 7M3 12h18"/></svg>Return</button></div>
+          <button class="invitation" type="button" aria-label="Visit the fire">
+            <span class="invitation-label"><span class="invitation-action">Visit the fire</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></span>
+          </button>
+          <div class="scene-bottom"><p class="status" role="status">A little warmth, just ahead.</p></div>
+          <div class="progress"></div>
+          <div class="loader" role="status"><span>Opening the clearing…</span><a href="">Reload the sketch</a></div>
+        </div>
+        <p class="reason">Firelight draws the eye. A quiet ring and a visible verb make the invitation unmistakable. One tap starts the journey; Return is always within reach.
+          <span class="tradeoff">Lowest effort. Best for a first visit, without learning game controls.</span></p>
+      </article>
+      <article class="direction" id="trail">
+        <div class="direction-heading">
+          <div class="direction-meta"><span class="number">B / FOLLOW A PATH</span><span class="verdict">A more guided experience</span></div>
+          <h2>The way reveals itself.</h2>
+        </div>
+        <div class="scene" data-id="trail" data-ready="false" aria-label="Trail invitation sketch">
+          <div class="world" aria-hidden="true"><img class="approach" src="2026-11-26-mobile-game-affordances/approach.webp" alt=""><img class="arrival" src="2026-11-26-mobile-game-affordances/campfire.webp" alt=""></div>
+          <div class="shade"></div>
+          <svg class="path" viewBox="0 0 360 640" aria-hidden="true"><path class="path-line" d="M160 522C128 485 249 452 208 420S168 391 194 365"/><path class="path-fill" pathLength="1" d="M160 522C128 485 249 452 208 420S168 391 194 365"/></svg>
+          <div class="scene-top"><span class="place">South shore</span><button class="return" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-7 7 7 7M3 12h18"/></svg>Return</button></div>
+          <div class="scene-bottom">
+            <p class="status" role="status">Follow the warmth.</p>
+            <button class="route-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21c-5-5 10-5 7-10S8 5 14 3m-1 0h5v5"/></svg><span>Follow the firelight</span></button>
+          </div>
+          <div class="progress"></div>
+          <div class="loader" role="status"><span>Opening the clearing…</span><a href="">Reload the sketch</a></div>
+        </div>
+        <p class="reason">One nearby path, one next invitation. A light trace grounds the movement instead of flying you between camera presets. Stop whenever you want.
+          <span class="tradeoff">A gentle guided walk. Clear, but less open-ended than A.</span></p>
+      </article>
+      <article class="direction" id="ramble">
+        <div class="direction-heading">
+          <div class="direction-meta"><span class="number">C / TAKE A WALK</span><span class="verdict">Optional for explorers</span></div>
+          <h2>Your thumb, your pace.</h2>
+        </div>
+        <div class="scene" data-id="ramble" data-ready="false" aria-label="Thumb-controlled walking sketch">
+          <div class="world" aria-hidden="true"><img class="approach" src="2026-11-26-mobile-game-affordances/approach.webp" alt=""><img class="arrival" src="2026-11-26-mobile-game-affordances/campfire.webp" alt=""></div>
+          <div class="shade"></div>
+          <div class="scene-top"><span class="place">South shore</span><button class="return" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5-7 7 7 7M3 12h18"/></svg>Return</button></div>
+          <div class="scene-bottom">
+            <p class="status" role="status">Take your time.</p>
+            <div class="thumb-row">
+              <div><button class="thumb" type="button" aria-label="Walk toward the fire. Drag upward to move, release to stop. Arrow Up or Enter also steps forward."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg><span class="thumb-dot"></span></button><span class="thumb-caption">Move</span></div>
+              <div class="nearby"><span>A little further</span><strong>The campfire</strong></div>
+            </div>
+          </div>
+          <div class="progress"></div>
+          <div class="loader" role="status"><span>Opening the clearing…</span><a href="">Reload the sketch</a></div>
+        </div>
+        <p class="reason">A visible thumb control behaves like something you can push. Drag upward to approach the fire; release to stop. In the full world, the other thumb would look around.
+          <span class="tradeoff">Most game-like, but a greater learning and coordination cost. Not the default.</span></p>
+      </article>
+    </section>
+    <section class="recommendation" aria-labelledby="recommendation-title">
+      <div><p class="eyebrow">The direction I would take</p><h2 id="recommendation-title">A's simplicity.<br>B's sense of a journey.</h2></div>
+      <p><strong>Let people choose a place, not a camera mode.</strong> Start at human height, with one nearby thing worth visiting. Pair its glow or motion with a readable action: “Visit the fire,” “Walk the shore,” “Look across the lake.” Touch gets an immediate response; travel stays interruptible. Keep free walking optional, and move lenses, saving and tuning out of the first-visit experience. A glow alone is not enough to explain a touch target.</p>
+    </section>
+    <footer>
+      <p>Shared scene and destination in all three sketches. Movement is simulated; no audio or haptics.<br>Artwork and camera stills are from the running TWLT scene. No application files changed.</p>
+      <button class="tune" type="button">Tune the sketches</button>
+    </footer>
+  </main>
+  <script>
+    (() => {
+      const root = document.documentElement
+      const system = matchMedia('(prefers-color-scheme: light)')
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+      const THEME_KEY = 'twlt-invitations-review-theme'
+      let preference = root.dataset.preference || 'dark'
+      const setTheme = (value) => {
+        if (!['light', 'dark', 'system'].includes(value)) throw new Error('Use light, dark or system')
+        preference = value
+        root.dataset.mode = value === 'system' ? (system.matches ? 'light' : 'dark') : value
+        root.dataset.preference = value
+        document.querySelectorAll('.theme button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.theme === value)))
+        try { localStorage.setItem(THEME_KEY, value) } catch {}
+      }
+      document.querySelectorAll('.theme button').forEach(button => button.addEventListener('click', () => setTheme(button.dataset.theme)))
+      system.addEventListener('change', () => setTheme(preference))
+      setTheme(preference)
+
+      let frame = 0, lastTime = 0
+      const scenes = new Map([...document.querySelectorAll('.scene')].map(el => [el.dataset.id, {
+        el, p: 0, auto: 0, velocity: 0, pointer: null, ready: false,
+        status: el.querySelector('.status'), place: el.querySelector('.place'),
+        back: el.querySelector('.return'), invitation: el.querySelector('.invitation'),
+        follow: el.querySelector('.route-button'), thumb: el.querySelector('.thumb'),
+      }]))
+      const find = id => { const s = scenes.get(id); if (!s) throw new Error('Use landmark, trail or ramble'); return s }
+      const paint = s => {
+        const arrived = s.p >= 1, started = s.p > 0 || s.auto > 0
+        const refocus = !started && document.activeElement === s.back
+        s.el.style.setProperty('--p', s.p.toFixed(4))
+        s.el.dataset.started = String(started)
+        s.el.dataset.arrived = String(arrived)
+        s.el.dataset.invitationBlocked = String(arrived || !!s.auto)
+        s.back.disabled = !started
+        s.place.textContent = arrived ? 'By the fire' : 'South shore'
+        if (s.invitation) {
+          s.invitation.inert = arrived || !!s.auto || !s.ready
+          const label = s.p > 0 ? 'Keep going' : 'Visit the fire'
+          s.invitation.querySelector('.invitation-action').textContent = label
+          s.invitation.setAttribute('aria-label', label)
+        }
+        const idle = s.el.dataset.id === 'landmark' ? 'A little warmth, just ahead.' : s.el.dataset.id === 'trail' ? 'Follow the warmth.' : 'Take your time.'
+        const text = arrived ? 'Stay awhile.' : s.auto < 0 ? 'Back to the clearing.' : s.auto > 0 || s.velocity > 0 ? 'A little closer.' : s.p > 0 ? 'No hurry.' : idle
+        if (s.status.textContent !== text) s.status.textContent = text
+        if (s.follow) {
+          s.follow.disabled = !s.ready
+          s.follow.querySelector('span').textContent = arrived ? 'Start again' : s.auto > 0 ? 'Stop here' : s.p > 0 ? 'Continue to the fire' : 'Follow the firelight'
+        }
+        if (s.thumb) {
+          s.thumb.disabled = !s.ready
+          s.el.querySelector('.nearby span').textContent = arrived ? 'Right here' : 'A little further'
+        }
+        if (refocus) (s.invitation || s.follow || s.thumb)?.focus({ preventScroll: true })
+      }
+      const stopThumb = s => {
+        s.pointer = null
+        s.velocity = 0
+        if (s.thumb) {
+          s.thumb.dataset.held = 'false'
+          s.thumb.style.removeProperty('--tx')
+          s.thumb.style.removeProperty('--ty')
+        }
+      }
+      const wake = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(tick) }
+      const tick = time => {
+        frame = 0
+        const dt = lastTime ? Math.min(time - lastTime, 64) : 16
+        lastTime = time
+        const duration = Math.max(500, parseFloat(getComputedStyle(root).getPropertyValue('--journey-ms')) || 2200)
+        let active = false
+        for (const s of scenes.values()) {
+          if (!s.auto && !s.velocity) continue
+          const direction = s.auto || s.velocity * .65
+          s.p = Math.max(0, Math.min(1, s.p + direction * dt / duration))
+          if ((s.p === 1 && direction > 0) || (s.p === 0 && direction < 0)) { s.auto = 0; stopThumb(s) }
+          paint(s)
+          active ||= !!(s.auto || s.velocity)
+        }
+        if (active) wake()
+        else lastTime = 0
+      }
+      const travel = (id, direction = 1) => {
+        const s = find(id)
+        if (!s.ready) return
+        stopThumb(s)
+        s.auto = direction
+        if (reduced.matches) { s.p = direction > 0 ? 1 : 0; s.auto = 0 }
+        paint(s)
+        wake()
+      }
+      const pause = id => { const s = find(id); s.auto = 0; stopThumb(s); paint(s) }
+      const step = (id, amount) => {
+        const s = find(id)
+        if (!s.ready || !Number.isFinite(amount)) return
+        s.auto = 0
+        s.p = Math.max(0, Math.min(1, s.p + amount))
+        paint(s)
+      }
+      for (const [id, s] of scenes) {
+        s.back.addEventListener('click', () => travel(id, -1))
+        s.invitation?.addEventListener('click', e => { travel(id); if (e.detail === 0) s.back.focus({ preventScroll: true }) })
+        s.follow?.addEventListener('click', () => s.p >= 1 ? travel(id, -1) : s.auto > 0 ? pause(id) : travel(id))
+        if (s.thumb) {
+          let origin = { x: 0, y: 0 }, dragged = false
+          s.thumb.addEventListener('pointerdown', e => {
+            if (!s.ready || s.pointer !== null || (e.pointerType === 'mouse' && e.button !== 0)) return
+            s.pointer = e.pointerId
+            s.auto = 0
+            dragged = false
+            const rect = s.thumb.getBoundingClientRect()
+            origin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+            s.thumb.setPointerCapture(e.pointerId)
+            s.thumb.dataset.held = 'true'
+          })
+          s.thumb.addEventListener('pointermove', e => {
+            if (s.pointer !== e.pointerId) return
+            const x = e.clientX - origin.x, y = e.clientY - origin.y
+            dragged ||= Math.hypot(x, y) > 6
+            const length = Math.max(32, Math.hypot(x, y))
+            s.thumb.style.setProperty('--tx', `${x / length * 28}px`)
+            s.thumb.style.setProperty('--ty', `${y / length * 28}px`)
+            s.velocity = Math.abs(y) < 6 ? 0 : Math.max(-1, Math.min(1, -y / 32))
+            wake()
+          })
+          const release = e => { if (s.pointer === e.pointerId) { stopThumb(s); paint(s) } }
+          s.thumb.addEventListener('pointerup', release)
+          s.thumb.addEventListener('pointercancel', release)
+          s.thumb.addEventListener('lostpointercapture', release)
+          s.thumb.addEventListener('click', e => { if (!dragged || e.detail === 0) step(id, .2) })
+          s.thumb.addEventListener('keydown', e => {
+            if (!['ArrowUp', 'ArrowDown'].includes(e.key)) return
+            e.preventDefault()
+            step(id, e.key === 'ArrowUp' ? .1 : -.1)
+          })
+        }
+        Promise.all([...s.el.querySelectorAll('img')].map(img => img.decode())).then(() => {
+          s.ready = true
+          s.el.dataset.ready = 'true'
+          s.el.querySelector('.loader').inert = true
+          paint(s)
+        }).catch(() => {
+          s.el.dataset.ready = 'failed'
+          s.el.querySelector('.loader span').textContent = 'The scene images could not load.'
+        })
+        paint(s)
+      }
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          cancelAnimationFrame(frame)
+          frame = 0
+          lastTime = 0
+          for (const id of scenes.keys()) pause(id)
+        }
+      })
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape') return
+        for (const id of scenes.keys()) pause(id)
+      })
+      const configure = () => {
+        window.DesignController?.init({
+          storageKey: 'twlt-invitations-review-design',
+          defaults: { font: 14, target: 64, journey: 2200, pulse: 3600 },
+          sections: [
+            { title: 'Colors', controls: [
+              { key: 'accentDark', label: 'Dark accent', type: 'color', cssVar: '--accent-dark' },
+              { key: 'accentLight', label: 'Light accent', type: 'color', cssVar: '--accent-light' },
+            ] },
+            { title: 'Typography', controls: [{ key: 'font', label: 'Review text', type: 'slider', cssVar: '--font-size', min: 14, max: 18, step: 1, unit: 'px' }] },
+            { title: 'Layout', controls: [{ key: 'target', label: 'Invitation target', type: 'slider', cssVar: '--cue-size', min: 48, max: 80, step: 4, unit: 'px' }] },
+            { title: 'Motion', controls: [
+              { key: 'journey', label: 'Approach time', type: 'slider', cssVar: '--journey-ms', min: 800, max: 4800, step: 200, unit: 'ms' },
+              { key: 'pulse', label: 'Invitation breath', type: 'slider', cssVar: '--pulse-ms', min: 2400, max: 6400, step: 400, unit: 'ms' },
+            ] },
+          ],
+        })
+      }
+      document.addEventListener('DOMContentLoaded', configure, { once: true })
+      document.querySelector('.tune').addEventListener('click', () => window.DesignController?.toggle())
+      window.__invitationReview = {
+        theme: () => preference, setTheme, travel, pause, step,
+        reset: id => travel(id, -1),
+        state: () => [...scenes].map(([id, s]) => ({ id, ready: s.ready, progress: s.p, moving: !!(s.auto || s.velocity) })),
+        tune: (key, value) => window.DesignController?.set(key, value),
+      }
+    })()
+  </script>
+</body>
+</html>
